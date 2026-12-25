@@ -13,7 +13,7 @@ const obra = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda' }
 const agora = () => new Date(2026, 10, 18, 14, 40)
 const PCT = /^54,\d\d%$/
 
-const montar = (modo: ModoObra | null = 'automatico', opcoes: { arquivos?: PonteArquivos; painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: () => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void; onPedirMudanca?: () => void; onVerDesempenho?: () => void; revisao?: PonteRevisao; melhoria?: PonteMelhoria; onAplicarMelhoria?: (t: string) => void } = {}) => {
+const montar = (modo: ModoObra | null = 'automatico', opcoes: { arquivos?: PonteArquivos; painel?: PontePainel; modos?: PonteModoObra; endereco?: string | null; sondagemMs?: number; onPedirAjuda?: (c?: { pedido?: string; erro?: string; onde?: string }) => void; onLigarContas?: () => void; onVerMax?: () => void; onVerCronograma?: () => void; onPedirMudanca?: () => void; onVerDesempenho?: () => void; revisao?: PonteRevisao; melhoria?: PonteMelhoria; onAplicarMelhoria?: (t: string) => void } = {}) => {
   const fx = criarPainelFixture({ agora, endereco: opcoes.endereco })
   const painel = opcoes.painel ?? fx
   const modos = opcoes.modos ?? criarModoObraFixture(modo ? { [obra.pasta]: modo } : {})
@@ -323,6 +323,22 @@ test('escolher como seguir: as opções aparecem como botões claros, a recomend
   expect(botoes[0]).toHaveTextContent('A equipe corrige o que os revisores apontaram.')
   await user.click(botoes[1])
   expect(fx.chamadas).toContain('decidir:Seguir para a próxima etapa')
+})
+
+// Luiz (25/12/2026 19h18): "cliquei em 'Fiz, mas deu erro'. Não tem lugar de colar mensagem nenhuma." A escolha vai para a linha e a
+// Ajuda abre ao lado, já sabendo qual passo deu erro, para a pessoa escrever ou falar o que apareceu.
+test('"Fiz, mas deu erro": além de avisar a linha, abre a Ajuda com o passo que deu erro para a pessoa contar o que houve', async () => {
+  const ajuda = vi.fn()
+  const { fx, user } = montar('automatico', { sondagemMs: 30, onPedirAjuda: ajuda })
+  fx.simular.vigia({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'Só falta uma coisa que só você pode fazer.', fala: 'Toque em Colocar no ar para publicar a versão nova.', opcoes: [
+    { rotulo: 'Pronto, já fiz e funcionou', explica: 'A obra segue.', recomendada: true },
+    { rotulo: 'Fiz, mas deu erro', explica: 'O Atlas procura a causa.', recomendada: false },
+  ] })
+  const grupo = await screen.findByRole('group', { name: 'Escolha como seguir' })
+  await user.click(within(grupo).getByRole('button', { name: /Fiz, mas deu erro/ }))
+  expect(fx.chamadas).toContain('decidir:Fiz, mas deu erro')
+  expect(ajuda).toHaveBeenCalledWith(expect.objectContaining({ erro: expect.stringContaining('Toque em Colocar no ar') }))
+  expect(ajuda.mock.calls[0][0].pedido).toBeUndefined() // a pessoa escreve: nada é mandado no lugar dela
 })
 
 // Eduardo (01/12/2026): o Atlas pedia o zip do SINAPI (o site da Caixa barrava o robô) e ele não tinha onde entregar.

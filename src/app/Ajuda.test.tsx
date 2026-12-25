@@ -360,3 +360,21 @@ describe('quem travou num passo: primeiro a tela, depois a explicação', () => 
     expect(screen.getByText(/Me mostra a tela onde você está/)).toBeInTheDocument()
   })
 })
+
+// Luiz (25/12/2026 19h19-19h20, FIO): "Começando…" parado sem explicação; e, depois da correção começar, a resposta antiga voltou a
+// mostrar os passos, "Fiz, deu certo" e "Ainda não mudou nada: toque em Pode corrigir".
+test('"Pode corrigir": enquanto começa, diz o que está acontecendo; depois, a resposta antiga não pede mais nada', async () => {
+  let soltar: (v: { nome: string; naFila: boolean }) => void = () => {}
+  const corrigir = () => new Promise<{ nome: string; naFila: boolean }>((r) => { soltar = r })
+  const ajuda = { ...criarAjudaFixture(), conversar: async () => ({ texto: 'O FIO está no ar. Falta ligar o webhook na Omni.', passos: ['Toque em Pode corrigir.', 'Peça para a Babi mandar de novo.'], depois: 'Ainda não mudou nada: toque em "Pode corrigir" para o Atlas começar.', corrigir: 'Ligar o webhook no canal da Omni.' }) }
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={{ origem: 'menu', pasta: 'fio', obra: 'FIO' }} onFechar={() => {}} corrigir={corrigir} /></TemaProvider>)
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'a Babi não teve resposta{enter}')
+  await userEvent.click(await screen.findByRole('button', { name: 'Pode corrigir' }))
+  expect(screen.getByRole('button', { name: 'Começando…' })).toBeDisabled()
+  expect(screen.getByRole('status')).toHaveTextContent(/Abrindo a correção na obra.*até um minuto/)
+  await act(async () => { soltar({ nome: 'fio', naFila: false }) })
+  expect(await screen.findByText(/O Atlas já está corrigindo isso na obra/)).toBeInTheDocument()
+  expect(screen.queryByText(/Ainda não mudou nada/)).toBeNull()
+  expect(screen.queryByRole('button', { name: /Fiz, deu certo/ })).toBeNull()
+  expect(screen.queryByText('Toque em Pode corrigir.')).toBeNull()
+})
