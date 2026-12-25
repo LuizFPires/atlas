@@ -157,3 +157,31 @@
 .at-pos__guardado > b { font-size: 17px; }
 .at-pos__guardado > span:not(.at-pos__rotulo) { color: var(--texto-2, #a9aeb3); font-size: 14px; line-height: 1.5; }
 .at-pos__guardado-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Protótipo B (25/12/2026): tela cheia com como está × como vai ficar lado a lado. */
+.at-pos__cheia-ambos { flex: 1; align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; min-height: 0; width: 100%; }
+.at-pos__cheia-ambos figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; min-width: 0; }
+.at-pos__cheia-ambos figcaption { font: 600 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+.at-pos__cheia-ambos figcaption.at-pos__cheia-depois { color: var(--lime-txt, var(--lime)); }
+.at-pos__cheia-ambos .at-pos__cheia-img, .at-pos__cheia-ambos .at-pos__cheia-web { max-width: 100%; max-height: 100%; flex: 1; min-height: 0; object-fit: contain; width: 100%; }
+
+/* Protótipo B aprovado (Luiz, 25/12/2026 10h16): pedir mudança em cima, quadro com 3 colunas embaixo (cada pedido uma vez). */
+.at-pos { grid-template-columns: minmax(0, 1fr); }
+.at-pos__col { max-width: none; }
+.at-pos__card textarea#pedido { min-height: 0; height: 64px; }
+.at-pos__card { padding: 16px 18px; gap: 10px; }
+.at-pos__quadro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .at-pos__quadro { grid-template-columns: minmax(0, 1fr); } }
+.at-pos__coluna { background: color-mix(in srgb, var(--card) 70%, var(--bg)); border: 1px solid var(--card-b); border-radius: 18px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 240px; min-width: 0; }
+.at-pos__coluna-topo { padding: 2px 2px 4px; }
+.at-pos__coluna-vazia { margin: 8px 2px; color: var(--mute); font-size: 14px; }
+.at-pos__coluna > .at-pos__hist { background: var(--card); border: 1px solid var(--card-b); border-radius: 14px; padding: 12px 14px; }
+.at-pos__coluna > .at-pos__hist + .at-pos__hist { border-top: 1px solid var(--card-b); }
+.at-pos__coluna > .at-pos__guardado, .at-pos__coluna > .at-pos__conferir { margin: 0; }
+.at-pos__coluna .at-lp { padding: 0; background: none; border: 0; }
+.at-pos__barra { height: 6px; border-radius: 99px; background: var(--line, #2a2e33); overflow: hidden; margin: 6px 0 2px; }
+.at-pos__barra span { display: block; height: 100%; background: var(--lime); border-radius: 99px; }
+.at-pos__barra--parada span { background: var(--mute); }
+.at-pos__ficha-txt { font: 500 12.5px var(--font-mono); color: var(--mute); }
+.at-pos__ficha-txt--parada { color: var(--amber, #f2b84b); }
+.at-pos__fora summary { cursor: pointer; color: var(--mute); font-size: 14px; padding: 6px 2px; }

@@ -29,7 +29,13 @@ test('abrir um pedido pronto mostra como vai ficar; aprovar e implementar os apr
   const { posobra, user, onImplementou } = await montarComPedidos(['Logo no Entrar'])
   await user.click(await screen.findByRole('button', { name: /Logo no Entrar.*Pronto para você ver/ }))
   const detalhe = await screen.findByRole('region', { name: 'Como vai ficar: Logo no Entrar' })
-  await user.click(within(detalhe).getAllByRole('button', { name: 'Aprovar' })[0])
+  // Protótipo B (Luiz, 25/12/2026): aprovar só depois de ver em tela cheia, como está × como vai ficar lado a lado.
+  expect(within(detalhe).queryByRole('button', { name: 'Aprovar' })).not.toBeInTheDocument()
+  const cheia = await screen.findByRole('dialog', { name: /em tela cheia/ })
+  expect(within(cheia).getByRole('tab', { name: 'Lado a lado' })).toHaveAttribute('aria-selected', 'true')
+  expect(within(cheia).getAllByText('Como está')).toHaveLength(2) // a aba e o título da metade da esquerda
+  expect(within(cheia).getAllByText('Como vai ficar')).toHaveLength(2)
+  await user.click(within(cheia).getByRole('button', { name: 'Aprovar' }))
   await waitFor(() => expect(screen.getByRole('button', { name: /Logo no Entrar.*Aprovado/ })).toBeInTheDocument())
   await user.click(screen.getByRole('button', { name: 'Implementar 1 aprovado →' }))
   await waitFor(() => expect(onImplementou).toHaveBeenCalledWith(1))

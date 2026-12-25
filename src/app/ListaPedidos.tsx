@@ -29,10 +29,18 @@ interface Props {
   /** Muda quando a tela manda um pedido novo (a lista lê na hora). */
   versao?: number
   onImplementou?: (n: number) => void
+  /** Quadro do pós-obra (protótipo B, 25/12/2026): só os pedidos nestas situações (cada coluna mostra os dela). */
+  so?: readonly EstadoItemLista[]
+  /** Algo mudou (aprovou, tirou, ajustou): a outra coluna lê de novo. */
+  onMudou?: () => void
+  /** Quantos pedidos esta coluna mostra (para o "nada aqui"). */
+  onItens?: (n: number) => void
+  /** Quadro: a tela lê a lista uma vez só e entrega a mesma a cada coluna (sem ler duas vezes). */
+  dados?: readonly ItemLista[]
 }
 
-export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, onImplementou }: Props) {
-  const [itens, setItens] = useState<ItemLista[]>([])
+export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, onImplementou, so, onMudou, onItens, dados }: Props) {
+  const [itensProprios, setItens] = useState<ItemLista[]>([])
   const [aberto, setAberto] = useState<ItemListaComPrevia | null>(null)
   const [ajustando, setAjustando] = useState(false)
   const [ajuste, setAjuste] = useState('')
@@ -42,13 +50,18 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
   const [erro, setErro] = useState('')
   const [recado, setRecado] = useState('')
   const [agora, setAgora] = useState(() => Date.now())
+  const soChave = so ? so.join(',') : ''
+  const itens = dados ? dados.filter((x) => !so || so.includes(x.estado)) : itensProprios
   const vivo = useRef(true)
+  const onItensRef = useRef(onItens)
+  useEffect(() => { onItensRef.current = onItens })
   useEffect(() => () => { vivo.current = false }, [])
 
   const ler = useCallback(async () => {
-    if (!posobra.listaPedidos) return
-    try { const l = await posobra.listaPedidos(pasta); if (vivo.current) { setItens(l); setAgora(Date.now()) } } catch { /* tenta na próxima */ }
-  }, [pasta, posobra])
+    if (!posobra.listaPedidos || dados) return
+    try { const l0 = await posobra.listaPedidos(pasta); const l = so ? l0.filter((x) => so.includes(x.estado)) : l0; if (vivo.current) { setItens(l); setAgora(Date.now()); onItensRef.current?.(l.length) } } catch { /* tenta na próxima */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `so` muda só pela chave (lista fixa por coluna)
+  }, [pasta, posobra, soChave])
   useEffect(() => { const t = setTimeout(() => void ler(), 0); return () => clearTimeout(t) }, [ler, versao])
   const andando = itens.some((x) => x.estado === 'fila' || x.estado === 'desenhando')
   useEffect(() => {
@@ -64,7 +77,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
   }
   const agir = async (fn: () => Promise<unknown>, depois?: () => void) => {
     setFazendo(true); setErro('')
-    try { await fn(); depois?.(); await ler() } catch (e) { setErro(e instanceof Error && e.message === 'sem-licenca' ? recadoLicenca(((e as Error & { motivo?: string }).motivo ?? 'negado') as Parameters<typeof recadoLicenca>[0]) : textoDaTrava(e, 'Não deu certo desta vez. Tente de novo.')) } finally { if (vivo.current) setFazendo(false) }
+    try { await fn(); depois?.(); await ler(); onMudou?.() } catch (e) { setErro(e instanceof Error && e.message === 'sem-licenca' ? recadoLicenca(((e as Error & { motivo?: string }).motivo ?? 'negado') as Parameters<typeof recadoLicenca>[0]) : textoDaTrava(e, 'Não deu certo desta vez. Tente de novo.')) } finally { if (vivo.current) setFazendo(false) }
   }
   const aprovar = (id: string) => agir(() => posobra.aprovarPedido!(pasta, id), () => setAberto(null))
   const redesenhar = (id: string) => {
@@ -90,12 +103,12 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
   )
 
   return (
-    <section className="at-lp" aria-label="Lista de pedidos">
-      <div className="at-lp__topo">
+    <section className="at-lp" aria-label={so ? undefined : 'Lista de pedidos'}>
+      {!so && <><div className="at-lp__topo">
         <span className="at-lp__rotulo">SEUS PEDIDOS</span>
         <span className="at-lp__resumo">{itens.length === 1 ? '1 pedido' : `${itens.length} pedidos`}{prontos ? ` · ${prontos} para você ver` : ''}{aprovados ? ` · ${aprovados} ${aprovados === 1 ? 'aprovado' : 'aprovados'}` : ''}</span>
       </div>
-      <p className="at-lp__nota">Pode pedir o próximo enquanto o Atlas desenha. Ele prepara um pedido por vez e nada muda no seu sistema antes de você aprovar e tocar em “Implementar”.</p>
+      <p className="at-lp__nota">Pode pedir o próximo enquanto o Atlas desenha. Ele prepara um pedido por vez e nada muda no seu sistema antes de você aprovar e tocar em “Implementar”.</p></>}
       {itens.length > 0 && (
         <ul className="at-lp__lista" aria-label="Seus pedidos">
           {itens.map((it, i) => {
@@ -116,7 +129,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                     {it.estado === 'bloqueado' && <p className="at-lp__aviso">Este pedido o Atlas não faz (vai contra as regras de uso). Tire da lista.</p>}
                     {it.estado === 'erro' && <p className="at-lp__aviso">Não consegui desenhar como vai ficar. Peça um ajuste contando de outro jeito, ou tire da lista.</p>}
                     {aberto.previa?.real && <ParReal key={`r-${aberto.previa.versao}`} real={aberto.previa.real} acoes={it.estado === 'pronto' ? acoesDecisao(aberto) : undefined} />}
-                    {aberto.previa && !aberto.previa.real && aberto.previa.telas.map((t) => <ParPrevia key={`${t.id}-${aberto.previa!.versao}`} tela={t} acoes={it.estado === 'pronto' ? acoesDecisao(aberto) : undefined} />)}
+                    {aberto.previa && !aberto.previa.real && aberto.previa.telas.map((t, j) => <ParPrevia key={`${t.id}-${aberto.previa!.versao}`} tela={t} abrirSozinha={j === 0 && it.estado === 'pronto'} acoes={it.estado === 'pronto' ? acoesDecisao(aberto) : undefined} />)}
                     {aberto.entendi && <p className="at-lp__pediu">{aberto.entendi} {(aberto.passos ?? []).join(' · ')}</p>}
                     {ajustando ? (
                       <div className="at-lp__ajuste">
@@ -128,7 +141,10 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                           <button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(false)}>Voltar</button>
                         </div>
                       </div>
-                    ) : it.estado === 'pronto' ? acoesDecisao(aberto) : it.estado === 'aprovado' ? (
+                    ) : it.estado === 'pronto' ? (
+                      // Protótipo B (Luiz, 25/12/2026): aprovar só na tela cheia, depois de ver como está × como vai ficar.
+                      <div className="at-lp__acoes"><span className="at-lp__pediu">Toque na tela para ver em tela cheia e aprovar.</span><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => { setAjustando(true); setFaltaAjuste(false) }}>Pedir ajuste</button></div>
+                    ) : it.estado === 'aprovado' ? (
                       <div className="at-lp__acoes"><span className="at-lp__pediu">Aprovado. Vai junto quando você tocar em “Implementar”.</span><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(true)}>Pedir ajuste</button></div>
                     ) : it.estado === 'erro' ? (
                       <div className="at-lp__acoes"><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(true)}>Pedir ajuste</button></div>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pós-obra: 3 caminhos · Atlas</title>
+<meta name="claude:search" content="Três protótipos da tela de pós-obra do Atlas (pedir mudança, mudanças em andamento, propostas para aprovar e histórico), com os dados reais da obra FIO: uma coluna por prioridade, quadro por situação e conversa com o Atlas. Tema escuro com destaque verde-limão.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5/index.css">
+<style>
+  :root { --bg:#141619; --side:#101214; --card:#1e2125; --card-b:#2c3036; --card2:#22262b; --text:#edefea; --mute:#b4bbb2; --fraco:#8e968c; --lime:#c6f135; --on-lime:#141619; --soft:#1c2210; --ambar:#f2b84b; --ambar-soft:#2a2414; --verm:#f07a6a;
+    --font-text:'Geist Variable','Geist',system-ui,sans-serif; --font-mono:'Geist Mono Variable','Geist Mono',ui-monospace,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--font-text); }
+  button { font-family:inherit; }
+  .rot { font:600 11px var(--font-mono); letter-spacing:.12em; color:var(--fraco); text-transform:uppercase; }
+  .topo { max-width:1280px; margin:0 auto; padding:28px 40px 6px; }
+  .topo h1 { margin:6px 0 4px; font-size:26px; }
+  .topo p { margin:0; color:var(--mute); font-size:15px; line-height:1.5; max-width:900px; }
+  .abas { display:flex; gap:8px; margin:18px 0 0; flex-wrap:wrap; }
+  .abas button { min-height:40px; padding:0 18px; border-radius:999px; border:1px solid var(--card-b); background:transparent; color:var(--mute); font:600 14px var(--font-text); cursor:pointer; }
+  .abas button[aria-selected="true"] { background:var(--soft); border-color:var(--lime); color:var(--text); }
+  .ideia { max-width:1280px; margin:14px auto 0; padding:0 40px; }
+  .ideia div { padding:14px 16px; border:1px solid var(--card-b); border-radius:14px; background:#181b1e; color:var(--mute); font-size:14px; line-height:1.55; }
+  .ideia b { color:var(--text); }
+
+  /* moldura do app */
+  .app { max-width:1280px; margin:16px auto 48px; padding:0 40px; }
+  .janela { display:grid; grid-template-columns:72px 1fr; min-height:760px; border:1px solid var(--card-b); border-radius:18px; overflow:hidden; background:var(--bg); }
+  .menu { background:var(--side); display:flex; flex-direction:column; align-items:center; gap:18px; padding:22px 0; }
+  .menu i { width:36px; height:36px; border-radius:10px; background:#1a1d20; display:block; }
+  .menu i.on { background:#242a1a; outline:1px solid #3a4520; }
+  .tela { padding:22px 32px 32px; }
+  .cab { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; border-bottom:1px solid var(--card-b); padding-bottom:16px; margin-bottom:22px; }
+  .cab small { font:600 11px var(--font-mono); letter-spacing:.12em; color:var(--fraco); }
+  .cab h2 { margin:4px 0 0; font-size:24px; }
+  .seg { display:flex; gap:4px; padding:4px; border:1px solid var(--card-b); border-radius:12px; }
+  .seg span { padding:8px 14px; border-radius:9px; font:600 13px var(--font-text); color:var(--mute); }
+  .seg span.on { background:var(--lime); color:var(--on-lime); }
+
+  .card { background:var(--card); border:1px solid var(--card-b); border-radius:16px; padding:18px 20px; }
+  .card + .card { margin-top:14px; }
+  .card h3 { margin:6px 0 6px; font-size:18px; }
+  .card p { margin:0; color:var(--mute); font-size:14.5px; line-height:1.55; }
+  .prim { height:44px; padding:0 20px; border-radius:12px; border:0; background:var(--lime); color:var(--on-lime); font:700 15px var(--font-text); cursor:pointer; }
+  .sec { height:44px; padding:0 18px; border-radius:12px; border:1px solid var(--card-b); background:transparent; color:var(--text); font:600 14px var(--font-text); cursor:pointer; }
+  .link { background:none; border:0; padding:0; color:var(--lime); font:500 14px var(--font-text); text-decoration:underline; cursor:pointer; }
+  .acoes { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:14px; }
+  .selo { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font:600 12px var(--font-text); }
+  .selo--ambar { background:var(--ambar-soft); color:var(--ambar); border:1px solid #4a3d1c; }
+  .selo--lime { background:var(--soft); color:var(--lime); border:1px solid #3a4520; }
+  .selo--cinza { background:#24272b; color:var(--mute); border:1px solid var(--card-b); }
+  .barra { height:6px; border-radius:99px; background:#2a2e33; overflow:hidden; margin:8px 0 6px; }
+  .barra span { display:block; height:100%; background:var(--lime); border-radius:99px; }
+  .barra.parada span { background:#5d6359; }
+  .linha { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--card-b); }
+  .linha:first-of-type { border-top:0; }
+  .linha b { font-size:15px; }
+  .linha small { display:block; color:var(--fraco); font-size:13px; margin-top:3px; }
+  .mono { font:500 12.5px var(--font-mono); color:var(--fraco); }
+  .ambar-txt { color:var(--ambar); }
+  .campo { display:flex; gap:10px; align-items:center; padding:8px 8px 8px 16px; border:1px solid var(--card-b); border-radius:14px; background:#181b1e; }
+  .campo span { flex:1; color:var(--fraco); font-size:15px; }
+  .mic { width:40px; height:40px; border-radius:50%; background:var(--lime); display:flex; align-items:center; justify-content:center; flex:none; }
+  .mic svg { width:18px; height:18px; stroke:var(--on-lime); }
+  .chips { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .chips span { padding:6px 12px; border-radius:999px; border:1px solid var(--card-b); color:var(--mute); font-size:13px; }
+  .chips span.on { border-color:var(--lime); color:var(--text); background:var(--soft); }
+  .antes-depois { display:grid; grid-template-columns:1fr 24px 1fr; gap:10px; align-items:center; margin-top:34px; }
+  .fone { border:1px solid var(--card-b); border-radius:16px; background:#f4f4f1; height:170px; padding:12px; color:#222; font-size:11px; position:relative; }
+  .fone b { font-size:13px; display:block; margin-bottom:6px; }
+  .fone .l { height:8px; border-radius:4px; background:#dcdcd6; margin:6px 0; }
+  .fone .l.v { background:#cfe8a0; }
+  .fone small { position:absolute; top:-20px; left:0; font:600 10px var(--font-mono); letter-spacing:.1em; color:var(--fraco); }
+  .seta { color:var(--lime); text-align:center; font-size:18px; }
+  details { border-top:1px solid var(--card-b); margin-top:12px; padding-top:10px; }
+  summary { cursor:pointer; color:var(--mute); font-size:14px; }
+  details ol { margin:10px 0 0; padding-left:20px; color:var(--mute); font-size:14px; line-height:1.6; }
+  .grid2 { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:20px; align-items:start; }
+
+  /* B — quadro */
+  .quadro { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; margin-top:18px; align-items:start; }
+  .col { background:#181b1e; border:1px solid var(--card-b); border-radius:16px; padding:14px; min-height:420px; }
+  .col > .rot { display:flex; justify-content:space-between; margin:2px 4px 12px; }
+  .ficha { background:var(--card); border:1px solid var(--card-b); border-radius:14px; padding:14px; }
+  .ficha + .ficha { margin-top:10px; }
+  .ficha b { font-size:15px; display:block; margin:8px 0 4px; }
+  .ficha p { margin:0; color:var(--mute); font-size:13.5px; line-height:1.5; }
+  .ficha.destaque { border-color:var(--lime); box-shadow:0 0 0 1px var(--lime) inset; }
+  .ficha.alerta { border-color:#4a3d1c; }
+
+  /* C — conversa */
+  .conv { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:20px; align-items:start; }
+  .fio { background:#181b1e; border:1px solid var(--card-b); border-radius:16px; padding:18px; display:flex; flex-direction:column; gap:14px; min-height:640px; }
+  .dia { text-align:center; font:600 11px var(--font-mono); letter-spacing:.12em; color:var(--fraco); }
+  .msg { max-width:80%; padding:12px 14px; border-radius:16px; font-size:14.5px; line-height:1.5; }
+  .msg.eu { align-self:flex-end; background:#2a3318; }
+  .msg.atlas { align-self:flex-start; background:var(--card); border:1px solid var(--card-b); }
+  .msg .acoes { margin-top:10px; }
+  .msg.atlas.destaque { border-color:var(--lime); }
+  .msg.atlas.alerta { border-color:#4a3d1c; }
+  .lado .card h3 { font-size:15px; }
+  .nota { margin-top:24px; padding:14px 16px; border:1px dashed var(--card-b); border-radius:14px; color:var(--mute); font-size:14px; line-height:1.55; }
+  .nota b { color:var(--text); }
+  .fone.clica { cursor:zoom-in; transition:outline-color .15s; outline:2px solid transparent; }
+  .fone.clica:hover { outline-color:var(--lime); }
+  .cheia { position:fixed; inset:0; z-index:100; background:rgba(8,9,10,.92); display:flex; flex-direction:column; padding:24px 32px; gap:16px; }
+  .cheia[hidden] { display:none; }
+  .cheia__topo { display:flex; align-items:center; gap:14px; }
+  .cheia__topo h3 { margin:0; font-size:20px; }
+  .cheia__topo .x { margin-left:auto; width:44px; height:44px; border-radius:12px; border:1px solid var(--card-b); background:transparent; color:var(--text); font-size:22px; cursor:pointer; }
+  .cheia__vs { flex:1; display:grid; grid-template-columns:1fr 1fr; gap:24px; min-height:0; }
+  .cheia__lado { display:flex; flex-direction:column; gap:8px; min-height:0; }
+  .cheia__tela { flex:1; border-radius:18px; background:#f4f4f1; color:#222; padding:28px; overflow:auto; border:2px solid #3a3f45; }
+  .cheia__lado.depois .cheia__tela { border-color:var(--lime); }
+  .cheia__tela h4 { margin:0 0 6px; font-size:22px; }
+  .cheia__tela p { margin:0 0 18px; color:#666; font-size:14px; }
+  .cheia__campo { margin:0 0 14px; }
+  .cheia__campo label { display:block; font-size:13px; color:#555; margin-bottom:6px; font-weight:600; }
+  .cheia__campo div { height:44px; border-radius:10px; border:1px solid #d6d6cf; background:#fff; display:flex; align-items:center; padding:0 12px; color:#999; font-size:14px; }
+  .cheia__campo.some { opacity:.35; text-decoration:line-through; }
+  .cheia__campo.novo div { border-color:#8fbf2a; background:#f5fbe6; color:#4b6b0f; }
+  .cheia__marca { display:inline-block; margin-left:8px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+  .cheia__marca.sai { background:#fde3df; color:#a33a2c; }
+  .cheia__marca.entra { background:#e6f5c4; color:#3f5a0b; }
+  .cheia__btn { height:44px; border-radius:10px; background:#1f2a12; color:#c6f135; display:flex; align-items:center; justify-content:center; font-weight:700; margin-top:20px; }
+  .cheia__rodape { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .cheia__rodape p { margin:0; color:var(--mute); font-size:14px; flex:1; min-width:280px; }
+  @media (max-width: 1100px) { .grid2, .conv, .quadro { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header class="topo">
+  <span class="rot">Atlas · protótipo · pós-obra</span>
+  <h1>A tela "O que você quer mudar?" em 3 caminhos</h1>
+  <p>Com os dados de verdade do FIO agora: a obra parada esperando você (Client-Token da Z-API), uma proposta pronta ("FIO funcionando sem o Client-Token"), a correção "Ligar a Z-API" em 95% com uma cópia repetida na fila, e 3 mudanças já no ar. Escolha um caminho (ou misture) e eu implemento.</p>
+  <div class="abas" role="tablist">
+    <button role="tab" aria-selected="false" data-p="a">A · Uma coluna: o que precisa de você primeiro</button>
+    <button role="tab" aria-selected="true" data-p="b">B · Quadro: para ver, andando, no ar</button>
+    <button role="tab" aria-selected="false" data-p="c">C · Conversa com o Atlas</button>
+  </div>
+</header>
+
+<section class="ideia" data-p="a" hidden><div><b>Ideia:</b> uma coluna só, lida de cima para baixo na ordem de importância. No topo, <b>uma coisa</b> que precisa de você, com <b>um botão</b>. Depois, o que está andando (curto). Depois, pedir mudança. O histórico fica fechado no fim. Some o "Pedido guardado" separado e a lista repetida embaixo: cada pedido aparece <b>uma vez</b>, no lugar da situação dele.</div></section>
+<section class="ideia" data-p="b"><div><b>Ideia:</b> um quadro com 3 colunas, como um painel de obra: <b>Para você ver</b> (precisa da sua decisão), <b>Andando</b> (fila e o que está sendo feito) e <b>No ar</b>. Pedir mudança é uma barra no topo. Bom para quem tem muitos pedidos ao mesmo tempo; cada pedido vira uma ficha que muda de coluna.</div></section>
+<section class="ideia" data-p="c" hidden><div><b>Ideia:</b> a tela vira uma conversa com o Atlas, como no WhatsApp: você pede, o Atlas responde com o que entendeu, mostra "como vai ficar", avisa quando ficou pronto. A decisão de agora fica destacada na conversa, e uma coluna estreita à direita resume o que está andando. Pedir é só escrever ou falar embaixo.</div></section>
+
+<!-- ============ A ============ -->
+<div class="app" data-p="a" hidden>
+  <div class="janela">
+    <nav class="menu"><i></i><i></i><i class="on"></i><i></i><i></i></nav>
+    <div class="tela">
+      <div class="cab"><div><small>← CANTEIRO DE OBRAS</small><h2>FIO</h2></div><div class="seg"><span>Obra</span><span class="on">Mudanças</span><span>Usar o sistema</span></div></div>
+      <div class="grid2">
+        <div>
+          <span class="rot">Precisa de você · 1</span>
+          <div class="card" style="border-color:var(--lime); margin-top:8px">
+            <span class="selo selo--lime">Proposta pronta</span>
+            <h3>FIO funcionando sem o Client-Token</h3>
+            <p>Sua conta é a Z-API Omni, que não tem o Token de segurança. O Atlas ajusta o FIO para funcionar só com o ID e o token da conexão. Isso também destrava a obra, que está parada esperando esse token.</p>
+            <div class="antes-depois">
+              <div class="fone"><small>COMO ESTÁ</small><b>Z-API</b><div class="l"></div><div class="l"></div><div class="l"></div><div class="l"></div></div>
+              <div class="seta">→</div>
+              <div class="fone"><small>COMO VAI FICAR</small><b>Z-API</b><div class="l v"></div><div class="l"></div><div class="l v"></div><div class="l"></div></div>
+            </div>
+            <details><summary>O que o Atlas vai fazer (5 passos)</summary><ol><li>Testar a conexão com o ID e o token do Omni, sem mandar mensagem.</li><li>Mandar o Client-Token só se ele existir.</li><li>Tirar do passo a passo o pedido do Token de segurança.</li><li>Ligar o número à sua construtora.</li><li>Mandar uma mensagem de teste e ver o FIO responder.</li></ol></details>
+            <div class="acoes"><button class="prim">Aprovar e fazer</button><button class="link">Pedir ajuste</button></div>
+          </div>
+
+          <span class="rot" style="display:block; margin-top:24px">Andando · 1</span>
+          <div class="card" style="margin-top:8px">
+            <div class="linha" style="padding-top:0"><div style="flex:1"><b>Ligar a Z-API à entrada de mensagens</b><div class="barra parada"><span style="width:95%"></span></div><span class="mono ambar-txt">Parada · 95% · espera a proposta acima</span></div></div>
+            <div class="linha"><div><b>Ligar a Z-API à entrada de mensagens</b><small>Cópia repetida deste mesmo pedido (foi pedido 3 vezes no dia 24).</small></div><button class="link">Tirar cópia</button></div>
+          </div>
+
+          <details class="card" style="margin-top:14px"><summary>Já no ar · 3 mudanças</summary>
+            <div class="linha"><div><b>Visual premium em cinza e castanho</b><small>10/12</small></div><button class="link">Não ficou assim</button></div>
+            <div class="linha"><div><b>Antes de abrir ao público: correções</b><small>08/12</small></div><button class="link">Não ficou assim</button></div>
+            <div class="linha"><div><b>Antes de abrir ao público: correções</b><small>08/12</small></div><button class="link">Não ficou assim</button></div>
+          </details>
+        </div>
+        <div>
+          <span class="rot">Pedir outra mudança</span>
+          <div class="card" style="margin-top:8px">
+            <p>Fale ou escreva como se contasse para um amigo. Pode pedir vários: o Atlas prepara um de cada vez e nada muda antes do seu OK.</p>
+            <div class="campo" style="margin-top:12px"><span>O que você quer mudar?</span><div class="mic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div></div>
+            <div class="chips"><span class="on">Quero mudar algo</span><span>Algo não funciona</span><span>+ Print ou arquivo</span></div>
+          </div>
+          <div class="nota"><b>O que mudou:</b> 1 card no topo com 1 botão (antes: 4 botões verdes na tela). "Pedido guardado" e "Seus pedidos" viraram a mesma coisa ("Precisa de você"). A lista repetida no rodapé saiu: cada pedido aparece uma vez. Títulos curtos ("Ligar a Z-API…"), nunca o texto cru do pedido.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ B ============ -->
+<div class="app" data-p="b">
+  <div class="janela">
+    <nav class="menu"><i></i><i></i><i class="on"></i><i></i><i></i></nav>
+    <div class="tela">
+      <div class="cab"><div><small>← CANTEIRO DE OBRAS</small><h2>FIO</h2></div><div class="seg"><span>Obra</span><span class="on">Mudanças</span><span>Usar o sistema</span></div></div>
+      <div class="campo"><span>Pedir uma mudança: fale ou escreva…</span><span class="chips" style="margin:0"><span class="on">Mudar</span><span>Não funciona</span></span><div class="mic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div></div>
+      <div class="quadro">
+        <div class="col"><div class="rot"><span>Para você ver</span><span>1</span></div>
+          <div class="ficha destaque"><span class="selo selo--lime">Proposta pronta</span><b>FIO funcionando sem o Client-Token</b><p>Funciona só com o ID e o token da conexão do Omni. Destrava a obra parada.</p>
+            <div class="antes-depois" style="grid-template-columns:1fr 16px 1fr"><div class="fone clica" data-abrir style="height:110px" title="Ver em tela cheia"><small>ESTÁ</small><div class="l"></div><div class="l"></div><div class="l"></div></div><div class="seta">→</div><div class="fone clica" data-abrir style="height:110px" title="Ver em tela cheia"><small>VAI FICAR</small><div class="l v"></div><div class="l"></div><div class="l v"></div></div></div>
+            <div class="acoes"><button class="prim" style="height:40px" data-abrir>Ver como vai ficar</button><button class="link">Ajustar</button></div>
+            <p style="margin-top:8px; font-size:12.5px">Você aprova depois de ver em tela cheia.</p></div>
+        </div>
+        <div class="col"><div class="rot"><span>Andando</span><span>2</span></div>
+          <div class="ficha alerta"><span class="selo selo--ambar">Parada · precisa de você</span><b>Ligar a Z-API à entrada de mensagens</b><div class="barra parada"><span style="width:95%"></span></div><p>Espera a proposta ao lado. Aprovando, ela continua sozinha.</p></div>
+          <div class="ficha"><span class="selo selo--cinza">Cópia repetida</span><b>Ligar a Z-API à entrada de mensagens</b><p>O mesmo pedido de cima, feito de novo sem querer.</p><div class="acoes"><button class="link">Tirar cópia</button></div></div>
+        </div>
+        <div class="col"><div class="rot"><span>No ar</span><span>3</span></div>
+          <div class="ficha"><span class="selo selo--lime">No ar · 10/12</span><b>Visual premium em cinza e castanho</b><div class="acoes" style="margin-top:8px"><button class="link">Não ficou assim</button></div></div>
+          <div class="ficha"><span class="selo selo--lime">No ar · 08/12</span><b>Antes de abrir ao público: correções</b></div>
+          <div class="ficha"><span class="selo selo--lime">No ar · 08/12</span><b>Antes de abrir ao público: correções</b></div>
+        </div>
+      </div>
+      <div class="nota"><b>O que mudou:</b> cada pedido é uma ficha numa coluna só, pela situação. A proposta abre <b>em tela cheia</b> (como está × como vai ficar, lado a lado, com o que sai e o que entra marcado), e o "Aprovar e fazer" fica lá, depois de ver. A coluna da esquerda é a única com botão verde. Pedir mudança vira uma barra fina no topo. Com muitos pedidos, a tela continua organizada (cresce para baixo em cada coluna).</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ C ============ -->
+<div class="app" data-p="c" hidden>
+  <div class="janela">
+    <nav class="menu"><i></i><i></i><i class="on"></i><i></i><i></i></nav>
+    <div class="tela">
+      <div class="cab"><div><small>← CANTEIRO DE OBRAS</small><h2>FIO</h2></div><div class="seg"><span>Obra</span><span class="on">Mudanças</span><span>Usar o sistema</span></div></div>
+      <div class="conv">
+        <div class="fio">
+          <div class="dia">24 DE DEZEMBRO</div>
+          <div class="msg eu">A Z-API não recebe as mensagens do WhatsApp. Corrige.</div>
+          <div class="msg atlas">Entendi: ligar a Z-API à entrada de mensagens. Já está sendo feito. <span class="mono">· Ligar a Z-API · 95%</span></div>
+          <div class="msg atlas alerta"><b class="ambar-txt">Parei em 95%.</b> Para testar, falta o Token de segurança da conta da Z-API.</div>
+          <div class="dia">HOJE</div>
+          <div class="msg eu">Não encontrei o Token de segurança. Minha conta só abre no painel Omni.</div>
+          <div class="msg atlas destaque"><span class="selo selo--lime">Proposta pronta</span><p style="margin:8px 0 0">Sua conta Omni não tem esse token, e ele é opcional. Ajusto o FIO para funcionar só com o ID e o token da conexão. Isso destrava a obra.</p>
+            <div class="antes-depois"><div class="fone" style="height:120px"><small>COMO ESTÁ</small><div class="l"></div><div class="l"></div><div class="l"></div></div><div class="seta">→</div><div class="fone" style="height:120px"><small>COMO VAI FICAR</small><div class="l v"></div><div class="l"></div><div class="l v"></div></div></div>
+            <div class="acoes"><button class="prim">Aprovar e fazer</button><button class="link">Pedir ajuste</button></div></div>
+          <div style="flex:1"></div>
+          <div class="campo"><span>Fale ou escreva o que quer mudar…</span><div class="mic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div></div>
+        </div>
+        <aside class="lado">
+          <div class="card"><span class="rot">Andando</span>
+            <div class="linha" style="padding-bottom:6px"><div style="flex:1"><b>Ligar a Z-API</b><div class="barra parada"><span style="width:95%"></span></div><span class="mono ambar-txt">Parada · espera você</span></div></div>
+            <div class="linha"><div><b style="font-size:14px">Cópia repetida</b><small>mesmo pedido</small></div><button class="link">Tirar</button></div>
+          </div>
+          <div class="card"><span class="rot">No ar · 3</span>
+            <div class="linha"><div><b style="font-size:14px">Visual premium</b><small>10/12</small></div></div>
+            <div class="linha"><div><b style="font-size:14px">Correções</b><small>08/12</small></div></div>
+            <div class="linha"><div><b style="font-size:14px">Correções</b><small>08/12</small></div></div>
+          </div>
+        </aside>
+      </div>
+      <div class="nota"><b>O que mudou:</b> a história do pedido fica junta, na ordem em que aconteceu (você entende por que parou e o que destrava). A decisão de agora é a última mensagem, com o único botão verde. Junta a Ajuda e o Pedir mudança num lugar só.</div>
+    </div>
+  </div>
+</div>
+
+<div class="cheia" id="cheia" hidden role="dialog" aria-modal="true" aria-label="Como está e como vai ficar">
+  <div class="cheia__topo"><span class="selo selo--lime">Proposta pronta</span><h3>FIO funcionando sem o Client-Token</h3><button class="x" data-fechar aria-label="Fechar">×</button></div>
+  <div class="cheia__vs">
+    <div class="cheia__lado"><span class="rot">Como está hoje</span>
+      <div class="cheia__tela"><h4>Conectar o WhatsApp (Z-API)</h4><p>Cole os dados da sua conta da Z-API.</p>
+        <div class="cheia__campo"><label>ID da instância</label><div>3F2A…</div></div>
+        <div class="cheia__campo"><label>Token da instância</label><div>••••••••</div></div>
+        <div class="cheia__campo"><label>Token de segurança da conta (Client-Token) · obrigatório</label><div>vazio: a sua conta Omni não tem</div></div>
+        <div class="cheia__btn" style="opacity:.4">Conectar (bloqueado)</div></div></div>
+    <div class="cheia__lado depois"><span class="rot" style="color:var(--lime)">Como vai ficar</span>
+      <div class="cheia__tela"><h4>Conectar o WhatsApp (Z-API)</h4><p>Cole os dados da sua conta da Z-API.</p>
+        <div class="cheia__campo"><label>ID da instância</label><div>3F2A…</div></div>
+        <div class="cheia__campo"><label>Token da instância</label><div>••••••••</div></div>
+        <div class="cheia__campo some"><label>Token de segurança da conta <span class="cheia__marca sai">sai</span></label><div>não é mais obrigatório</div></div>
+        <div class="cheia__campo novo"><label>Conferência <span class="cheia__marca entra">novo</span></label><div>✓ Conexão Omni ligada: o FIO já pode receber mensagens</div></div>
+        <div class="cheia__btn">Conectar</div></div></div>
+  </div>
+  <div class="cheia__rodape"><p>O que muda: o FIO deixa de exigir o Token de segurança (sua conta Omni não tem) e confere a conexão sozinho. A obra parada volta a andar.</p><button class="link" data-fechar>Pedir ajuste</button><button class="prim" data-fechar>Aprovar e fazer</button></div>
+</div>
+
+<script>
+  const abas = document.querySelectorAll('[role="tab"]')
+  abas.forEach((b) => b.addEventListener('click', () => {
+    abas.forEach((x) => x.setAttribute('aria-selected', String(x === b)))
+    document.querySelectorAll('[data-p]').forEach((el) => { if (el.getAttribute('role') !== 'tab') el.hidden = el.dataset.p !== b.dataset.p })
+  }))
+  const cheia = document.getElementById('cheia')
+  document.querySelectorAll('[data-abrir]').forEach((el) => el.addEventListener('click', () => { cheia.hidden = false }))
+  cheia.querySelectorAll('[data-fechar]').forEach((el) => el.addEventListener('click', () => { cheia.hidden = true }))
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cheia.hidden = true })
+</script>
+</body>
+</html>
