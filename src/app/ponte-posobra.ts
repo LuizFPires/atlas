@@ -178,6 +178,8 @@ export interface PontePosObra {
   /** Sem texto: redesenha só as telas em "Quero diferente". */
   ajustarPedido?(pasta: string, id: string, texto: string): Promise<ItemLista>
   tirarPedido?(pasta: string, id: string): Promise<{ ok: true }>
+  /** "Construir sem ver as telas" (Luiz, 26/12/2026): só este pedido, pelo que foi pedido. `construindo` false: vai assim que o Atlas entender. */
+  construirSemVer?(pasta: string, id: string): Promise<{ construindo: boolean }>
   implementarAprovados?(pasta: string): Promise<{ implementados: number }>
 }
 
@@ -324,7 +326,7 @@ export interface PosObraFixture extends PontePosObra { readonly executados: Pedi
 
 /** Fixture sem a lista de pedidos (10/12/2026): para os testes do caminho "o Claude explica e você dá o OK". */
 export function semListaFixture<T extends object>(p: T): T {
-  for (const k of ['listaPedidos', 'adicionarPedido', 'verPedido', 'aprovarPedido', 'decidirTela', 'ajustarPedido', 'tirarPedido', 'implementarAprovados']) delete (p as Record<string, unknown>)[k]
+  for (const k of ['listaPedidos', 'adicionarPedido', 'verPedido', 'aprovarPedido', 'decidirTela', 'ajustarPedido', 'tirarPedido', 'construirSemVer', 'implementarAprovados']) delete (p as Record<string, unknown>)[k]
   return p
 }
 
@@ -377,6 +379,7 @@ export function criarPosObraFixture(): PosObraFixture {
     async aprovarPedido(_pasta, id) { const it = achar(id); if (it.estado !== 'pronto' && it.estado !== 'aprovado') throw new Error('nao-esta-pronto'); it.estado = 'aprovado'; return paraTela(it) },
     async ajustarPedido(_pasta, id, texto) { const it = achar(id); const t = textoDaObra(texto, 300) || Object.values(decididas[id] ?? {}).flatMap((x) => (x.d === 'ajustar' ? [x.quer] : [])).join(' '); if (!t) throw new Error('pedido-vazio'); delete decididas[id]; it.ajustes.push(t); it.estado = 'fila'; return paraTela(it) },
     async tirarPedido(_pasta, id) { itens = itens.filter((x) => x.id !== id); return { ok: true } },
+    async construirSemVer(_pasta, id) { const it = achar(id); if (it.estado === 'bloqueado') throw new Error('nao-esta-pronto'); executados.push(it.pedido); itens = itens.filter((x) => x !== it); return { construindo: true } },
     async implementarAprovados() {
       const aprov = itens.filter((x) => x.estado === 'aprovado')
       if (!aprov.length) throw new Error('nada-aprovado')

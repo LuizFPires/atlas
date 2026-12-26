@@ -698,6 +698,27 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_implementar' } })
   })
 
+  // Luiz (26/12/2026 12h44): "disparar a mudança pelo celular mesmo sem ver e aprovar tela a tela."
+  test('"Construir sem ver as telas": um toque e o pedido vai para a obra; computador com Atlas antigo não mostra o botão', async () => {
+    const item = { id: 'l-000000000b', titulo: 'Conversa do FIO', texto: 'x', estado: 'pronto' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }
+    const montar = async (semVer: boolean) => {
+      const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista: [item], ...(semVer ? { semVer } : {}) } }) } })
+      const tela = render(<AppCelular api={api} intervalo={20} />)
+      await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+      await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+      await irAba('Pedidos')
+      await userEvent.click(within(await screen.findByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Conversa do FIO/ }))
+      return { api, tela }
+    }
+    const antigo = await montar(false)
+    expect(screen.queryByRole('button', { name: 'Construir sem ver as telas' })).toBeNull()
+    antigo.tela.unmount()
+    const { api } = await montar(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Construir sem ver as telas' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_construir', id: 'l-000000000b' } })
+    expect(await screen.findByText('Indo para a obra')).toBeInTheDocument()
+  })
+
   // Luiz (26/12/2026 06h23, FIO): "Quando a gente clica no pedido, não aparece nada" (só "Você pediu: “”" de lado) e não dava para
   // tirar o pedido "Desenhando". Agora o toque mostra o pedido inteiro (texto e arquivos) embaixo do cartão, e dá para tirar o pedido
   // em qualquer estado: deslizando o cartão para a esquerda ou pelo botão, sempre com confirmação.
@@ -1161,7 +1182,9 @@ test('Apps prontos pelo celular: pega o incluso e pede ao notebook para montar c
 
 // Vercel por chave pelo celular (Luiz, 11/12/2026): a chave serve ao notebook e à nuvem; a validade em destaque verde-limão.
 describe('Vercel por chave pelo celular', () => {
+  afterEach(() => vi.unstubAllGlobals())
   test('o notebook aceita chave: passos, validade em destaque e a chave vai trancada', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"user":{"username":"ze"}}', { status: 200 }))) // nunca a Vercel de verdade
     const par = await criarChaveDoNotebook()
     const api = criarApiCelularFixture({ notebook: { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: false, usuario: null }, supabase: { ligado: true, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: false, vercelChave: true } })
     render(<AppCelular api={api} intervalo={20} />)

@@ -821,6 +821,7 @@ handle('atlas:posobra:testarProntas', async (pasta) => { await garantirObra(Stri
 handle('atlas:posobra:decidirTela', (pasta, id, tela, decisao, quer) => posobra.decidirTela(String(pasta), String(id), String(tela), decisao === 'aprovada' || decisao === 'ajustar' ? decisao : null, String(quer ?? '').slice(0, 2000)))
 handle('atlas:posobra:ajustarPedido', async (pasta, id, texto) => { await garantirObra(String(pasta)); return posobra.ajustarPedido(String(pasta), String(id), String(texto ?? '').slice(0, 2000)) })
 handle('atlas:posobra:tirarPedido', (pasta, id) => posobra.tirarPedido(String(pasta), String(id)))
+handle('atlas:posobra:construirSemVer', async (pasta, id) => { await garantirObra(String(pasta)); return posobra.construirSemVer(String(pasta), String(id)) })
 handle('atlas:posobra:implementarAprovados', async (pasta) => { await garantirObra(String(pasta)); return posobra.implementarAprovados(String(pasta)) })
 // Pedido que ficou na fila (Atlas reaberto, Claude sem cota): o Atlas volta a desenhar ao abrir e a cada 5 minutos.
 const desenharListas = async () => { try { for (const o of await obras.listar()) { const pasta = String(o.pasta || o); if ((await posobra.listaPedidos(pasta).catch(() => [])).some((x) => x.estado === 'fila')) { await garantirObra(pasta).catch(() => {}); posobra.desenharLista(pasta).catch(() => {}) } } } catch { /* sem obras */ } }

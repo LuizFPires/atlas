@@ -1,4 +1,10 @@
 {
+  "Combinado: o Atlas constrói sem mostrar as telas antes.": "Got it: Atlas builds without showing the screens first.",
+  "Construir sem ver as telas": "Build without seeing the screens",
+  "O Atlas faz pelo que você pediu. O sistema no ar só muda quando você publicar.": "Atlas builds from what you asked for. The live system only changes when you publish.",
+  "Indo para a obra": "Going to the project",
+  "A mudança foi para a obra. O Atlas avisa quando ficar pronta para você conferir.": "The change went to the project. Atlas lets you know when it is ready for you to check.",
+  "Combinado: assim que o Atlas entender o pedido, ele já começa a construir.": "Got it: as soon as Atlas understands the request, it starts building.",
   "Este pedido ficou velho. Toque em Ligar de novo: o código aparece na hora.": "This request got old. Tap Connect again: the code appears right away.",
   "Essa chave do GitHub não tem as permissões que o Atlas precisa. Crie outra pelo botão \"Abrir o site do GitHub\", sem mudar o que já vem marcado.": "This GitHub key doesn't have the permissions Atlas needs. Create another one with the \"Open the GitHub site\" button, without changing what is already checked.",
   "Essa não parece a chave do GitHub (começa com ghp_). Copie de novo no site.": "This doesn't look like the GitHub key (it starts with ghp_). Copy it again on the site.",

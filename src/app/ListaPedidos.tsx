@@ -95,6 +95,11 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
     if (!ajuste.trim()) { setFaltaAjuste(true); return }
     void agir(() => posobra.ajustarPedido!(pasta, id, ajuste.trim()), () => { setAberto(null); setAjustando(false); setAjuste('') })
   }
+  const construir = (id: string) => agir(async () => {
+    const r = await posobra.construirSemVer!(pasta, id)
+    setRecado(r.construindo ? 'A mudança foi para a obra. O Atlas avisa quando ficar pronta para você conferir.' : 'Combinado: assim que o Atlas entender o pedido, ele já começa a construir.')
+    if (r.construindo) onImplementou?.(1)
+  }, () => setAberto(null))
   const tirar = (id: string) => agir(() => posobra.tirarPedido!(pasta, id), () => setAberto(null))
   const aprovados = itens.filter((x) => x.estado === 'aprovado').length
   const prontos = itens.filter((x) => x.estado === 'pronto').length
@@ -172,6 +177,9 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                     ) : it.estado === 'erro' ? (
                       <div className="at-lp__acoes"><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(true)}>Pedir ajuste</button></div>
                     ) : null}
+                    {posobra.construirSemVer && !['bloqueado', 'aprovado'].includes(it.estado) && !semTela(aberto) && !ajustando && (
+                      <div className="at-lp__acoes"><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => void construir(it.id)}>Construir sem ver as telas</button><span className="at-lp__pediu">O Atlas faz pelo que você pediu. O sistema no ar só muda quando você publicar.</span></div>
+                    )}
                     {confirmarTirar
                       ? <div className="at-lp__acoes" role="group" aria-label="Confirmar tirar da lista"><span>Tirar “{textoDaObra(it.titulo, 60)}” da lista?</span><button type="button" className="at-lp__perigo" disabled={fazendo} onClick={() => void tirar(it.id)}>Sim, tirar</button><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setConfirmarTirar(false)}>Manter</button></div>
                       : <button type="button" className="at-lp__tirar" disabled={fazendo} onClick={() => setConfirmarTirar(true)}>Tirar da lista</button>}

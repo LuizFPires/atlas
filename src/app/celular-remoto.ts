@@ -201,6 +201,8 @@ export interface MudancaCelular {
   lista?: { id: string; titulo: string; texto: string; arquivos?: string[]; estado: EstadoItemLista; desde: string; ajustes: number; andamento?: { txt: string; pct: number } }[]
   /** O pedido da lista cujo desenho está no visor agora. */
   listaNoVisor?: string
+  /** Este computador sabe construir um pedido sem a aprovação das telas (o Atlas antigo ignoraria o toque, calado). */
+  semVer?: boolean
   /** As telas desse pedido, para aprovar uma por uma (Luiz, 26/12/2026). O documento tem <id>-hoje e <id>-depois. */
   visor?: VisorTelas
 }
@@ -872,6 +874,12 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
               listaNoVisor.delete(ped.obra_id); visorDaLista.delete(ped.obra_id)
             }
             else if (etapa === 'lista_tirar') await po.tirarPedido(o.pasta, id)
+            else if (etapa === 'lista_construir') {
+              // Luiz (26/12/2026 12h44): "disparar a mudança pelo celular mesmo sem ver e aprovar tela a tela".
+              if (!po.construirSemVer) throw new ErroLeigo(ATUALIZE)
+              await po.construirSemVer(o.pasta, id)
+              if (listaNoVisor.get(ped.obra_id) === id) { listaNoVisor.delete(ped.obra_id); visorDaLista.delete(ped.obra_id) }
+            }
             else if (etapa === 'lista_implementar') {
               if (!p.licenca) throw new ErroLeigo(ATUALIZE)
               const r = await p.licenca.verificar().catch(() => ({ ok: false as const, motivo: 'sem-conexao' as const }))
@@ -1120,6 +1128,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
       ...(guardado ? { guardado: { texto: guardado.pedido.texto.slice(0, 600), criadoEm: guardado.criadoEm } } : {}),
       ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.andamento ? { andamento: x.andamento } : {}) })) } : {}),
+      ...(p.posobra!.construirSemVer ? { semVer: true } : {}),
       ...(listaNoVisor.has(id) ? { listaNoVisor: listaNoVisor.get(id)!, ...(visorDaLista.has(id) ? { visor: visorDaLista.get(id)!.visor } : {}) } : {}),
     }
   }

@@ -409,6 +409,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['mudanca', { etapa: 'nao_ficou', id: 'p3', texto: 'a foto abre pequena' }, { etapa: 'nao_ficou', id: 'p3', texto: 'a foto abre pequena' }],
       // Lista de pedidos (10/12/2026).
       ['mudanca', { etapa: 'lista_ver', id: 'l-0123456789' }, { etapa: 'lista_ver', id: 'l-0123456789' }],
+      ['mudanca', { etapa: 'lista_construir', id: 'l-0123456789' }, { etapa: 'lista_construir', id: 'l-0123456789' }],
       ['mudanca', { etapa: 'lista_aprovar', id: 'l-0123456789' }, { etapa: 'lista_aprovar', id: 'l-0123456789' }],
       ['mudanca', { etapa: 'lista_decidir', id: 'l-0123456789', telas: [{ tela: 't1', d: 'aprovada', lixo: 1 }, { tela: 't2', d: 'ajustar', quer: 'botão maior' }] }, { etapa: 'lista_decidir', id: 'l-0123456789', telas: [{ tela: 't1', d: 'aprovada' }, { tela: 't2', d: 'ajustar', quer: 'botão maior' }] }],
       ['mudanca', { etapa: 'lista_tirar', id: 'l-0123456789' }, { etapa: 'lista_tirar', id: 'l-0123456789' }],

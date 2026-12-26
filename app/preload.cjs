@@ -298,6 +298,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     decidirTela: (pasta, id, tela, decisao, quer) => chamar('atlas:posobra:decidirTela', String(pasta), String(id), String(tela), decisao == null ? null : String(decisao), String(quer ?? '')),
     ajustarPedido: (pasta, id, texto) => chamar('atlas:posobra:ajustarPedido', String(pasta), String(id), String(texto ?? '')),
     tirarPedido: (pasta, id) => chamar('atlas:posobra:tirarPedido', String(pasta), String(id)),
+    construirSemVer: (pasta, id) => chamar('atlas:posobra:construirSemVer', String(pasta), String(id)),
     implementarAprovados: (pasta) => chamar('atlas:posobra:implementarAprovados', String(pasta)),
   },
   cota: {

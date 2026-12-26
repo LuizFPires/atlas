@@ -294,7 +294,7 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       if (dados.etapa === 'descartar' || dados.etapa === 'cancelar' || dados.etapa === 'ver') return { etapa: dados.etapa, id: idDe(/^[\w.-]{1,64}$/) }
       if (dados.etapa === 'nao_ficou') return { etapa: 'nao_ficou', id: idDe(/^[\w.-]{1,64}$/), texto: textoLivre(dados.texto, 3, 4000) }
       // Lista de pedidos (10/12/2026).
-      if (dados.etapa === 'lista_ver' || dados.etapa === 'lista_aprovar' || dados.etapa === 'lista_tirar') return { etapa: dados.etapa, id: idDe(/^l-[0-9a-f]{10}$/) }
+      if (dados.etapa === 'lista_ver' || dados.etapa === 'lista_aprovar' || dados.etapa === 'lista_construir' || dados.etapa === 'lista_tirar') return { etapa: dados.etapa, id: idDe(/^l-[0-9a-f]{10}$/) }
       // Aprovar tela por tela (Luiz, 26/12/2026 09h00): as decisões vão juntas, no fim do carrossel.
       if (dados.etapa === 'lista_decidir') {
         const id = idDe(/^l-[0-9a-f]{10}$/)

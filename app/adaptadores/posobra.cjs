@@ -1330,7 +1330,20 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     return out
   }
   function itemParaTela(it) {
-    return { id: it.id, texto: umaLinha(it.pedido.texto, 2000), ...(Array.isArray(it.pedido.arquivos) && it.pedido.arquivos.length ? { arquivos: it.pedido.arquivos.slice(0, 4).map((n) => String(n).slice(0, 120)) } : {}), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(it.pedido.texto, nomeDoArquivo(it.pedido.arquivos) || 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), ...(it.estado === 'desenhando' && it.andamento ? { andamento: { txt: umaLinha(it.andamento.txt, 120), pct: Number(it.andamento.pct) || 5 } } : {}), temPrevia: !!desenhoDoItem(it), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
+    return { id: it.id, texto: umaLinha(it.pedido.texto, 2000), ...(Array.isArray(it.pedido.arquivos) && it.pedido.arquivos.length ? { arquivos: it.pedido.arquivos.slice(0, 4).map((n) => String(n).slice(0, 120)) } : {}), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(it.pedido.texto, nomeDoArquivo(it.pedido.arquivos) || 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), ...(it.estado === 'desenhando' && it.andamento ? { andamento: { txt: umaLinha(it.andamento.txt, 120), pct: Number(it.andamento.pct) || 5 } } : {}), temPrevia: !!desenhoDoItem(it), ...(it.semVer ? { semVer: true } : {}), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
+  }
+
+  /** O pedido da lista vai para a obra (ou para a fila dela), com o desenho aprovado se houver, e sai da lista. */
+  async function mandarParaObra(pasta, it, desenho) {
+    const p = pedidoValido(pasta, it.pedido)
+    const pl = it.plano || {}
+    const plano = { entendi: umaLinha(pl.entendi, 400) || 'Você quer esta mudança. Vou:', passos: (Array.isArray(pl.passos) && pl.passos.length ? pl.passos : ['Fazer a mudança como no desenho aprovado']).slice(0, 8).map((x) => umaLinha(x, 200)), minutos: Math.min(240, Math.max(1, Math.round(Number(pl.minutos)) || 20)), contasNovas: contasNovasDe(pl.contasNovas), avisoCelular: pl.avisoCelular === true, pequeno: pl.pequeno === true, ...(umaLinha(pl.titulo, 60) ? { titulo: umaLinha(pl.titulo, 60) } : {}) }
+    try { await registrar(pasta, p, plano, desenho ? { desenho } : {}) } catch (e) {
+      if (!e || e.message !== 'ja-rodando') throw e
+      garantirSubpasta(raiz, pasta, 'posobra')
+      gravarAtomico(arquivoFila(pasta), JSON.stringify([...lerFila(pasta), { pedido: p, plano, correcao: false, ...(desenho ? { desenho } : {}), criadoEm: agora().toISOString() }]) + '\n')
+    }
+    gravarLista(pasta, lerLista(pasta).filter((x) => x.id !== it.id))
   }
 
   /** Desenha os pedidos da fila, um por vez. Para no Claude fora/sem cota (tenta de novo depois) e com prévia antiga pendente. */
@@ -1357,6 +1370,9 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
               continue
             }
           }
+          // "Construir sem ver as telas" (Luiz, 26/12/2026 12h44): entendeu, vai direto para a obra. O plano fica guardado já aqui.
+          if (!lerLista(pasta).some((x) => x.id === it.id)) continue
+          if (mudarItem(pasta, it.id, (x) => ({ ...x, plano })).semVer) { await mandarParaObra(pasta, { ...it, plano }, null); continue }
           const ajuste = it.ajusteNovo || undefined
           const ajustes = it.ajustesTelas || null
           const est = prototipo ? await prototipo.estado(pasta) : null
@@ -1390,7 +1406,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         } catch (e) {
           const m = String(e && e.message)
           if (!lerLista(pasta).some((x) => x.id === it.id)) continue // tirado durante o desenho
-          if (/^claude-/.test(m)) { mudarItem(pasta, it.id, (x) => ({ ...x, estado: 'fila' })); return }
+          if (/^(claude-|obra-na-nuvem|main-atrasada)/.test(m)) { mudarItem(pasta, it.id, (x) => ({ ...x, estado: 'fila' })); return }
           mudarItem(pasta, it.id, (x) => ({ ...x, estado: x.previa ? 'pronto' : 'erro', erro: m.slice(0, 60) || 'erro' }))
         }
       }
@@ -1490,6 +1506,26 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       gravarLista(pasta, l.filter((x) => x.id !== it.id))
       return { ok: true }
     },
+    /** "Construir sem ver as telas" (Luiz, 26/12/2026 12h44): só este pedido, pelo que foi pedido e combinado. O desenho que ele não viu
+     *  não vira ordem para a obra. Ainda sem o plano (na fila): marca, e o Atlas manda para a obra assim que entender. */
+    async construirSemVer(pasta, id) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      const it = lerLista(pasta).find((x) => x.id === String(id))
+      if (!it) throw new Error('pedido-inexistente')
+      if (it.estado === 'bloqueado') throw new Error('nao-esta-pronto')
+      let lic
+      try { lic = await licenca.verificar() } catch { lic = { ok: false, motivo: 'sem-conexao' } }
+      if (!lic || lic.ok !== true) { const e = new Error('sem-licenca'); e.motivo = (lic && lic.motivo) || 'negado'; throw e }
+      if (it.plano) {
+        await mandarParaObra(pasta, it, null)
+        if (it.previa && it.previa.real) apagarPreviaReal(pasta, it.previa.real)
+        return { construindo: true }
+      }
+      mudarItem(pasta, id, (x) => ({ ...x, semVer: true, ...(x.estado === 'erro' ? { estado: 'fila', erro: undefined } : {}) }))
+      desenharLista(pasta).catch(() => {})
+      return { construindo: false }
+    },
     /** "Implementar aprovados": licença primeiro (fail-closed); cada aprovado vai para a obra com o seu desenho. */
     async implementarAprovados(pasta) {
       pasta = String(pasta)
@@ -1501,16 +1537,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (!lic || lic.ok !== true) { const e = new Error('sem-licenca'); e.motivo = (lic && lic.motivo) || 'negado'; throw e }
       let feitos = 0
       for (const it of aprovados) {
-        const p = pedidoValido(pasta, it.pedido)
-        const pl = it.plano || {}
-        const plano = { entendi: umaLinha(pl.entendi, 400) || 'Você quer esta mudança. Vou:', passos: (Array.isArray(pl.passos) && pl.passos.length ? pl.passos : ['Fazer a mudança como no desenho aprovado']).slice(0, 8).map((x) => umaLinha(x, 200)), minutos: Math.min(240, Math.max(1, Math.round(Number(pl.minutos)) || 20)), contasNovas: contasNovasDe(pl.contasNovas), avisoCelular: pl.avisoCelular === true, pequeno: pl.pequeno === true, ...(umaLinha(pl.titulo, 60) ? { titulo: umaLinha(pl.titulo, 60) } : {}) }
-        const desenho = desenhoDoItem(it)
-        try { await registrar(pasta, p, plano, desenho ? { desenho } : {}) } catch (e) {
-          if (!e || e.message !== 'ja-rodando') throw e
-          garantirSubpasta(raiz, pasta, 'posobra')
-          gravarAtomico(arquivoFila(pasta), JSON.stringify([...lerFila(pasta), { pedido: p, plano, correcao: false, ...(desenho ? { desenho } : {}), criadoEm: agora().toISOString() }]) + '\n')
-        }
-        gravarLista(pasta, lerLista(pasta).filter((x) => x.id !== it.id))
+        await mandarParaObra(pasta, it, desenhoDoItem(it))
         feitos++
       }
       return { implementados: feitos }
