@@ -49,13 +49,13 @@ const MOTIVO_LOGIN = 'O Claude deste computador saiu da conta. Entre de novo no 
 const contaDaFala = (f) => { const m = /\b(GitHub|Vercel|Supabase)\b/i.exec(String(f || '')); return m ? { github: 'GitHub', vercel: 'Vercel', supabase: 'Supabase' }[m[1].toLowerCase()] : null }
 /** A fala da linha, sem o rótulo técnico "USUÁRIO:" e curta. */
 /** A fala vai para o painel de um leigo: sem marcação, sem blocos de código e cortada no fim de uma frase (nunca no meio da palavra). */
-const limparFala = (f) => {
+const limparFala = (f, max = 300) => {
   const t = String(f || '').replace(/^[\s\S]*?USU[AÁ]RIO\s*:\s*/i, '')
     .replace(/(```|''')[\s\S]*?(?:\1|$)/g, ' ')
     .replace(/[*_#`]+/g, '')
     .replace(/\s+/g, ' ').trim()
-  if (t.length <= 300) return t
-  const corte = t.slice(0, 300)
+  if (t.length <= max) return t
+  const corte = t.slice(0, max)
   const fim = Math.max(corte.lastIndexOf('. '), corte.lastIndexOf('! '), corte.lastIndexOf('? '))
   return fim > 40 ? corte.slice(0, fim + 1) : corte.slice(0, corte.lastIndexOf(' ')) + '…'
 }
@@ -131,7 +131,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
   const ler = (pasta) => { try { const v = lerJson(arq(pasta)); return v && typeof v === 'object' ? v : null } catch { return null } }
   const gravar = (pasta, v) => {
     try { gravarAtomico(arq(pasta), JSON.stringify(v) + '\n') } catch { /* sem registro: tenta na próxima */ }
-    if (v.situacao === 'precisa-voce') { try { aoPrecisar(pasta, v.motivo) } catch { /* aviso é extra */ } }
+    if (v.situacao === 'precisa-voce') { try { aoPrecisar(pasta, v.motivo, v.fala) } catch { /* aviso é extra */ } }
     if (v.situacao === 'precisa-voce' && Number(v.tentativa) > 0) {
       anotar(pasta, 'defeito', `O Atlas tentou ${v.tentativa} vezes e não conseguiu continuar sozinho. ${v.motivo || ''}`)
       // M41 (O4): as 10 conferências, uma vez, guardadas junto (sem avisar de novo).
@@ -147,6 +147,9 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
   }
   const zerar = (pasta) => { try { const a = arq(pasta); if (require('node:fs').existsSync(a)) require('node:fs').unlinkSync(a) } catch { /* nada a apagar */ } }
   let ocupado = false
+  // Quando o vigia olhou pela última vez: um buraco grande é o computador que dormiu (o silêncio desse tempo não conta).
+  let olhou = 0
+  let acordou = 0
 
   async function olhar(pasta) {
     const dir = pastaDaObra(raiz, pasta)
@@ -172,6 +175,11 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     }
     if (l.estado === 'rodando' || construcao.linha.rodando(pasta)) {
       if (v && Date.parse(l.desde) && t - Date.parse(l.desde) >= TRABALHOU_MS) zerar(pasta) // trabalhou de verdade
+      const min = typeof construcao.linha.muda === 'function' ? construcao.linha.muda(pasta, acordou) : 0
+      if (min > 0) {
+        anotar(pasta, 'retomada', `O Claude ficou ${min} minutos sem responder. O Atlas encerrou essa tentativa e recomeça sozinho.`)
+        construcao.linha.encerrarMuda(pasta, min)
+      }
       return
     }
     // Luiz, 11/12/2026 08h45: pediram para continuar (pelo celular ou aqui) com a nuvem terminando um passo. Não é erro e não
@@ -274,10 +282,13 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     if (v && v.situacao === 'precisa-voce') return
     // Esperando a pessoa: pede na hora, com o que a linha disse (tentar de novo sozinho não resolve).
     if (l.motivo === 'precisa-voce') {
-      const fala = limparFala(l.fala)
+      // As linhas OPÇÃO já viram botões. O começo vai no cartão; o texto inteiro, no "Ler tudo" (Luiz, 26/12/2026: pergunta cortada).
+      const semOpcoes = String(l.fala || '').split(/\r?\n/).filter((x) => !/^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)).join('\n')
+      const fala = limparFala(semOpcoes)
+      const inteira = limparFala(semOpcoes, 3000)
       const conta = contaDaFala(fala)
-      const opcoes = Array.isArray(l.opcoes) ? l.opcoes.filter((o) => o && typeof o.rotulo === 'string' && o.rotulo).slice(0, 4).map((o) => ({ rotulo: String(o.rotulo).slice(0, 80), explica: String(o.explica || '').slice(0, 200), ...estimativas(o), recomendada: !!o.recomendada, ...(o.pausa === true ? { pausa: true } : {}) })) : []
-      gravar(pasta, { situacao: 'precisa-voce', tentativa: 0, de: MAX_TENTATIVAS, motivo: opcoes.length ? 'A obra precisa que você escolha como seguir.' : fala ? 'A obra está esperando uma coisa que só você pode fazer.' : 'A obra está esperando você.', ...(fala ? { fala } : {}), ...(conta ? { conta } : {}), ...(opcoes.length ? { opcoes } : {}), fimVisto: fim })
+      const opcoes = Array.isArray(l.opcoes) ? l.opcoes.filter((o) => o && typeof o.rotulo === 'string' && o.rotulo).slice(0, 4).map((o) => ({ rotulo: String(o.rotulo).slice(0, 80), explica: String(o.explica || '').slice(0, 501), ...estimativas(o), recomendada: !!o.recomendada, ...(o.pausa === true ? { pausa: true } : {}) })) : []
+      gravar(pasta, { situacao: 'precisa-voce', tentativa: 0, de: MAX_TENTATIVAS, motivo: opcoes.length ? 'A obra precisa que você escolha como seguir.' : fala ? 'A obra está esperando uma coisa que só você pode fazer.' : 'A obra está esperando você.', ...(fala ? { fala } : {}), ...(inteira !== fala ? { falaToda: inteira } : {}), ...(conta ? { conta } : {}), ...(opcoes.length ? { opcoes } : {}), fimVisto: fim })
       return
     }
     // Já religou uma vez e o turno de novo não avançou: com ocorrência aberta, o resto também depende dela (espera em vez de insistir).
@@ -383,6 +394,9 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     async rodada() {
       if (ocupado) return
       ocupado = true
+      const tOlhar = agora().getTime()
+      if (olhou && tOlhar - olhou > 5 * 60_000) acordou = tOlhar
+      olhou = tOlhar
       try {
         for (const p of await listar()) { try { await olhar(p) } catch { /* uma obra com problema não para as outras */ } }
         await andarFila()
@@ -392,7 +406,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     estado(pasta) {
       const v = ler(pasta)
       if (!v) return null
-      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.codigo === 'claude-nao-logado' || v.codigo === 'obra-na-nuvem' || v.codigo === 'main-atrasada' || v.codigo === 'sem-internet' || /^trazer-(sem-github|sem-internet|falhou)$/.test(String(v.codigo)) ? { codigo: v.codigo } : {}), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
+      return { situacao: v.situacao === 'precisa-voce' ? 'precisa-voce' : 'tentando', tentativa: Number(v.tentativa) || 0, de: MAX_TENTATIVAS, motivo: String(v.motivo || ''), ...(v.codigo === 'claude-nao-logado' || v.codigo === 'obra-na-nuvem' || v.codigo === 'main-atrasada' || v.codigo === 'sem-internet' || /^trazer-(sem-github|sem-internet|falhou)$/.test(String(v.codigo)) ? { codigo: v.codigo } : {}), ...(v.proximaEm ? { proximaEm: v.proximaEm } : {}), ...(typeof v.fala === 'string' && v.fala ? { fala: v.fala } : {}), ...(typeof v.falaToda === 'string' && v.falaToda ? { falaToda: v.falaToda } : {}), ...(v.conta ? { conta: v.conta } : {}), ...(Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({ rotulo: String(o.rotulo), explica: String(o.explica || ''), ...estimativas(o), recomendada: !!o.recomendada })) } : {}), ...(Array.isArray(v.checagens) ? { checagens: v.checagens.filter((c) => c && typeof c.nome === 'string').map((c) => ({ nome: String(c.nome), ok: !!c.ok, ...(c.dica ? { dica: String(c.dica) } : {}) })) } : {}) }
     },
     /** "Tentar agora" do cliente: começa do zero (inclusive a conta de turnos sem avanço). */
     zerar(pasta) { zerar(pasta); try { require('node:fs').unlinkSync(path.join(pastaDaObra(raiz, pasta), '.atlas', 'seguir.json')) } catch { /* não havia */ } },

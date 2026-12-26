@@ -238,3 +238,8 @@ test('trazer da nuvem barrado pelo GitHub desligado: precisa de você, com o bot
   expect(m.acoes[0]).toBe('contas')
   expect(m.titulo).toBe('O GitHub saiu deste computador.')
 })
+
+test('pergunta maior que o cartão: o momento leva o texto inteiro para o "Ler tudo"', () => {
+  const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', fala: 'Começo.', falaToda: 'Começo. E a pergunta.', opcoes: [{ rotulo: 'A', explica: 'b', recomendada: true }] } }, 'andando', AGORA)
+  expect(m.falaToda).toBe('Começo. E a pergunta.')
+})

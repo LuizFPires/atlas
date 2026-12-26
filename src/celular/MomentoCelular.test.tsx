@@ -47,3 +47,11 @@ describe('um botão em destaque', () => {
     expect(destaque()).toEqual(['Ligar o GitHub pelo celular'])
   })
 })
+
+test('pergunta longa: o cartão mostra o começo e "Ler tudo" abre o texto inteiro', async () => {
+  const m: MomentoCelular = { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'ESCOLHA COMO SEGUIR', titulo: 'A obra precisa que você escolha como seguir.', texto: '', fala: 'Começo.', falaToda: 'Começo. A senha precisa ser trocada.', opcoes: [{ rotulo: 'Autorizar', explica: 'x', recomendada: true }], acoes: [], ajuda: [] }
+  render(<CartaoMomento m={m} ligado pedir={vi.fn()} />)
+  expect(screen.queryByText(/precisa ser trocada/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Ler tudo' }))
+  expect(screen.getByText(/precisa ser trocada/)).toBeInTheDocument()
+})

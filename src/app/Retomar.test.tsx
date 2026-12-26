@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { TemaProvider } from '../tema/tema'
 import { AppDesktop } from './AppDesktop'
 import { Retomar } from './Retomar'
@@ -241,4 +241,14 @@ test('GitHub desligado: o aviso mostra o nome da conta; voltou ligado, o Continu
   rerender(<TemaProvider><Retomar key="volta" githubLigado obra={{ ...parada, impedida: 'trazer-sem-github', contaGithub: 'igor-exemplo' }} retomar={falhaSempre('x')} onContinuou={() => {}} onAgoraNao={() => {}} esperaNuvemMs={60_000} /></TemaProvider>)
   expect(screen.getByRole('button', { name: 'Continuar obra' })).toBeEnabled()
   expect(screen.getByText(/GitHub ligado/)).toBeInTheDocument()
+})
+
+// Luiz (26/12/2026 08h34): o clique no aviso do computador abre a obra certa.
+test('aviso do computador clicado: o Atlas abre a obra que precisa de você', async () => {
+  let avisar: ((o: { pasta: string; nome: string }) => void) | null = null
+  const ponte = { ...ativado(), aoAbrirObra: (f: (o: { pasta: string; nome: string }) => void) => { avisar = f; return () => {} } }
+  abrir(criarRetomarFixture(null), ponte)
+  await screen.findByRole('heading', { name: /O que você quer construir/ })
+  act(() => avisar?.({ pasta: parada.pasta, nome: parada.nome }))
+  expect(await screen.findByRole('heading', { level: 1, name: parada.nome })).toBeInTheDocument()
 })

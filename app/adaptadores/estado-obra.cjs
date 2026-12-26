@@ -21,6 +21,7 @@ const MANIFESTO = 'estado.json'
 const MARCA = path.join('.atlas', 'estado-visto.json')
 const MAX_ARQUIVO = 1_000_000
 const MAX_TOTAL = 8_000_000
+const TRAVA_VELHA_MS = 10 * 60_000
 
 const ATLAS = ['roteiro.json', 'modo.json', 'linha.json', 'fundacao.json', 'capacidades.json', 'cronograma.json', 'estado.json', 'no-ar.json', 'publicar.json', 'seguir.json', 'pausa-publicar.json', 'desempenho.json', 'teste.json', 'diario.jsonl', 'consumo.jsonl']
 const NOME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/
@@ -89,6 +90,66 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
     return feitas.get('')
   }
 
+  const carimboDe = (d) => `${d.getFullYear()}${[d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join('')}`
+
+  /** O computador desligou no meio de um comando do git: a trava fica e barra todos os outros. Só sai a que tem mais de 10 minutos
+   *  (nenhum comando do Atlas dura isso; em uso no Windows, o próprio sistema não deixa apagar). */
+  function tirarTravasVelhas(dir) {
+    for (const nome of ['index.lock', 'HEAD.lock', 'config.lock', 'packed-refs.lock', 'shallow.lock', path.join('refs', 'heads', 'main.lock'), path.join('refs', 'remotes', 'origin', 'main.lock')]) {
+      const arq = path.join(dir, '.git', nome)
+      try { const st = fs.lstatSync(arq); if (st.isFile() && agora().getTime() - st.mtimeMs > TRAVA_VELHA_MS) fs.unlinkSync(arq) } catch { /* não há, ou está em uso */ }
+    }
+  }
+
+  /**
+   * Guarda TUDO o que é daqui (arquivos mexidos, commits que não subiram e arquivos soltos que a main do GitHub também tem) e deixa
+   * a pasta na main do GitHub. Falhou ao guardar qualquer parte: não mexe em nada (null). Devolve os ramos guardados.
+   */
+  async function guardarEIrParaMain(dir) {
+    const la = await tenta(dir, ['rev-parse', '-q', '--verify', 'refs/remotes/origin/main^{commit}'])
+    if (!la) return null
+    const quando = carimboDe(agora())
+    const guardados = []
+    const quem = ['-c', 'user.name=Atlas', '-c', 'user.email=obra@atlas-ia.app.br']
+    const mexido = await tenta(dir, [...quem, 'stash', 'create', 'atlas: o que estava mexido neste computador'])
+    if (mexido === null) return null
+    if (mexido) {
+      const nome = `atlas-guardado/mexido-${quando}`
+      if ((await tenta(dir, ['branch', nome, mexido])) === null) return null
+      guardados.push(nome)
+    }
+    for (const [ref, nome] of [['refs/heads/main', `atlas-guardado/main-${quando}`], ['HEAD', `atlas-guardado/parte-${quando}`]]) {
+      const c = await tenta(dir, ['rev-parse', '-q', '--verify', `${ref}^{commit}`])
+      if (!c || (await tenta(dir, ['merge-base', '--is-ancestor', c, la])) !== null) continue
+      if (ref === 'HEAD' && (await tenta(dir, ['symbolic-ref', '-q', 'HEAD'])) !== null) continue // está num ramo: o ramo continua lá
+      if ((await tenta(dir, ['branch', nome, c])) === null) return null
+      guardados.push(nome)
+    }
+    // Arquivos soltos (fora do git) no lugar de um que a main do GitHub tem: a troca passaria por cima deles.
+    const lista = async (args) => { const r = await rodarGit(args, { cwd: dir }); return r.codigo === 0 ? String(r.saida || '').split('\0').filter(Boolean) : null }
+    const daqui = await lista(['ls-files', '-z'])
+    const deLa = await lista(['ls-tree', '-r', '-z', '--name-only', la])
+    if (!daqui || !deLa) return null
+    const noGit = new Set(daqui)
+    try {
+      for (const rel of deLa) {
+        if (noGit.has(rel) || rel.split('/').includes('..')) continue
+        const de = path.join(dir, ...rel.split('/'))
+        let st
+        try { st = fs.lstatSync(de) } catch { continue }
+        if (!st.isFile()) continue
+        const para = path.join(dir, '.atlas', 'guardado', quando, ...rel.split('/'))
+        fs.mkdirSync(path.dirname(para), { recursive: true })
+        fs.copyFileSync(de, para)
+      }
+    } catch { return null }
+    // prototipo/ mexido é a versão que o dono escolheu no Atlas: se a nuvem não mexeu nele, continua como está.
+    const prototipoIgual = !!mexido && (await tenta(dir, ['diff', '--quiet', 'HEAD', la, '--', 'prototipo'])) !== null
+    if ((await tenta(dir, ['checkout', '-q', '-f', '-B', 'main', la])) === null) return null
+    if (prototipoIgual) await tenta(dir, ['restore', `--source=${mexido}`, '--worktree', '--', 'prototipo'])
+    return guardados
+  }
+
   return {
     async guardar(dir, lugar) {
       const rels = arquivosDoEstado(dir)
@@ -121,6 +182,16 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
      *  linha: ela refaria o que a nuvem já fez). Sem internet: lança (a vez não é liberada).
      *  TALKIN (15/12/2026): junta com origin/main, nunca com o FETCH_HEAD (a busca do estado da obra troca esse arquivo no meio). */
     async puxar(dir) {
+      tirarTravasVelhas(dir)
+      const r = await this.puxarComCuidado(dir)
+      if (!r || r.atrasada !== true) return r
+      // Luiz (26/12/2026 07h45): ficar atrasada para sempre obrigava o dono a mexer no git por fora. Último recurso: guarda o que é
+      // daqui e deixa a pasta igual à do GitHub.
+      const guardados = await guardarEIrParaMain(dir)
+      return guardados ? { ok: true, andou: true, ...(guardados.length ? { guardou: guardados[0], guardados } : {}) } : r
+    },
+
+    async puxarComCuidado(dir) {
       await g(dir, ['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main'])
       const la = await g(dir, ['rev-parse', '-q', '--verify', 'refs/remotes/origin/main^{commit}'])
       const aqui = async () => tenta(dir, ['rev-parse', '-q', '--verify', 'refs/heads/main^{commit}'])

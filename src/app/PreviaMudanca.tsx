@@ -78,9 +78,11 @@ function TelaCheia({ nome, aparelho, docs, inicial, acoes, onFechar }: { nome: s
     window.addEventListener('keydown', fechar)
     return () => window.removeEventListener('keydown', fechar)
   }, [onFechar])
+  // Luiz (26/12/2026 09h00, FIO): "como está" só com a FOTO do sistema. O desenho de antes é um desenho, e a tela diz isso.
+  const foto = docs.antes?.img === true
   const desenhar = (qual: Lado) => {
     const atual = docs[qual]
-    const titulo = `${nome} · ${qual === 'antes' ? 'como está' : 'como vai ficar'} (tela cheia)`
+    const titulo = `${nome} · ${qual === 'antes' ? (foto ? 'como está' : 'desenho anterior') : 'como vai ficar'} (tela cheia)`
     return !atual?.doc ? <p className="at-pos__cheia-vazio">Não consegui mostrar esta tela.</p>
     : atual.img ? <img className={`at-pos__cheia-img at-pos__cheia-img--${aparelho}`} src={atual.doc} alt={titulo} />
       : aparelho === 'computador'
@@ -92,7 +94,7 @@ function TelaCheia({ nome, aparelho, docs, inicial, acoes, onFechar }: { nome: s
   const conteudo = lado === 'ambos'
     ? (
       <div className="at-pos__cheia-ambos">
-        <figure ref={ref}><figcaption>Como está</figcaption>{desenhar('antes')}</figure>
+        <figure ref={ref}><figcaption>{foto ? 'Como está' : 'Desenho anterior'}</figcaption>{desenhar('antes')}</figure>
         <figure><figcaption className="at-pos__cheia-depois">Como vai ficar</figcaption>{desenhar('depois')}</figure>
       </div>
     )
@@ -103,7 +105,7 @@ function TelaCheia({ nome, aparelho, docs, inicial, acoes, onFechar }: { nome: s
         <span className="at-pos__plano-rot">{aparelho === 'celular' ? 'NO CELULAR' : 'NO COMPUTADOR'} · {nome.toUpperCase()}</span>
         {docs.antes?.doc && (
           <div role="tablist" aria-label="Qual versão" className="at-pos__cheia-abas">
-            {(['ambos', 'antes', 'depois'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={lado === x} className={lado === x ? 'at-pos__cheia-aba at-pos__cheia-aba--sel' : 'at-pos__cheia-aba'} onClick={() => setLado(x)}>{x === 'ambos' ? 'Lado a lado' : x === 'antes' ? 'Como está' : 'Como vai ficar'}</button>)}
+            {(['ambos', 'antes', 'depois'] as const).map((x) => <button key={x} type="button" role="tab" aria-selected={lado === x} className={lado === x ? 'at-pos__cheia-aba at-pos__cheia-aba--sel' : 'at-pos__cheia-aba'} onClick={() => setLado(x)}>{x === 'ambos' ? 'Lado a lado' : x === 'antes' ? (foto ? 'Como está' : 'Desenho anterior') : 'Como vai ficar'}</button>)}
           </div>
         )}
         <button type="button" className="at-pos__nao" onClick={onFechar}>Fechar</button>
@@ -127,15 +129,18 @@ export function ParPrevia({ tela, abrirSozinha = false, acoes }: { tela: TelaPre
   const nova = tela.antes === null
   const semEspaco = <div className={`at-pos__tela at-pos__tela--${tela.aparelho} at-pos__previa-nova`}>Tela grande demais para mostrar aqui.</div>
   return (
+    <>
+    {!nova && <p className="at-pos__previa-nota">O “desenho anterior” é o protótipo; não é foto do seu sistema. Para ver as telas de hoje, abra “Usar o sistema”.</p>}
     <div className={`at-pos__previa-par at-pos__previa-par--${tela.aparelho}${nova ? ' at-pos__previa-par--nova' : ''}`}>
       {!nova && (
         <>
-          <figure><figcaption>Como está</figcaption>{antes ? <TelaEmEscala srcDoc={antes} aparelho={tela.aparelho} titulo={`${tela.nome} · como está`} onAbrir={() => setCheia('antes')} /> : semEspaco}</figure>
+          <figure><figcaption>Desenho anterior</figcaption>{antes ? <TelaEmEscala srcDoc={antes} aparelho={tela.aparelho} titulo={`${tela.nome} · desenho anterior`} onAbrir={() => setCheia('antes')} /> : semEspaco}</figure>
           <span className="at-pos__previa-seta" aria-hidden="true">→</span>
         </>
       )}
-      <figure><figcaption>{nova ? <>Tela nova · <b>{tela.nome}</b></> : <>Como vai ficar · <b>{tela.nome}</b></>}</figcaption>{depois ? <TelaEmEscala srcDoc={depois} aparelho={tela.aparelho} titulo={`${tela.nome} · como vai ficar`} onAbrir={() => setCheia('depois')} /> : semEspaco}</figure>
+      <figure><figcaption><>Como vai ficar · <b>{tela.nome}</b></></figcaption>{depois ? <TelaEmEscala srcDoc={depois} aparelho={tela.aparelho} titulo={`${tela.nome} · como vai ficar`} onAbrir={() => setCheia('depois')} /> : semEspaco}</figure>
       {cheia && <TelaCheia nome={tela.nome} aparelho={tela.aparelho} docs={{ antes: antes ? { doc: antes } : null, depois: { doc: depois } }} inicial={cheia} acoes={acoes} onFechar={() => setCheia(null)} />}
     </div>
+    </>
   )
 }

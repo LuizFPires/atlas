@@ -399,6 +399,16 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     ponteNoAr.estado(pasta).then((e) => { if (vivo) setObraPublicada(e.endereco ? { pasta, endereco: e.endereco } : null) }, () => {})
     return () => { vivo = false }
   }, [obraAtual, ativo, fluxo, ponteNoAr])
+  // Luiz (26/12/2026 08h34): o clique no aviso do computador leva direto ao que a obra precisa.
+  useEffect(() => ponte.aoAbrirObra?.((o) => {
+    setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra'); setTela('F05'); setReligandoConta(false); setPainelAjuda(null)
+    let vezes = 0
+    const t = setInterval(() => {
+      const alvo = document.querySelector<HTMLElement>('.at-pn__faixa--precisa, .at-pn__faixa--defeito, .at-trava--voce')
+      if (alvo || ++vezes > 40) clearInterval(t)
+      if (alvo) { alvo.scrollIntoView?.({ block: 'center' }); alvo.classList.add('at-pn__faixa--chegou'); setTimeout(() => alvo.classList.remove('at-pn__faixa--chegou'), 2500) }
+    }, 250)
+  }), [ponte])
   const voltarDasContas = (pasta: string) => {
     setReligandoConta(false)
     if (!ponteLigar?.aposLigar) return

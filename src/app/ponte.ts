@@ -65,6 +65,8 @@ export interface PonteDesktop {
   impedirSono(ligado: boolean): Promise<void>
   /** Adaptadores reais injetados pelo preload (app/preload.cjs). Opcionais: o que faltar cai no *Indisponivel. */
   /** Avisa quando o código do link de instalação chega com o app já aberto (clique em "Liberar o Atlas" na página do e-mail). */
+  /** Clicaram no aviso do computador: abre esta obra, no que ela precisa (Luiz, 26/12/2026). */
+  aoAbrirObra?: (aviso: (obra: { pasta: string; nome: string }) => void) => () => void
   aoReceberLink?: (aviso: (token: string) => void) => void
   /** Compra de dentro do app: abre no navegador do cliente a página de pagamento (o processo principal só aceita a da Stripe). */
   pagamento?: { abrir(url: string): Promise<void> }

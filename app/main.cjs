@@ -150,6 +150,10 @@ setInterval(() => { void lerIdiomaDoDono() }, 60_000).unref()
 const avisoCelular = criarAvisoCelular({ cofre, hashComputador: async () => hash() })
 const nomeDaObra = (pasta) => String(pasta || '').replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toLocaleUpperCase('pt-BR'))
 // M31: o motivo vai traduzido antes de entrar na frase (a frase inteira é traduzida de novo em avisar).
+const avisarNoComputador = require('./adaptadores/aviso-celular.cjs').criarAvisoDaObra({
+  Notification, traduzir: (titulo, texto) => avisoCelular.noIdioma(titulo, texto),
+  abrir: (o) => { if (!janelaPrincipal || janelaPrincipal.isDestroyed()) return; if (janelaPrincipal.isMinimized()) janelaPrincipal.restore(); janelaPrincipal.show(); janelaPrincipal.focus(); janelaPrincipal.webContents.send('atlas:abrirObra', o) },
+})
 const avisarNoCelular = (tipo, pasta, motivo) => { void avisoCelular.noIdioma('', motivo || '').then((m) => { const t = textoDoAviso(tipo, nomeDaObra(pasta), m.texto); return avisoCelular.avisar(t.titulo, t.texto) }) }
 // M51: fila das obras (o cliente escolhe fila, ao mesmo tempo ou esta primeiro; fila-obras.cjs).
 const filaObras = require('./adaptadores/fila-obras.cjs').criarFila({ raiz: obras.raiz() })
@@ -192,7 +196,7 @@ const diagnostico = criarDiagnostico({ raiz: obras.raiz(), internet: async () =>
 const vigia = criarVigia({ diario, conferencia: { pendente: (p) => posobra.conferenciaPendente(String(p)), fazer: async (p) => { await garantirObra(String(p)); return posobra.conferir(String(p)) } }, correcoes: { pendente: (p) => posobra.temFila(String(p)), aplicar: async (p) => { await garantirObra(String(p)); return posobra.aplicarFila(String(p)) } }, diagnosticar: (pasta) => diagnostico.diagnosticar(pasta), preCondicoes: (pasta) => diagnostico.podeTrabalhar(pasta), raiz: obras.raiz(), construcao, garantirKit: (pasta) => garantirObra(String(pasta)), listar: () => obras.listar(),
   fila: filaObras, comecarDaFila: async (pasta) => { await garantirObra(String(pasta)); await painel.continuar(String(pasta)) },
   // Desistiu de religar sozinho: avisa NA HORA, mesmo com o Atlas minimizado (o painel também mostra o alerta com o motivo).
-  aoPrecisar: (pasta, motivo) => { avisarNoCelular('parou', pasta, motivo); void avisoCelular.noIdioma('O Claude viu um problema', motivo).then((t) => { try { if (Notification.isSupported()) new Notification({ title: t.titulo, body: `${t.texto} ${t.idioma === 'en' ? 'Open Atlas: Claude shows what happened and fixes it with you.' : 'Abra o Atlas: o Claude mostra o que aconteceu e resolve com você.'}` }).show() } catch { /* aviso extra */ } }) } })
+  aoPrecisar: (pasta, motivo, fala) => { avisarNoCelular('parou', pasta, motivo); void avisarNoComputador({ pasta, nome: nomeDaObra(pasta) }, motivo, fala) } })
 const { criarCronograma } = require('./adaptadores/cronograma.cjs')
 const { permissaoDoApp } = require('./permissoes.cjs')
 const painel = criarPainel({ chaveSupabase: async () => contasCli.chaveSupabase() || null, fila: filaObras, vigia, diario, cronograma: criarCronograma(), plano: () => planoClaude, raiz: obras.raiz(), modos, construcao, shell, kitDir: process.env.ATLAS_KIT_DIR || kitDirDoApp({ empacotado: app.isPackaged, recursos: process.resourcesPath }) })
