@@ -33,7 +33,10 @@ test('abrir um pedido pronto mostra como vai ficar; aprovar e implementar os apr
   expect(within(detalhe).queryByRole('button', { name: 'Aprovar' })).not.toBeInTheDocument()
   const cheia = await screen.findByRole('dialog', { name: /em tela cheia/ })
   expect(within(cheia).getByRole('tab', { name: 'Lado a lado' })).toHaveAttribute('aria-selected', 'true')
-  expect(within(cheia).getAllByText('Como está')).toHaveLength(2) // a aba e o título da metade da esquerda
+  expect(within(cheia).getAllByText('Desenho anterior')).toHaveLength(2) // a aba e o título da metade da esquerda
+  // Luiz (26/12/2026 09h00): desenho nunca se passa pela tela de hoje.
+  expect(within(cheia).queryByText('Como está')).toBeNull()
+  expect(screen.getAllByText(/não é foto do seu sistema/).length).toBeGreaterThan(0)
   expect(within(cheia).getAllByText('Como vai ficar')).toHaveLength(2)
   await user.click(within(cheia).getByRole('button', { name: 'Aprovar' }))
   await waitFor(() => expect(screen.getByRole('button', { name: /Logo no Entrar.*Aprovado/ })).toBeInTheDocument())
