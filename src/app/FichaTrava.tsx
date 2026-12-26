@@ -28,11 +28,11 @@ const ret = (el: HTMLElement | null): Retangulo => {
  * aconteceu, se passa sozinho e o que o Atlas faz enquanto isso; as opções têm uma "Recomendado". A obra continua por baixo.
  */
 export function FichaTrava({ pasta, trava, ponte, navegador, onLigarContas, agora }: Props) {
-  const f = fichaDaTrava(trava, agora)
   const [recolhida, setRecolhida] = useState(false)
   const [resolvendo, setResolvendo] = useState<'site' | 'esperando' | null>(null)
   const [confirmar, setConfirmar] = useState(false)
-  const [publico, setPublico] = useState(false)
+  const [publico, setPublico] = useState(!!trava.publico)
+  const f = fichaDaTrava(publico ? { ...trava, publico } : trava, agora)
   const [aviso, setAviso] = useState('')
   const area = useRef<HTMLDivElement>(null)
 
@@ -111,10 +111,9 @@ export function FichaTrava({ pasta, trava, ponte, navegador, onLigarContas, agor
               <div key={b.rotulo} className="at-trava__bloco"><span>{b.rotulo}</span><p>{b.texto}</p></div>
             ))}
           </div>
-          {publico && <p className="at-trava__ok" role="status"><Icone nome="check" tamanho={16} /> Projeto público por escolha sua, até o GitHub liberar. O Atlas volta para privado sozinho.</p>}
-          <span className="at-trava__rotulo">O QUE VOCÊ PODE FAZER AGORA</span>
+          {f.opcoes.length > 0 && <span className="at-trava__rotulo">O QUE VOCÊ PODE FAZER AGORA</span>}
           <div className="at-trava__opcoes">
-            {f.opcoes.filter((o) => !(publico && o.acao === 'publico')).map((o) => (
+            {f.opcoes.map((o) => (
               <div key={o.nome} className={`at-trava__opcao${o.recomendado ? ' at-trava__opcao--rec' : ''}`}>
                 <div className="at-trava__opcao-txt">
                   <b>{o.nome}{o.recomendado && <em className="at-trava__tag">RECOMENDADO</em>}{o.atencao && <em className="at-trava__tag at-trava__tag--atencao">ATENÇÃO</em>}</b>
@@ -173,7 +172,7 @@ export function FaixaTrava({ trava, agora, onEntendi, onDetalhes }: { trava: Tra
 
 export function SeloTrava({ trava, agora, onAbrir }: { trava: TravaObra; agora?: Date; onAbrir: () => void }) {
   const f = fichaDaTrava(trava, agora)
-  return <button type="button" className="at-trava-selo" onClick={onAbrir}><Icone nome="alerta" tamanho={13} />{f.seloCurto}</button>
+  return <button type="button" className={`at-trava-selo${f.resolvido ? ' at-trava-selo--calmo' : ''}`} onClick={onAbrir}><Icone nome={f.resolvido ? 'check' : 'alerta'} tamanho={13} />{f.seloCurto}</button>
 }
 
 export function GavetaTrava({ servico, onFechar, children }: { servico: string; onFechar: () => void; children: ReactNode }) {

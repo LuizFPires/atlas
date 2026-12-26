@@ -12,6 +12,7 @@ import type { PonteArquivos } from './ponte-arquivos'
 import { type PreviaPosObra, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type ItemLista, type PedidoAnterior, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
 import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
 import { ParPrevia, ParReal, telasQueMudam } from './PreviaMudanca'
+import { RecadoPedido } from './RecadoPedido'
 import { ListaPedidos } from './ListaPedidos'
 import './posobra.css'
 
@@ -231,11 +232,11 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     if (!deGuardado && pedido.tipo === 'mudar' && posobra.adicionarPedido) {
       setErro('')
       try {
-        await posobra.adicionarPedido(obra.pasta, pedido)
+        const novo = await posobra.adicionarPedido(obra.pasta, pedido)
         if (!vivo.current) return
         setTexto(''); setPrints([]); setAnexos([]); setPlano()
         setVersaoLista((v) => v + 1)
-        setRecadoLista('Pedido na lista. O Atlas já está preparando como vai ficar: pode pedir o próximo.')
+        setRecadoLista(novo.id)
       } catch (x) { setErro(textoDaTrava(x, 'Não consegui pôr o pedido na lista. Tente de novo.')) }
       return
     }
@@ -454,7 +455,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             <button type="button" className="at-pos__enviar" onClick={() => void enviar()} disabled={(!texto.trim() && prints.length === 0 && anexos.length === 0) || entendendo}>{entendendo ? 'Lendo o seu pedido…' : tipo === 'mudar' && posobra.adicionarPedido ? 'Mandar para a lista' : 'Enviar para o Claude'}</button>
           </div>
         </div>
-        {recadoLista && tipo === 'mudar' && <p className="at-pos__licenca" role="status">{recadoLista}</p>}
+        {recadoLista && tipo === 'mudar' && <RecadoPedido id={recadoLista} itens={listaItens} />}
         {erro && <p className="at-pos__erro" role="alert">{erro}</p>}
         {erro && travou !== null && plano && (
           <div className="at-pos__destravar">
@@ -559,9 +560,10 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             <b>{historico.filter((h) => h.status === 'para-conferir').length === 1 ? '1 mudança pronta para você conferir' : `${historico.filter((h) => h.status === 'para-conferir').length} mudanças prontas para você conferir`}</b>
             <span>1. Veja como ficou na versão de teste, neste computador. 2. Gostou? Coloque no ar: o Atlas confere de novo e publica tudo o que está pronto.</span>
             <div className="at-pos__conferir-acoes">
-              {onVerTeste && <button type="button" className="at-pos__sec" disabled={abrindo !== null} onClick={() => void agirHist('teste', onVerTeste)}>{abrindo === 'teste' ? 'Abrindo…' : 'Ver como ficou'}</button>}
+              {onVerTeste && <button type="button" className="at-pos__sec" disabled={abrindo !== null} onClick={() => void agirHist('teste', onVerTeste)}>{abrindo === 'teste' ? 'Montando…' : 'Ver como ficou'}</button>}
               {onColocarNoAr && <button type="button" className="at-pos__ok" disabled={abrindo !== null} onClick={() => void agirHist('noar', onColocarNoAr)}>{abrindo === 'noar' ? 'Começando…' : 'Colocar no ar →'}</button>}
             </div>
+            {abrindo === 'teste' && <span role="status">Montando a versão de teste com o banco do sistema. Leva até uns 2 minutos e abre sozinha no navegador.</span>}
           </div>
         )}
           {historico.filter((h) => h.status === 'para-conferir').map(fichaHist)}

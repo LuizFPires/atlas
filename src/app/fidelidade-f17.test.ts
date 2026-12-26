@@ -38,7 +38,7 @@ test('F17: sem emoji, sem abrir URL de dado, sem prometer atendimento humano', (
   expect(tela).toContain('ehPaginaId(')
   expect(tela).not.toMatch(/abrirPagina\([^)]*url/i)
   // a resposta do Claude passa sempre pelo normalizador
-  expect(tela).toContain('normalizarResposta(await ajuda.conversar(')
+  expect(tela).toMatch(/bruta = await ajuda\.conversar\([\s\S]*normalizarResposta\(bruta\)/)
   // texto de produto sem promessa de gente (o filtro PROMETE_HUMANO é a única menção)
   const semFiltro = (tela + ponte).split(/\r?\n/).filter((l) => !/^\s*\/\/|PROMETE_HUMANO =|^\s*\/?\*/.test(l)).join('\n')
   expect(semFiltro).not.toMatch(/atendente|falar com alguém|nossa equipe|suporte humano/i)

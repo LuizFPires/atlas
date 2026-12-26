@@ -3,7 +3,7 @@ import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, StatusVoz, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import { montarCaso, type MotivoCaso, type PonteCasosAdmin } from './ponte-ajuda-casos'
-import { AINDA_NAO_DEU, NAO_DEU, PEDIR_TELA, TRAVOU, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
+import { AINDA_NAO_DEU, NAO_DEU, PEDIR_TELA, TRAVOU, doAtlas, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContaParaLigar, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
 import './ajuda.css'
 import { Trabalhando } from '../ui/Trabalhando'
 import { guiaDaAjuda } from './guia-da-ajuda'
@@ -29,6 +29,8 @@ interface Props {
   propor?: (texto: string) => void
   /** Luiz (11/12/2026): "Fiz, deu certo" com a obra parada já volta a obra a trabalhar. Devolve o recado (ou null: nada a religar). */
   onDeuCerto?: () => Promise<string | null>
+  /** Luiz (26/12/2026): a conta saiu do computador; liga por aqui, sem sair do Atlas. */
+  onLigarConta?: (conta: ContaParaLigar) => void
   /** Luiz (21/12/2026 16h00): com o navegador do Atlas, a "página certa" abre dentro do Atlas, com os passos ao lado. */
   abrirGuia?: (g: Guia) => void
   /** Escondida enquanto o passo a passo da página certa está aberto (a conversa continua viva para a volta). */
@@ -64,7 +66,7 @@ function QuadroPrint({ print }: { print: PrintAjuda }) {
  * F17: a Ajuda do Atlas (prototipo/F17Ajuda), painel lateral de 520 px. Todo o suporte é o próprio Atlas.
  * A conversa vai pela porta `PonteAjuda` (o Claude por baixo); o que o cliente falou, escreveu ou mostrou é DADO.
  */
-export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto, abrirGuia, escondida = false, historico: conversaAnterior, onConversa }: Props) {
+export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto, onLigarConta, abrirGuia, escondida = false, historico: conversaAnterior, onConversa }: Props) {
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
@@ -162,7 +164,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     setOcupado(true)
     try {
       // A resposta do Claude é DADO: passa pelo normalizador (texto simples, sem promessa de gente, página só da lista fechada).
-      const r = normalizarResposta(await ajuda.conversar({ ...contexto, print: prints[prints.length - 1] ?? null, ...(diagnostico ? { diagnostico: true } : {}) }, antes, t))
+      const bruta = await ajuda.conversar({ ...contexto, print: prints[prints.length - 1] ?? null, ...(diagnostico ? { diagnostico: true } : {}) }, antes, t)
+      const r: RespostaAjuda = { ...normalizarResposta(bruta), ...doAtlas(bruta) }
       if (id === reqId.current) {
         setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: r.texto, resposta: r }])
         const turnos = [...antes, { de: 'cliente' as const, texto: t }, { de: 'atlas' as const, texto: r.texto }]
@@ -171,6 +174,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         else if (vezes >= 2) void anotarCaso('ainda-nao-deu', turnos, !podeCorrigir)
         // O Atlas é a solução: em vez de parar no "não achei", oferece corrigir na própria obra.
         if (r.mudar && propor) setProposta(r.mudar)
+        else if (r.barrada) setOferta(null) // presa: a correção não começaria; a resposta já diz o que destrava
         else if (podeCorrigir && corrigindo !== 'indo') {
           if (r.corrigir) setOferta({ oQue: r.corrigir, turnos })
           else if (r.naoResolvido || vezes >= 2) setOferta({ oQue: SEM_CAUSA, turnos })
@@ -354,9 +358,11 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
             {/* Luiz (22/12/2026 06h54): no máximo UMA ação por resposta. Com página, primeiro "Abrir a página certa"; depois de
                 abrir, o mesmo lugar vira "Fiz, deu certo". Quando o Atlas mesmo corrige ou propõe, a ação é só a dele (lá embaixo).
                 Para dizer que não deu, a pessoa escreve (o Claude entende e vai por outro caminho). */}
-            {m.resposta?.passos && !(m === ultimaAcao && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
+            {(m.resposta?.passos || (m.resposta?.ligar && onLigarConta)) && !(m === ultimaAcao && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
               <div className="at-ajuda-p__acoes">
-                {m.resposta.pagina && !abertas.has(m.id)
+                {m.resposta.ligar && onLigarConta
+                  ? <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => onLigarConta(m.resposta!.ligar!)}>{m.resposta.ligar === 'GitHub' ? 'Ligar o GitHub' : m.resposta.ligar === 'Vercel' ? 'Ligar a Vercel' : 'Ligar o Supabase'}</button>
+                  : m.resposta.pagina && !abertas.has(m.id)
                   ? <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => { setAbertas((a) => new Set(a).add(m.id)); void abrirPagina(m.resposta?.pagina, m.resposta) }}>Abrir a página certa</button>
                   : <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => { void deuCerto() }}><Icone nome="check" tamanho={14} /> Fiz, deu certo</button>}
                 {m === ultimaAcao && !fechado && <button type="button" className="at-ajuda-p__link" disabled={ocupado} onClick={naoAparece}>Não aparece isso para mim</button>}

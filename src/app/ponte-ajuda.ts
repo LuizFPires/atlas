@@ -84,6 +84,17 @@ export interface RespostaAjuda {
   corrigir?: string
   /** Luiz (09/12/2026): pedido NOVO (design, função) — vira proposta com "Como vai ficar", só muda com o OK do dono. */
   mudar?: string
+  /** Decidido pelo Atlas (não pelo Claude): a obra está presa porque esta conta saiu do computador. O botão liga por aqui. */
+  ligar?: ContaParaLigar
+  /** Decidido pelo Atlas: a obra está presa e nenhuma correção começaria agora (não oferece "Pode corrigir"). */
+  barrada?: boolean
+}
+export type ContaParaLigar = 'GitHub' | 'Vercel' | 'Supabase'
+/** O que o Atlas acrescentou à resposta (lista fechada; o normalizador só cuida do que veio do Claude). */
+export function doAtlas(r: unknown): Pick<RespostaAjuda, 'ligar' | 'barrada'> {
+  const o = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>
+  const ligar = (['GitHub', 'Vercel', 'Supabase'] as const).find((c) => c === o.ligar)
+  return { ...(ligar ? { ligar } : {}), ...(o.barrada === true ? { barrada: true } : {}) }
 }
 
 /** Frase que NUNCA pode sair da Ajuda: todo o suporte é o próprio Atlas. */

@@ -131,12 +131,58 @@ test('Continuar todas: uma obra que não volta agora não segura as outras; quem
   expect(continuadas).toEqual(['carta-viva'])
 })
 
-test('obra que não conseguiu trazer o que a nuvem fez: diz isso (não "a nuvem está terminando") e o que fazer', async () => {
-  const retomar: PonteRetomar = { obraEmAndamento: async () => parada, continuar: async () => { throw new Error('main-atrasada') } }
-  render(<TemaProvider><Retomar obra={parada} retomar={retomar} onContinuou={() => {}} onAgoraNao={() => {}} esperaNuvemMs={60_000} /></TemaProvider>)
+// Luiz (26/12/2026 07h23, Igor em ciclo): falhou, o botão "Continuar obra" sai; entra o aviso do que fazer e o "Já fiz isso".
+const falhaSempre = (codigo: string): PonteRetomar => ({ obraEmAndamento: async () => parada, continuar: async () => { throw new Error(codigo) } })
+const tela = (r: PonteRetomar, p: Partial<Parameters<typeof Retomar>[0]> = {}) => render(<TemaProvider><Retomar obra={parada} retomar={r} onContinuou={() => {}} onAgoraNao={() => {}} esperaNuvemMs={60_000} {...p} /></TemaProvider>)
+
+test('pasta em uso: sai o Continuar, entram os passos; "Já fiz isso" traz o Continuar de volta', async () => {
+  tela(falhaSempre('main-atrasada'))
   await userEvent.click(screen.getByRole('button', { name: 'Continuar obra' }))
-  expect(await screen.findByText(/não conseguiu trazer isso para este computador/)).toBeInTheDocument()
-  expect(screen.queryByText(/está terminando um passo/)).toBeNull()
+  const aviso = await screen.findByRole('alert')
+  expect(within(aviso).getAllByRole('listitem').length).toBeGreaterThanOrEqual(2)
+  expect(aviso).toHaveTextContent(/Feche o editor de código/)
+  expect(screen.queryByRole('button', { name: 'Continuar obra' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Já fiz isso' }))
+  expect(screen.getByRole('button', { name: 'Continuar obra' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Já fiz isso' })).toBeNull()
+})
+
+test('GitHub desligado: não manda fechar programas; o botão principal liga o GitHub', async () => {
+  const onLigarGithub = vi.fn()
+  tela(falhaSempre('trazer-sem-github'), { onLigarGithub })
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar obra' }))
+  expect(await screen.findByRole('heading', { name: 'O GitHub saiu deste computador.' })).toBeInTheDocument()
+  expect(screen.queryByText(/Feche o editor/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Ligar o GitHub' }))
+  expect(onLigarGithub).toHaveBeenCalledTimes(1)
+})
+
+test('abriu o Atlas de novo com o problema na obra: já vem o aviso, sem o Continuar', () => {
+  tela(falhaSempre('trazer-sem-github'), { obra: { ...parada, impedida: 'trazer-sem-github' } })
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Continuar obra' })).toBeNull()
+})
+
+test('fez e falhou de novo: diz que ainda não deu e oferece a Ajuda com o motivo', async () => {
+  const onAjuda = vi.fn()
+  tela(falhaSempre('main-atrasada'), { onAjuda })
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar obra' }))
+  expect(screen.queryByRole('button', { name: 'Pedir ajuda ao Atlas' })).toBeNull()
+  await userEvent.click(await screen.findByRole('button', { name: 'Já fiz isso' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar obra' }))
+  expect(await screen.findByText(/Ainda não deu/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Continuar obra' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Pedir ajuda ao Atlas' }))
+  expect(onAjuda).toHaveBeenCalledWith(parada, 'main-atrasada')
+})
+
+test('com o aviso na tela, tenta sozinho sem piscar; quando dá certo, entra na obra', async () => {
+  const onContinuou = vi.fn()
+  let vez = 0
+  tela({ obraEmAndamento: async () => parada, continuar: async () => { if (vez++ < 2) throw new Error('trazer-sem-internet') } }, { onContinuou, esperaNuvemMs: 20 })
+  await userEvent.click(screen.getByRole('button', { name: 'Continuar obra' }))
+  expect(await screen.findByRole('heading', { name: 'Este computador está sem internet.' })).toBeInTheDocument()
+  await waitFor(() => expect(onContinuou).toHaveBeenCalledTimes(1))
 })
 
 test('a nuvem andou sem o computador: o aviso diz que ela seguiu e mostra até onde chegou', () => {
@@ -186,4 +232,13 @@ test('esperando a nuvem devolver: diz até que horas (no máximo 10 minutos)', a
   const fim = new Date(Date.now() + 10 * 60_000)
   const hora = `${fim.getHours()}h${String(fim.getMinutes()).padStart(2, '0')}`
   expect(await screen.findByRole('status')).toHaveTextContent(new RegExp(`no máximo até as ${hora}`))
+})
+
+// Luiz (26/12/2026 07h48): qual conta é, com o nome na tela.
+test('GitHub desligado: o aviso mostra o nome da conta; voltou ligado, o Continuar já está na tela', () => {
+  const { rerender } = render(<TemaProvider><Retomar obra={{ ...parada, impedida: 'trazer-sem-github', contaGithub: 'igor-exemplo' }} retomar={falhaSempre('x')} onContinuou={() => {}} onAgoraNao={() => {}} esperaNuvemMs={60_000} /></TemaProvider>)
+  expect(screen.getByRole('alert')).toHaveTextContent('igor-exemplo')
+  rerender(<TemaProvider><Retomar key="volta" githubLigado obra={{ ...parada, impedida: 'trazer-sem-github', contaGithub: 'igor-exemplo' }} retomar={falhaSempre('x')} onContinuou={() => {}} onAgoraNao={() => {}} esperaNuvemMs={60_000} /></TemaProvider>)
+  expect(screen.getByRole('button', { name: 'Continuar obra' })).toBeEnabled()
+  expect(screen.getByText(/GitHub ligado/)).toBeInTheDocument()
 })

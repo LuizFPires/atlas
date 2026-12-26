@@ -359,7 +359,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
           {onCanteiro
             ? <button type="button" className="at-pn__voltar" onClick={onCanteiro}><Icone nome="seta-esquerda" tamanho={12} />Canteiro de obras</button>
             : <span className="at-pn__rotulo">OBRA 1 DE 1</span>}
-          <h1><span className="at-pn__nome">{obra.nome}</span>{nuvemLigada && nv && <SeloNuvem />}{travaAtiva && travas && !fichaAtiva?.precisaDeVoce && travaVista && <SeloTrava trava={travaAtiva} onAbrir={() => setTravaAberta(true)} />}</h1>
+          <h1><span className="at-pn__nome">{obra.nome}</span>{nuvemLigada && nv && <SeloNuvem />}{travaAtiva && travas && !fichaAtiva?.precisaDeVoce && (travaVista || fichaAtiva?.resolvido) && <SeloTrava trava={travaAtiva} onAbrir={() => setTravaAberta(true)} />}</h1>
         </div>
         {abas}
         {/* 18/12/2026: a situação já aparece por cima do canteiro; aqui fica só para leitor de tela. */}
@@ -401,7 +401,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       {/* Luiz (25/12/2026 17h42): o cartão grande só para a trava que precisa de você; a outra é uma faixa e depois um selo. */}
       {travaAtiva && travas && (fichaAtiva?.precisaDeVoce
         ? <FichaTrava key={`${travaAtiva.tipo}-${travaAtiva.id}`} pasta={obra.pasta} trava={travaAtiva} ponte={travas} navegador={navegador} onLigarContas={onLigarContas} />
-        : !travaVista && <FaixaTrava trava={travaAtiva} onEntendi={marcarTravaVista} onDetalhes={() => setTravaAberta(true)} />)}
+        : !travaVista && !fichaAtiva?.resolvido && <FaixaTrava trava={travaAtiva} onEntendi={marcarTravaVista} onDetalhes={() => setTravaAberta(true)} />)}
       {travaAberta && travaAtiva && travas && <GavetaTrava servico={travaAtiva.servico} onFechar={() => setTravaAberta(false)}><FichaTrava key={`g-${travaAtiva.tipo}-${travaAtiva.id}`} pasta={obra.pasta} trava={travaAtiva} ponte={travas} navegador={navegador} onLigarContas={onLigarContas} /></GavetaTrava>}
 
       {soConserto && onPublicar && (

@@ -7,6 +7,10 @@
 import { textoDaObra, type PonteCota } from './ponte-cota'
 import type { PontePainel } from './ponte-painel'
 
+/** Por que não deu para trazer do GitHub o que a nuvem fez (vez.cjs). */
+export type CausaTrazer = 'trazer-sem-github' | 'trazer-sem-internet' | 'main-atrasada' | 'trazer-falhou'
+export const CAUSAS_TRAZER: readonly string[] = ['trazer-sem-github', 'trazer-sem-internet', 'main-atrasada', 'trazer-falhou']
+
 export interface ObraParada {
   /** Nome da obra, como o cliente batizou (DADO). */
   nome: string
@@ -22,6 +26,10 @@ export interface ObraParada {
   nuvem?: { pct: number; etapa: { n: number; nome: string } | null }
   /** Luiz, 18/12/2026 19h15 (opção A): a nuvem está trabalhando nela AGORA (a tela oferece deixar lá, sem esperar). */
   naNuvemAgora?: boolean
+  /** Luiz (26/12/2026): a última tentativa não trouxe o que a nuvem fez; a tela já abre dizendo o que fazer. */
+  impedida?: CausaTrazer
+  /** O nome da conta do GitHub onde a obra está guardada. */
+  contaGithub?: string
 }
 
 export interface PonteRetomar {

@@ -181,6 +181,7 @@ const estadoDaObra = (() => {
   const rodar = (args, o) => { env ??= envMinimo({ ...envGitIsolado(path.join(app.getPath('userData'), 'git-isolado'), caminhoGh()) }); return rodarGitCom(env)(args, o) }
   return criarEstadoDaObra({ rodarGit: rodar })
 })()
+const contaGithubDa = (pasta) => { try { return require('./adaptadores/vez.cjs').contaDoRepo(repoDaPasta(dirDaObraVez(pasta))) } catch { return null } }
 const vezDaObra = criarVez({ cofre, hashComputador: async () => hash(), ligada: nuvemLigada, estado: estadoDaObra, dirDe: dirDaObraVez, repoDe: (pasta) => { try { return repoDaPasta(dirDaObraVez(pasta)) } catch { return null } } })
 const construcao = criarConstrucao({ vez: vezDaObra, contatoDoDono, aoFim: (pasta, motivo) => aoFimDaLinha(pasta, motivo), idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
 // Vigia (24/11/2026): linha que parou sem avançar é religada sozinha (2, 5 e 15 min, com o kit garantido) e, se não der, o painel avisa.
@@ -194,7 +195,7 @@ const vigia = criarVigia({ diario, conferencia: { pendente: (p) => posobra.confe
   aoPrecisar: (pasta, motivo) => { avisarNoCelular('parou', pasta, motivo); void avisoCelular.noIdioma('O Claude viu um problema', motivo).then((t) => { try { if (Notification.isSupported()) new Notification({ title: t.titulo, body: `${t.texto} ${t.idioma === 'en' ? 'Open Atlas: Claude shows what happened and fixes it with you.' : 'Abra o Atlas: o Claude mostra o que aconteceu e resolve com você.'}` }).show() } catch { /* aviso extra */ } }) } })
 const { criarCronograma } = require('./adaptadores/cronograma.cjs')
 const { permissaoDoApp } = require('./permissoes.cjs')
-const painel = criarPainel({ fila: filaObras, vigia, diario, cronograma: criarCronograma(), plano: () => planoClaude, raiz: obras.raiz(), modos, construcao, shell, kitDir: process.env.ATLAS_KIT_DIR || kitDirDoApp({ empacotado: app.isPackaged, recursos: process.resourcesPath }) })
+const painel = criarPainel({ chaveSupabase: async () => contasCli.chaveSupabase() || null, fila: filaObras, vigia, diario, cronograma: criarCronograma(), plano: () => planoClaude, raiz: obras.raiz(), modos, construcao, shell, kitDir: process.env.ATLAS_KIT_DIR || kitDirDoApp({ empacotado: app.isPackaged, recursos: process.resourcesPath }) })
 // Cota (F10): detecta o limite do Claude e a renovação (teste barato) e retoma sozinha; o Retomar usa o mesmo adaptador.
 const cota = criarCota({ recursos: recursosClaude, raiz: obras.raiz(), construcao, painel, claudeEstado: estadoClaude, dadosApp: app.getPath('userData'), garantirKit: (pasta) => garantirObra(String(pasta)) })
 // Ocorrências (F11): livro do kit da obra (docs\ocorrencias.json). A chave colada vai SÓ ao cofre (DPAPI). Canais de aviso: pendência (ver ocorrencias.cjs).
@@ -219,7 +220,7 @@ const celular = criarCelular({ dados: require('node:path').join(app.getPath('use
 const importar = criarImportar({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal })
 // "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas (cópia em Atlas\Obras; o original não muda). Ver sistema-existente.cjs.
 const sistemaExistente = require('./adaptadores/sistema-existente.cjs').criarSistemaExistente({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal, gh: require('./adaptadores/construcao.cjs').caminhoGh() })
-const retomar = criarRetomar({ raiz: obras.raiz(), painel, cota, construcao, fila: filaObras, planoDaNuvem: (pasta) => estadoDaObra.planoRemoto(dirDaObraVez(pasta)), naNuvemAgora: async (pasta) => { const v = await vezDaObra.ver(pasta); return !!(v && v.com === 'nuvem') } })
+const retomar = criarRetomar({ contaGithub: contaGithubDa, raiz: obras.raiz(), painel, cota, construcao, fila: filaObras, planoDaNuvem: (pasta) => estadoDaObra.planoRemoto(dirDaObraVez(pasta)), naNuvemAgora: async (pasta) => { const v = await vezDaObra.ver(pasta); return !!(v && v.com === 'nuvem') } })
 // Bloco "criação de projeto": o Claude destes passos é só leitor (projeto-comum.cjs); o git isolado é o mesmo da construção.
 const disparo = criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => modelo.args(), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
 // Economia (24/11/2026): estilo, nomes e Ajuda são pedidos curtos; usam o Opus só no plano Max (no Pro, Sonnet). O protótipo segue o escolhido.
@@ -286,7 +287,7 @@ const gitDaObra = (args, { cwd } = {}) => rodarProcesso('git', args, { env: envM
 const autorGit = require('./adaptadores/autor-git.cjs')
 const dirGitIsolado = require('node:path').join(app.getPath('userData'), 'git-isolado')
 void autorGit.atualizarAutor(dirGitIsolado, require('./adaptadores/construcao.cjs').caminhoGh())
-const posobra = criarPosObra({ abrirSistema: require('./adaptadores/abrir-sistema.cjs').criarAbrirSistema({ raiz: obras.raiz(), capturar: (o) => require('./adaptadores/print-sistema.cjs').capturarTela(o) }), raiz: obras.raiz(), prototipo, navegador: require('./adaptadores/print-sistema.cjs'), git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, disparo: disparoLeve, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
+const posobra = criarPosObra({ abrirSistema: require('./adaptadores/abrir-sistema.cjs').criarAbrirSistema({ raiz: obras.raiz(), configurar: async (dir) => { const v = require('./adaptadores/versao-de-teste.cjs'); return (await v.ambienteDeTeste(dir, { token: async () => contasCli.chaveSupabase() || null, lerConfiguracao: v.configuracaoDoKit(process.env.ATLAS_KIT_DIR || kitDirDoApp({ empacotado: app.isPackaged, recursos: process.resourcesPath })) })).env }, capturar: (o) => require('./adaptadores/print-sistema.cjs').capturarTela(o) }), raiz: obras.raiz(), prototipo, navegador: require('./adaptadores/print-sistema.cjs'), git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, disparo: disparoLeve, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
 /** Obra embargada: o kit sai do computador e a linha para (o servidor já não entrega o kit de novo). */
 function embargar(pasta) { try { kit.descartar(String(pasta)) } catch { /* já sem kit */ } try { if (construcao.linha.rodando(String(pasta))) painel.pausar(String(pasta)) } catch { /* já parada */ } }
 /** Antes de ligar a linha: sinais no código (camada 4) e o kit da obra (o servidor recusa obra embargada). */
@@ -301,6 +302,9 @@ const ajuda = criarAjuda({
   capturar: async () => { const site = await navegador.capturar(); if (site && site.length) return site; if (!janelaPrincipal) throw new Error('sem-janela'); return (await janelaPrincipal.webContents.capturePage()).toPNG() },
   // Luiz, 25/12/2026: a Ajuda confere o servidor da obra (funções publicadas e chamadas das últimas 24 h) antes de dizer a causa.
   // A chave do Supabase fica no processo principal: a Ajuda recebe só o resumo.
+  // Luiz, 26/12/2026: quais contas estão ligadas neste computador (a Ajuda não sabia que o GitHub do Igor tinha saído).
+  contas: () => contasCli.situacao(),
+  contaGithub: contaGithubDa,
   servidor: require('./adaptadores/servidor-da-obra.cjs').criarServidorDaObra({
     dirDe: (pasta) => require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta)),
     token: async () => contasCli.chaveSupabase() || null,
@@ -1064,6 +1068,7 @@ app.whenReady().then(async () => { try { const s = await resend.situacao(); if (
 handle('atlas:contas:chaveSupabase', async (chave) => { const r = await contasCli.guardarChaveSupabase(String(chave ?? '')); if (r && r.ok) copiarChavesNoArDepois(); return r })
 handle('atlas:contas:cancelar', (conta) => contasCli.cancelar(String(conta)))
 // Conta religada (27/11/2026): fecha as travas "conta desligada" das contas que voltaram e a obra parada por elas continua sozinha.
+handle('atlas:contas:daObra', (pasta) => contaGithubDa(String(pasta)))
 handle('atlas:contas:aposLigar', async (pasta) => {
   pasta = String(pasta)
   const s = await contasCli.situacao()

@@ -46,6 +46,12 @@
 .at-pos__nao { height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--card-b); background: transparent; color: var(--text); font: 600 15px var(--font-text); cursor: pointer; }
 .at-pos__ok:disabled, .at-pos__nao:disabled { opacity: 0.5; cursor: default; }
 .at-pos__licenca { background: var(--card2); border-radius: 14px; padding: 14px 18px; font-size: 15px; line-height: 1.5; }
+.at-pos__preparo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 24px; }
+.at-pos__preparo > [role='status'] { flex: 1 1 320px; }
+.at-pos__preparo-barra { display: flex; align-items: center; gap: 12px; flex: 0 1 420px; min-width: 200px; }
+.at-pos__preparo-trilho { flex: 1; height: 6px; border-radius: 3px; background: var(--card-b); overflow: hidden; }
+.at-pos__preparo-trilho i { display: block; height: 100%; background: var(--lime); transition: width .6s; }
+.at-pos__preparo-pct { font-family: 'Geist Mono Variable', monospace; font-size: 13px; min-width: 4ch; text-align: right; }
 
 /* Destravar pelo app: quando o "Pode fazer" não sai. */
 .at-pos__destravar { display: flex; flex-wrap: wrap; gap: 10px; }

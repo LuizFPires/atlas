@@ -79,7 +79,14 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
     return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ · 1 TOQUE', titulo: 'A Vercel não publicou sozinha a versão nova do seu sistema.', texto: 'A Vercel só publica sozinha o que vem de quem é do time dela, e o Atlas não é. Isso não é erro da obra e você não precisa mexer em nada na Vercel. Toque em “Publicar agora”: o Atlas publica direto, e a obra segue sozinha.', fala: v.fala, acoes: ['publicar', 'ajuda', 'diario'] }
   }
   // TALKIN (15/12/2026): a vez veio, mas a main deste computador ainda não chegou à do GitHub (vez.cjs). A obra espera para não refazer.
-  if (v && v.codigo === 'main-atrasada') {
+  // Igor (26/12/2026): não trouxe porque o GitHub saiu do computador, ou porque está sem internet. Diz a causa certa.
+  if (v && v.codigo === 'trazer-sem-github') {
+    return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ · 1 MINUTO', titulo: 'O GitHub saiu deste computador.', texto: 'O que a nuvem fez está guardado no seu GitHub. Ligue o GitHub de novo, com a mesma conta de antes, e a obra continua sozinha.', conta: 'GitHub', acoes: ['contas', 'ajuda'] }
+  }
+  if (v && v.codigo === 'trazer-sem-internet') {
+    return { nivel: 'esperando', selo: 'Esperando', rotulo: 'SEM INTERNET · NÃO É ERRO DA OBRA', titulo: 'A internet deste computador caiu.', texto: 'Quando a conexão voltar, a obra continua sozinha, sem gastar tentativa. Você não precisa fazer nada. Confira o wi-fi ou o cabo se demorar.', acoes: ['tentar', 'diario'] }
+  }
+  if (v && (v.codigo === 'main-atrasada' || v.codigo === 'trazer-falhou')) {
     return { nivel: 'esperando', selo: 'Esperando', rotulo: 'TRAZENDO O QUE A NUVEM FEZ · NÃO É ERRO', titulo: 'O Atlas está trazendo do GitHub o que a nuvem já fez.', texto: 'A obra só continua neste computador depois que isso chegar, para não refazer nada. Ele tenta de novo a cada minuto. Se passar de 10 minutos, toque em Chamar o Claude.', acoes: ['diario'] }
   }
   // Luiz, 11/12/2026 08h45: a nuvem terminando um passo não é erro; a obra volta sozinha para o computador.

@@ -949,6 +949,23 @@ test('trava que não precisa de você: faixa de uma linha, depois selo; os detal
   expect(screen.queryByRole('dialog', { name: 'Detalhes do aviso do GitHub' })).toBeNull()
 })
 
+// Luiz (26/12/2026 06h56): com o projeto público o problema está resolvido; sobra só um selo calmo, sem faixa.
+test('GitHub público: sem faixa de alerta, só o selo; os detalhes dizem que volta para privado', async () => {
+  try { localStorage.clear() } catch { /* sem armazenamento */ }
+  const { criarTravasFixture } = await import('./ponte-travas')
+  const fx = criarPainelFixture({ agora })
+  const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), trava: { id: 7, tipo: 'github-minutos' as const, servico: 'GitHub' as const, liberaEm: null, publico: true } }) }
+  const user = userEvent.setup()
+  render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} travas={criarTravasFixture()} sondagemMs={0} /></TemaProvider>)
+  const selo = await screen.findByRole('button', { name: /Projeto público até dia 1º/ })
+  expect(screen.queryByRole('status', { name: 'Aviso do GitHub' })).toBeNull()
+  await user.click(selo)
+  const gaveta = screen.getByRole('dialog', { name: 'Detalhes do aviso do GitHub' })
+  expect(within(gaveta).getByText(/volta para privado sozinho/)).toBeInTheDocument()
+  expect(within(gaveta).queryByText(/parou de conferir/)).toBeNull()
+  expect(within(gaveta).queryByText('O QUE VOCÊ PODE FAZER AGORA')).toBeNull()
+})
+
 test('trava que precisa de você continua com o cartão grande no topo', async () => {
   const { criarTravasFixture } = await import('./ponte-travas')
   const fx = criarPainelFixture({ agora })

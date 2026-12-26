@@ -171,7 +171,7 @@ export interface PontePosObra {
 }
 
 export type EstadoItemLista = 'fila' | 'desenhando' | 'pronto' | 'aprovado' | 'bloqueado' | 'erro'
-export interface ItemLista { id: string; texto: string; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; temPrevia: boolean; entendi?: string; passos?: string[] }
+export interface ItemLista { id: string; texto: string; /** Arquivos que foram junto do pedido (só os nomes). */ arquivos?: string[]; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; temPrevia: boolean; entendi?: string; passos?: string[] }
 export interface ItemListaComPrevia extends ItemLista { previa: PreviaPosObra | null }
 
 export interface PedidoGuardado { pedido: PedidoPosObra; etapa: 'recebido' | 'entendido'; plano?: PlanoPosObra; criadoEm: string }

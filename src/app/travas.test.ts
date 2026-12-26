@@ -43,3 +43,13 @@ test('Supabase dormindo e conta desligada precisam de você, com o botão certo'
   expect(c.titulo).toMatch(/Vercel/)
   expect(c.opcoes[0]).toMatchObject({ acao: 'ligar' })
 })
+
+// Luiz (26/12/2026 06h56): "corrigi o problema deixando o github publico mas a mensagem continuou lá de alerta".
+test('projeto público: deixa de ser alerta, diz até quando fica público e não oferece mais as saídas', () => {
+  const f = fichaDaTrava({ id: 7, tipo: 'github-minutos', servico: 'GitHub', liberaEm: new Date(2027, 0, 1).toISOString(), publico: true }, new Date(2026, 11, 26, 7))
+  expect(f.resolvido).toBe(true)
+  expect(f.precisaDeVoce).toBe(false)
+  expect(f.seloCurto).toBe('Projeto público até dia 1º')
+  expect(f.titulo).not.toMatch(/parou/)
+  expect(f.opcoes).toEqual([])
+})

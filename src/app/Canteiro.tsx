@@ -41,7 +41,7 @@ function vivoDa(l: LeituraPainel | null, parouEm: string | null | undefined): Vi
   if (l.parada === 'voce') return { selo: 'PRECISA DE VOCÊ', linha: 'O Atlas precisa de uma resposta sua para seguir.', acao: 'Responder', tom: 'ambar' }
   if (l.parada === 'billing') return { selo: 'PAGAMENTO PENDENTE', linha: 'Confira o pagamento do serviço para a obra seguir.', acao: 'Ver o que fazer', tom: 'ambar' }
   // Trava de uma conta (T1Travas): o selo diz qual conta e quando volta; âmbar só quando precisa de você.
-  if (l.trava) {
+  if (l.trava && !l.trava.publico) {
     const f = fichaDaTrava(l.trava)
     return { selo: f.selo, linha: f.linha, volta: f.volta, acao: f.precisaDeVoce ? 'Resolver agora' : 'Abrir a obra', tom: f.precisaDeVoce ? 'ambar' : l.trava.tipo === 'github-minutos' ? 'lime' : 'cinza', travaVoce: f.precisaDeVoce, travaResumo: f.precisaDeVoce ? 'precisa de você' : f.volta.toLocaleLowerCase('pt-BR').replace(' · ', ', ').replace(/\batlas\b/g, 'Atlas'), travaLinha: f.linha }
   }

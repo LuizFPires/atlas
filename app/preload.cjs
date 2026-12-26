@@ -171,6 +171,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     situacaoPagamento: () => chamar('atlas:contas:pagamento'),
     abrirPagamento: (gateway, b) => chamar('atlas:contas:abrirPagamento', String(gateway), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
     cancelar: (conta) => chamar('atlas:contas:cancelar', String(conta)),
+    contaDaObra: (pasta) => chamar('atlas:contas:daObra', String(pasta)),
     aposLigar: (pasta) => chamar('atlas:contas:aposLigar', String(pasta)),
   },
   resend: {

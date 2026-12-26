@@ -26,7 +26,7 @@ function carregarTs(entrada) {
   return carregar(entrada)
 }
 
-function montar({ resposta = '{"texto":"Oi"}', capturar, dialog, erroNaPasta, servidor } = {}) {
+function montar({ resposta = '{"texto":"Oi"}', capturar, dialog, erroNaPasta, servidor, contas, contaGithub } = {}) {
   const raiz = tmp(); const dados = tmp()
   fs.mkdirSync(path.join(raiz, 'obra'))
   const chamadas = []
@@ -37,7 +37,7 @@ function montar({ resposta = '{"texto":"Oi"}', capturar, dialog, erroNaPasta, se
   } }
   const abertos = []
   const shell = { openExternal: async (u) => abertos.push(u) }
-  const ajuda = criarAjuda({ raiz, dadosApp: dados, disparo, shell, dialog, capturar, servidor })
+  const ajuda = criarAjuda({ raiz, dadosApp: dados, disparo, shell, dialog, capturar, servidor, contas, contaGithub })
   return { raiz, dados, chamadas, abertos, ajuda }
 }
 
@@ -351,4 +351,52 @@ test('servidor da obra: sem obra aberta não consulta; resumo nulo ou com erro n
   const m2 = montar({ servidor: { async resumo() { throw new Error('boom') } } })
   const r = await m2.ajuda.conversar({ origem: 'menu', pasta: 'obra' }, [], 'oi')
   assert.equal(r.texto, 'Oi')
+})
+
+// Luiz (26/12/2026 07h45): o Igor pediu ajuda 10 vezes e foi ao ChatGPT. A Ajuda não sabia que a obra estava presa ao trazer do
+// GitHub, nem que o GitHub tinha saído do computador, e oferecia "Pode corrigir", que não começa com a obra presa.
+const presa = (raiz, codigo, erro) => { const d = path.join(raiz, 'obra', '.atlas'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'esperando-vez.json'), '{}'); fs.writeFileSync(path.join(d, 'vigia.json'), JSON.stringify({ situacao: 'tentando', codigo, erro, motivo: 'x' })) }
+const CONTAS = async () => ({ github: { ligado: false }, hosp: { ligado: true }, supabase: { ligado: true } })
+
+test('obra presa ao trazer do GitHub: a Ajuda recebe a causa, o erro do git e as contas deste computador', async () => {
+  const { raiz, chamadas, ajuda } = montar({ contas: CONTAS })
+  presa(raiz, 'trazer-sem-github', "fatal: could not read Username for 'https://github.com'")
+  const r = await ajuda.conversar({ pasta: 'obra' }, [], 'por que parou?')
+  assert.match(chamadas[0].pedido, /Situação deste computador agora/)
+  assert.match(chamadas[0].pedido, /could not read Username/)
+  assert.match(chamadas[0].pedido, /GitHub: desligado/)
+  assert.match(chamadas[0].pedido, /Vercel: ligado/)
+  assert.equal(r.ligar, 'GitHub')
+  assert.equal(r.barrada, true)
+})
+
+test('obra presa: "Pode corrigir" e "não achei saída" viram o passo de verdade (a correção não começaria)', async () => {
+  for (const resposta of ['{"texto":"Vou arrumar o git","corrigir":"rodar git pull"}', '{"texto":"Não sei","naoResolvido":true}', '{"texto":"Abra o PowerShell e rode git pull"}']) {
+    const { raiz, ajuda } = montar({ resposta, contas: CONTAS })
+    presa(raiz, 'trazer-sem-github', 'x')
+    const r = await ajuda.conversar({ pasta: 'obra' }, [], 'ajuda')
+    assert.equal(r.corrigir, undefined); assert.equal(r.naoResolvido, undefined)
+    assert.match(r.texto, /GitHub saiu deste computador/)
+    assert.equal(r.ligar, 'GitHub')
+    assert.ok(r.passos.length >= 2)
+  }
+})
+
+test('presa por outra causa: não oferece ligar conta que está ligada; obra que não está presa segue como antes', async () => {
+  const ligadas = async () => ({ github: { ligado: true }, hosp: { ligado: true }, supabase: { ligado: true } })
+  const a = montar({ resposta: '{"texto":"x","corrigir":"y"}', contas: ligadas })
+  presa(a.raiz, 'main-atrasada', 'index.lock')
+  const r = await a.ajuda.conversar({ pasta: 'obra' }, [], 'ajuda')
+  assert.equal(r.ligar, undefined); assert.equal(r.corrigir, undefined)
+  const b = montar({ resposta: '{"texto":"x","corrigir":"y"}', contas: ligadas })
+  const r2 = await b.ajuda.conversar({ pasta: 'obra' }, [], 'ajuda')
+  assert.equal(r2.corrigir, 'y'); assert.equal(r2.barrada, undefined)
+})
+
+test('GitHub desligado: a Ajuda diz o nome da conta certa', async () => {
+  const { raiz, chamadas, ajuda } = montar({ resposta: '{"texto":"x","naoResolvido":true}', contas: CONTAS, contaGithub: () => 'igor-exemplo' })
+  presa(raiz, 'trazer-sem-github', 'x')
+  const r = await ajuda.conversar({ pasta: 'obra' }, [], 'ajuda')
+  assert.ok(r.passos.some((p) => p.includes('igor-exemplo')))
+  assert.match(chamadas[0].pedido, /igor-exemplo/)
 })

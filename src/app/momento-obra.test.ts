@@ -229,3 +229,12 @@ test('internet caiu: cartão calmo, sem "Resolver agora"; a obra volta sozinha',
     expect(m.claude).toBeUndefined()
   }
 })
+
+// Igor (26/12/2026): o GitHub saiu do computador e a obra não conseguia trazer o que a nuvem fez.
+test('trazer da nuvem barrado pelo GitHub desligado: precisa de você, com o botão das contas', () => {
+  const m = momentoDaObra({ ...base, agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'x', codigo: 'trazer-sem-github' } }, 'andando', AGORA)
+  expect(m.nivel).toBe('precisa')
+  expect(m.conta).toBe('GitHub')
+  expect(m.acoes[0]).toBe('contas')
+  expect(m.titulo).toBe('O GitHub saiu deste computador.')
+})

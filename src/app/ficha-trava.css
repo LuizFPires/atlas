@@ -32,6 +32,8 @@
 .at-trava-faixa p { margin: 0; flex: 1; font-size: 14.5px; line-height: 1.45; }
 .at-trava-selo { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border-radius: 999px; border: 1.5px solid #5A4718; background: #33280F; color: #F2B84B; font: 600 13px 'Geist', sans-serif; cursor: pointer; vertical-align: middle; margin-left: 10px; }
 .at-trava-selo:hover { border-color: #F2B84B; }
+.at-trava-selo--calmo { border-color: color-mix(in srgb, var(--text) 25%, transparent); background: transparent; color: var(--text); }
+.at-trava-selo--calmo:hover { border-color: var(--text); }
 .at-trava-gaveta { position: fixed; inset: 0; z-index: 60; }
 .at-trava-gaveta__fundo { position: absolute; inset: 0; background: #0008; }
 .at-trava-gaveta__in { position: absolute; top: 0; right: 0; bottom: 0; width: min(520px, 92vw); overflow: auto; background: #1A1D20; border-left: 1px solid #2C3036; box-shadow: -24px 0 48px #0008; padding: 20px; }

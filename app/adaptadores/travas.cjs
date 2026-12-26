@@ -37,4 +37,23 @@ function travaDaObra(livro) {
   return { id: o.id, tipo, servico: servicoDe(o), liberaEm: d && Number.isFinite(d.getTime()) ? d.toISOString() : null }
 }
 
-module.exports = { tipoDaTrava, travaDaObra, PRECISA_DE_VOCE }
+/**
+ * Até quando o projeto fica público (Luiz, 26/12/2026): a data que o dono aceitou ao deixar público ou, em registro antigo, a da
+ * última ocorrência de minutos do GitHub (aberta ou não). null = sem data conhecida: vale a ocorrência estar aberta.
+ */
+function publicoAte(registro, livro) {
+  const data = (x) => { const d = x ? new Date(x) : null; return d && Number.isFinite(d.getTime()) ? d.toISOString() : null }
+  if (registro && data(registro.ate)) return data(registro.ate)
+  const todas = livro && Array.isArray(livro.ocorrencias) ? livro.ocorrencias : []
+  const datas = todas.filter((o) => o && tipoDaTrava({ ...o, status: 'aberta' }) === 'github-minutos').map((o) => data(o.liberar_em)).filter(Boolean).sort()
+  return datas[datas.length - 1] || null
+}
+
+/** Com o projeto público, os minutos deixaram de ser problema: a trava vira só a situação (selo calmo), aberta ou não a ocorrência. */
+function comPublico(trava, registro, livro) {
+  if (!registro || registro.publico !== true) return trava
+  if (trava && trava.tipo !== 'github-minutos') return trava
+  return { id: trava ? trava.id : 0, tipo: 'github-minutos', servico: 'GitHub', liberaEm: publicoAte(registro, livro), publico: true }
+}
+
+module.exports = { tipoDaTrava, travaDaObra, publicoAte, comPublico, PRECISA_DE_VOCE }

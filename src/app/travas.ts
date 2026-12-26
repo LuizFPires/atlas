@@ -3,7 +3,7 @@
 // Cada ficha responde: o que aconteceu, se passa sozinho, o que o Atlas faz enquanto isso e o que a pessoa pode fazer.
 
 export type TipoTrava = 'github-minutos' | 'vercel-limite' | 'supabase-dormindo' | 'conta-desligada'
-export type TravaObra = { id: number; tipo: TipoTrava; servico: 'GitHub' | 'Vercel' | 'Supabase'; liberaEm: string | null }
+export type TravaObra = { id: number; tipo: TipoTrava; servico: 'GitHub' | 'Vercel' | 'Supabase'; liberaEm: string | null; /** O dono deixou o projeto público: os minutos deixaram de ser problema (Luiz, 26/12/2026). */ publico?: boolean }
 /** Onde a pessoa resolve cada trava (o mesmo de app/adaptadores/travas-acoes.cjs; o teste de cobertura confere os dois). */
 export const SITE_DA_TRAVA: Partial<Record<TipoTrava, string>> = {
   'supabase-dormindo': 'https://supabase.com/dashboard/projects',
@@ -14,6 +14,8 @@ export type AcaoTrava = 'feito' | 'site' | 'publico' | 'ligar' | 'depois'
 export type OpcaoTrava = { nome: string; desc: string; botao: string; acao: AcaoTrava; recomendado?: boolean; atencao?: boolean }
 export type FichaTrava = {
   precisaDeVoce: boolean
+  /** Já resolvido: não é alerta (sem faixa, sem opções); só um selo calmo com a situação. */
+  resolvido?: boolean
   selo: string
   /** Linha curta do cartão no Canteiro. */
   linha: string
@@ -50,6 +52,23 @@ export function fichaDaTrava(t: TravaObra, agora: Date = new Date()): FichaTrava
   switch (t.tipo) {
     case 'github-minutos': {
       const q = quando ?? 'dia 1º'
+      if (t.publico) {
+        return {
+          precisaDeVoce: false, resolvido: true, selo: 'PROJETO PÚBLICO',
+          linha: `Projeto público até ${q}, por escolha sua. Depois o Atlas volta para privado sozinho.`,
+          faixa: `Projeto público até ${q}, por escolha sua. Depois o Atlas volta para privado sozinho.`,
+          seloCurto: `Projeto público até ${q}`,
+          volta: `PÚBLICO ATÉ ${q.toUpperCase()}`,
+          titulo: 'O projeto está público, por escolha sua. Está tudo certo.',
+          blocos: [
+            { rotulo: 'O QUE MUDOU', texto: 'Projeto público não gasta os minutos do GitHub. O aviso de minutos acabou.' },
+            { rotulo: 'O QUE FICA VISÍVEL', texto: 'O código do seu sistema. Os dados dos seus clientes e as senhas continuam fechados.' },
+            { rotulo: 'E DEPOIS?', texto: `O Atlas volta para privado sozinho: ${q}, quando os minutos do GitHub voltam. Você não precisa fazer nada.` },
+          ],
+          opcoes: [],
+          rodape: 'Para o Atlas voltar para privado, ele precisa estar aberto no seu computador.',
+        }
+      }
       return {
         precisaDeVoce: false, selo: 'SEGUINDO SEM O GITHUB',
         linha: 'O GitHub parou de conferir o código (o plano grátis do mês acabou). O Atlas confere aqui e segue.',
