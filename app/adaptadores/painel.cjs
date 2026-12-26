@@ -22,7 +22,7 @@
 // "Pausar" some o processo claude no Gerenciador de Tarefas; "Continuar" o traz de volta; o canteiro 3D abre em http://127.0.0.1:<porta aleatória>.
 // Sem Claude/kit: `node --test app/adaptadores/*.teste.cjs`.
 'use strict'
-const { tipoDaTrava, travaDaObra } = require('./travas.cjs')
+const { tipoDaTrava, travaDaObra, comPublico } = require('./travas.cjs')
 const fs = require('node:fs')
 const http = require('node:http')
 const path = require('node:path')
@@ -382,6 +382,8 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
         parada = paradaDeOcorrencias(livro)
         if (!parada && !rodando && fim && fim.estado === 'parou' && fim.motivo === 'cota') parada = 'cota'
       }
+      // Projeto público por escolha do dono: não é mais alerta, e fica à vista até voltar para privado (mesmo com a obra pronta).
+      trava = comPublico(trava, lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'visibilidade.json')), lerJson(caminhoSeguro(raiz, pasta, 'docs', 'ocorrencias.json')))
       let etapaPronta = null
       if (modo === 'passo-a-passo' && !acabou) {
         const prontas = p.milestones.filter((m) => m.status === 'concluido' && m.n > local.aprovadaAte)

@@ -1025,6 +1025,15 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'trava', obra_id: 'o1', dados: { id: 7, acao: 'publico' } })
   })
 
+  // Luiz (26/12/2026 06h56): projeto já público não é mais aviso.
+  test('trava do GitHub com o projeto público: nenhum cartão de aviso no celular', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'trabalhando', selo: 'Trabalhando', rotulo: 'AGORA', titulo: 'Construindo', texto: '', acoes: ['diario'], ajuda: [], trava: { id: 7, tipo: 'github-minutos', servico: 'GitHub', liberaEm: null, publico: true } } } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+    expect(await screen.findByText('Construindo agora no notebook')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Aviso de uma conta' })).toBeNull()
+  })
+
   test('conta que saiu no meio da obra: o cartão abre as contas no celular', async () => {
     const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: 'O GitHub saiu deste computador.', texto: '', conta: 'GitHub', acoes: ['contas', 'ajuda'], ajuda: [] } } })
     render(<AppCelular api={api} intervalo={20} />)

@@ -479,7 +479,7 @@ function lerTrava(x: unknown): TravaObra | null {
   if (!x || typeof x !== 'object') return null
   const t = x as Record<string, unknown>
   if (typeof t.id !== 'number' || !TIPOS_TRAVA.includes(t.tipo as string) || !['GitHub', 'Vercel', 'Supabase'].includes(t.servico as string)) return null
-  return { id: t.id, tipo: t.tipo as TravaObra['tipo'], servico: t.servico as TravaObra['servico'], liberaEm: typeof t.liberaEm === 'string' && !Number.isNaN(Date.parse(t.liberaEm)) ? t.liberaEm : null }
+  return { id: t.id, tipo: t.tipo as TravaObra['tipo'], servico: t.servico as TravaObra['servico'], liberaEm: typeof t.liberaEm === 'string' && !Number.isNaN(Date.parse(t.liberaEm)) ? t.liberaEm : null, ...(t.publico === true ? { publico: true } : {}) }
 }
 
 /** Confere o que o notebook publicou sobre ele mesmo (contas, login, chave, tampa). */

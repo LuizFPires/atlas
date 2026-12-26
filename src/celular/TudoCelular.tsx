@@ -235,7 +235,7 @@ export function CartaoTrava({ trava, ligado, pedir, onContas }: { trava: TravaOb
   const { indo, fazer, avisos } = useEnviar(pedir, ligado)
   const [confirmar, setConfirmar] = useState(false)
   const [fechada, setFechada] = useState(false)
-  if (fechada) return null
+  if (fechada || f.resolvido) return null
   const site = SITE_DA_TRAVA[trava.tipo]
   return (
     <section className={`cel-cartao cel-momento${f.precisaDeVoce ? ' cel-cartao--aviso' : ''}`} aria-label="Aviso de uma conta">
