@@ -982,3 +982,21 @@ test('mudança feita e só esperando o teste: andamento "teste", sem pct, e não
   assert.ok(!h.some((x) => x.fila === 'agora'), 'a feita esperando o teste não é "a da vez"')
   assert.match(h[1].data, /feita, falta o teste/)
 })
+
+// Luiz (25/12/2026 21h17, FIO): "Parada · 15%" virou "Parada · 17%" com ninguém trabalhando. O tempo só conta enquanto a equipe se
+// mexe: com o diário de eventos da obra, o relógio do % para 2 minutos depois do último movimento.
+test('% do pedido em andamento: com a obra parada, o tempo não empurra o número', async () => {
+  const { raiz, p, construcao } = montar()
+  await p.executar('obra', { tipo: 'quebrou', texto: 'a busca não mostra as miniaturas', prints: [] }, PLANO) // estimado 30 min, às 10h00
+  const em = (iso) => criarPosObra({ raiz, disparo: null, construcao, licenca: {}, agora: () => new Date(iso) })
+  fs.mkdirSync(path.join(raiz, 'obra', '.canteiro'), { recursive: true })
+  const ev = (iso) => JSON.stringify({ ts: Date.parse(iso), ev: 'PreToolUse', agente: 'coordenador', alvo: 'x' })
+  fs.writeFileSync(path.join(raiz, 'obra', '.canteiro', 'eventos.jsonl'), `${ev('2026-11-12T09:00:00Z')}\n${ev('2026-11-12T10:04:00Z')}\n`)
+  let [r] = await em('2026-11-12T10:15:00Z').revisoes('obra')
+  assert.equal(r.pct, 20, 'último movimento 10h04 + 2 min = 6 min de 30')
+  ;[r] = await em('2026-11-12T10:25:00Z').revisoes('obra')
+  assert.equal(r.pct, 20, 'parada: não anda')
+  fs.appendFileSync(path.join(raiz, 'obra', '.canteiro', 'eventos.jsonl'), `${ev('2026-11-12T10:24:00Z')}\n`)
+  ;[r] = await em('2026-11-12T10:25:00Z').revisoes('obra')
+  assert.equal(r.pct, 83, 'voltou a se mexer: conta até agora')
+})

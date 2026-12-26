@@ -478,6 +478,21 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
 
   /** Quanto da revisão em andamento já foi feito: as tarefas marcadas no milestone dela e o tempo contra o estimado. Nunca 100 antes de
    *  terminar (o "pronto" é a linha concluir) e nunca 0 depois de começar. */
+  /** Hora (ms) do último evento em <obra>/.canteiro/eventos.jsonl (só o fim do arquivo é lido), ou null sem diário. */
+  function ultimoMovimento(pasta) {
+    let fd = null
+    try {
+      const arq = caminhoSeguro(raiz, pasta, '.canteiro', 'eventos.jsonl')
+      fd = fs.openSync(arq, 'r')
+      const tam = fs.fstatSync(fd).size
+      const n = Math.min(tam, 8192)
+      const buf = Buffer.alloc(n)
+      fs.readSync(fd, buf, 0, n, tam - n)
+      const linhas = buf.toString('utf8').trim().split(/\r?\n/).reverse()
+      for (const l of linhas) { try { const t = JSON.parse(l).ts; if (Number.isFinite(t)) return t } catch { /* linha cortada */ } }
+      return null
+    } catch { return null } finally { if (fd !== null) try { fs.closeSync(fd) } catch { /* já fechado */ } }
+  }
   function pctEmAndamento(pasta, h, agoraMs) {
     let tarefas = 0
     try {
@@ -493,7 +508,11 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       }
     } catch { tarefas = 0 }
     const est = Math.max(1, Number(h.minutos) || 20) * 60_000
-    const tempo = Math.max(0, agoraMs - Date.parse(h.criadoEm)) / est * 100
+    // Luiz (25/12/2026, FIO): "Parada · 15%" virava 17% com ninguém trabalhando. Com o diário de eventos da obra, o relógio só conta
+    // até 2 minutos depois do último movimento da equipe.
+    const ultimo = ultimoMovimento(pasta)
+    const ate = ultimo === null ? agoraMs : Math.min(agoraMs, ultimo + 2 * 60_000)
+    const tempo = Math.max(0, ate - Date.parse(h.criadoEm)) / est * 100
     return Math.round(Math.min(95, Math.max(1, tarefas, Number.isFinite(tempo) ? tempo : 0)))
   }
 

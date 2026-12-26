@@ -131,14 +131,19 @@ describe('fix m25 — humano e segredo', () => {
   })
 })
 
-test('aberta pelo "Chamar o Claude", a Ajuda já começa ouvindo', async () => {
+// Luiz (25/12/2026 21h12): "o microfone aqui fica sempre ativo ouvindo inclusive o ambiente. Ele deve funcionar somente quando o
+// usuário clicar ali para iniciar uma gravação." A Ajuda nunca liga o microfone sozinha, nem aberta pelo "Chamar o Claude".
+test('aberta pelo "Chamar o Claude", a Ajuda NÃO liga o microfone: só grava quando a pessoa toca nele', async () => {
   const inicios: number[] = []
   class Rec { lang = ''; continuous = false; interimResults = false; onresult = null; onend = null; onerror = null; start() { inicios.push(1) } stop() {} }
   const w = window as unknown as { SpeechRecognition?: unknown }
   w.SpeechRecognition = Rec
   try {
     render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu', ouvir: true }} nome="Zé" onFechar={() => {}} /></TemaProvider>)
-    expect(await screen.findByRole('button', { name: /Parar/ })).toBeInTheDocument()
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    expect(inicios).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /Parar/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Falar' }))
     expect(inicios).toHaveLength(1)
   } finally { delete w.SpeechRecognition }
 })
@@ -161,11 +166,17 @@ test('"Chamar o Claude" com a Ajuda aberta: o mesmo botão para de ouvir e manda
   const chamadas: string[] = []
   usarMotorDeVoz({ preparar: async () => {}, transcrever: async () => 'meu site não abre' }, async () => { chamadas.push('gravar'); return { parar: async () => new Float32Array([0.2, 0.3]), cancelar: () => chamadas.push('cancelar') } }, { forcar: true })
   const { rerender } = render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu', ouvir: true }} onFechar={() => {}} toqueVoz={0} /></TemaProvider>)
+  await userEvent.click(screen.getByRole('button', { name: 'Falar' })) // a pessoa liga o microfone (25/12: nunca sozinho)
   await screen.findByRole('button', { name: 'Parar de gravar' })
   rerender(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu', ouvir: true }} onFechar={() => {}} toqueVoz={1} /></TemaProvider>)
   expect(await screen.findByDisplayValue('meu site não abre')).toBeInTheDocument()
   expect(chamadas).toEqual(['gravar'])
   expect(estadoVoz().fase).toBe('livre')
+  // De novo, com o microfone desligado: o botão do menu não liga a gravação.
+  rerender(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={{ origem: 'menu', ouvir: true }} onFechar={() => {}} toqueVoz={2} /></TemaProvider>)
+  await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+  expect(chamadas).toEqual(['gravar'])
+  expect(screen.queryByRole('button', { name: 'Parar de gravar' })).toBeNull()
   usarMotorDeVoz(null, undefined, { forcar: false })
 })
 
