@@ -696,6 +696,37 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_implementar' } })
   })
 
+  // Luiz (26/12/2026 06h23, FIO): "Quando a gente clica no pedido, não aparece nada" (só "Você pediu: “”" de lado) e não dava para
+  // tirar o pedido "Desenhando". Agora o toque mostra o pedido inteiro (texto e arquivos) embaixo do cartão, e dá para tirar o pedido
+  // em qualquer estado: deslizando o cartão para a esquerda ou pelo botão, sempre com confirmação.
+  test('pedido da lista: toque mostra tudo o que foi pedido; deslizar para a esquerda mostra Tirar; tirar pede confirmação', async () => {
+    const longo = 'Revisão de UX do FIO: um botão principal por tela. ' + 'Detalhe. '.repeat(120) + 'FIM DO PEDIDO'
+    const lista = [{ id: 'l-000000000b', titulo: 'Mudança', texto: longo, arquivos: ['FIO-REVISAO-UX.md'], estado: 'desenhando' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = await screen.findByRole('region', { name: 'Mudanças' })
+    const cartao = within(mud).getByRole('button', { name: /^Mudança/ })
+    // Deslizar para a esquerda revela o Tirar.
+    fireEvent.pointerDown(cartao, { clientX: 300, pointerId: 1 })
+    fireEvent.pointerMove(cartao, { clientX: 180, pointerId: 1 })
+    fireEvent.pointerUp(cartao, { clientX: 180, pointerId: 1 })
+    expect(within(mud).getByRole('button', { name: 'Tirar o pedido Mudança da lista' })).toBeVisible()
+    // Tocar no cartão deslizado só o fecha (como no iPhone); tocar de novo abre o pedido inteiro, embaixo.
+    await userEvent.click(cartao)
+    expect(within(mud).queryByRole('region', { name: 'O que você pediu' })).toBeNull()
+    await userEvent.click(cartao)
+    const det = within(mud).getByRole('region', { name: 'O que você pediu' })
+    expect(det).toHaveTextContent('FIM DO PEDIDO')
+    expect(det).toHaveTextContent('FIO-REVISAO-UX.md')
+    await userEvent.click(within(mud).getByRole('button', { name: 'Tirar da lista' }))
+    const conf = within(mud).getByRole('alertdialog', { name: 'Tirar este pedido?' })
+    await userEvent.click(within(conf).getByRole('button', { name: 'Sim, tirar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_tirar', id: 'l-000000000b' } })
+  })
+
   // Luiz (01/12/2026): o desenho de como vai ficar e o "Não ficou assim" também pelo celular.
   test('mudança com desenho: ajustar o desenho, desistir, pode construir; e "Não ficou assim" na que está para conferir', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }

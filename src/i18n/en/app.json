@@ -1,4 +1,12 @@
 {
+  "Tirar o pedido {0} da lista": "Remove the request {0} from the list",
+  "Tirar este pedido?": "Remove this request?",
+  "O Atlas para de desenhar este pedido e ele sai da lista. Nada muda no sistema.": "Atlas stops designing this request and it leaves the list. Nothing changes in the system.",
+  "Ele sai da lista. Nada muda no sistema.": "It leaves the list. Nothing changes in the system.",
+  "Não, manter": "No, keep it",
+  "O que você pediu": "What you asked for",
+  "Sem texto: o pedido foi só com print ou arquivo.": "No text: the request was only a screenshot or a file.",
+  "Arquivos juntos:": "Files attached:",
   "Siga o que está no {0}: {1}.": "Follow what is in the {0}: {1}.",
   "arquivo que mandei": "file I sent",
   "arquivos que mandei": "files I sent",

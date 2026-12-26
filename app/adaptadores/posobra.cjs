@@ -1156,7 +1156,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     return null
   }
   function itemParaTela(it) {
-    return { id: it.id, texto: umaLinha(it.pedido.texto, 300), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(it.pedido.texto, 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), temPrevia: !!desenhoDoItem(it), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
+    return { id: it.id, texto: umaLinha(it.pedido.texto, 2000), ...(Array.isArray(it.pedido.arquivos) && it.pedido.arquivos.length ? { arquivos: it.pedido.arquivos.slice(0, 4).map((n) => String(n).slice(0, 120)) } : {}), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(it.pedido.texto, 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), temPrevia: !!desenhoDoItem(it), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
   }
 
   /** Desenha os pedidos da fila, um por vez. Para no Claude fora/sem cota (tenta de novo depois) e com prévia antiga pendente. */
@@ -1204,9 +1204,12 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
             : { base: it.previa && !it.previa.real && ajuste ? it.previa.base : pv.base, versao: pv.versao, telas: pv.telas.map((t) => t.id) }
           // Prévia real antiga do mesmo pedido (antes do ajuste): a pasta velha sai.
           if (it.previa && it.previa.real && previa.real && it.previa.real.pasta !== previa.real.pasta) apagarPreviaReal(pasta, it.previa.real)
+          // Tirado durante o desenho: o resultado vai fora (e a prévia real nova também).
+          if (!lerLista(pasta).some((x) => x.id === it.id)) { if (previa.real) apagarPreviaReal(pasta, previa.real); continue }
           mudarItem(pasta, it.id, (x) => { const { ajusteNovo: _a, erro: _e, ...resto } = x; return { ...resto, estado: 'pronto', plano, previa, desde: agora().toISOString(), ajustes: ajuste ? [...(x.ajustes || []), ajuste] : (x.ajustes || []) } })
         } catch (e) {
           const m = String(e && e.message)
+          if (!lerLista(pasta).some((x) => x.id === it.id)) continue // tirado durante o desenho
           if (/^claude-/.test(m)) { mudarItem(pasta, it.id, (x) => ({ ...x, estado: 'fila' })); return }
           mudarItem(pasta, it.id, (x) => ({ ...x, estado: x.previa ? 'pronto' : 'erro', erro: m.slice(0, 60) || 'erro' }))
         }
@@ -1269,7 +1272,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const l = lerLista(pasta)
       const it = l.find((x) => x.id === String(id))
       if (!it) return { ok: true }
-      if (it.estado === 'desenhando') throw new Error('desenhando')
+      // Luiz (26/12/2026, FIO): tirar também enquanto o Atlas desenha. O pedido sai na hora; quando o desenho acabar, o laço vê que
+      // ele sumiu e descarta o resultado (desenharLista).
       if (it.previa && it.previa.real) apagarPreviaReal(pasta, it.previa.real)
       gravarLista(pasta, l.filter((x) => x.id !== it.id))
       return { ok: true }
