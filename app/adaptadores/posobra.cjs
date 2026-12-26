@@ -1285,7 +1285,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       // Registro velho (FIO, 26/12/2026 19h17: a linha já tinha voltado sozinha): com a obra trabalhando, ou com aquela branch já juntada ou
       // apagada, trocar de branch estragaria o que está sendo feito. Só apaga o registro.
       if (construcao.linha.rodando(pasta)) { fs.rmSync(arquivoPausa(pasta), { force: true }); return { ok: true, nada: true } }
-      if (reg.branch && git) {
+      if (reg.branch && reg.branch !== reg.base && git) { // publicar só as escolhidas volta para a própria base
         const existe = (await g(pasta, ['rev-parse', '--verify', '--quiet', `refs/heads/${reg.branch}`])).codigo === 0
         if (!existe || (reg.base && (await g(pasta, ['merge-base', '--is-ancestor', reg.branch, reg.base])).codigo === 0)) reg.branch = null
       }
