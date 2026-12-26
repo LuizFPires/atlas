@@ -20,6 +20,7 @@ import { momentoDaObra, type MomentoObra } from './momento-obra'
 import type { VivaObra } from '../celular/ObraViva'
 import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
+import { textoDaEscolha } from './mudancas-prontas'
 import { FRASES } from './jeitos/moldes'
 import { estiloDoJeito, JEITOS, jeitoNovoValido, limparFrases, telasParaGuardar, type DesenhoJeito } from './jeitos/jeitos'
 import { temaValido } from './jeitos/arte'
@@ -42,7 +43,7 @@ import { quandoTirada, telasParaVer } from './telas-para-ver'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
-import { b64, criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from './cifra-celular'
+import { b64, criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra, type ParDoNotebook } from './cifra-celular'
 
 
 /** Uma parada do diário que vai para o painel do Luiz (travas recentes no admin). */
@@ -146,6 +147,13 @@ export interface NotebookCelular {
   supabase?: { url: string }
   /** Vercel por chave (11/12/2026): o notebook aceita a chave colada (serve também à nuvem). */
   vercelChave?: boolean
+  /** GitHub por chave (26/12/2026), e a fechadura que não muda: dá para mandar com o computador desligado. */
+  githubChave?: boolean
+  fechaduraFixa?: boolean
+  /** Só no celular: contas com chave trancada esperando o computador abrir o Atlas. */
+  chavesEsperando?: string[]
+  /** Só no celular: a última chave que o computador não conseguiu usar, com o motivo. */
+  chavesErro?: Record<string, string>
   /** Luiz, 11/12/2026 20h24: o dono usa a nuvem e ainda não respondeu se libera o colocar no ar por ela. */
   noarPergunta?: true
 }
@@ -182,7 +190,7 @@ async function encolherPrint(src: string, largura: number): Promise<string> {
 export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
   plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
-  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[]; terminaEm?: string; temPrint?: boolean; /** Proposta 3: o Atlas conferiu de verdade? */ prova?: 'vista' | 'com-erro' | 'sem-prova' | 'abriu' | 'conferindo'; /** Já tentou testar; por que não deu (código). */ tentouTestar?: boolean; motivoTeste?: string; etapa?: 'construindo' | 'testando'; desenhou?: boolean; /** Proposta 4: travou? */ andamento?: 'demorando' | 'parada' | 'cota' | 'teste'; /** Proposta 5: fila visível. */ posicao?: number; comecaEm?: string }[]
+  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[]; terminaEm?: string; temPrint?: boolean; /** Proposta 3: o Atlas conferiu de verdade? */ prova?: 'vista' | 'com-erro' | 'sem-prova' | 'abriu' | 'conferindo'; /** Já tentou testar; por que não deu (código). */ tentouTestar?: boolean; motivoTeste?: string; respostaTeste?: string; etapa?: 'construindo' | 'testando'; desenhou?: boolean; /** Proposta 4: travou? */ andamento?: 'demorando' | 'parada' | 'cota' | 'teste'; /** Proposta 5: fila visível. */ posicao?: number; comecaEm?: string }[]
   /** O print de "como ficou" desta mudança (id) já está no visor do celular (03/12/2026). */
   comoFicou?: string
   /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
@@ -190,9 +198,11 @@ export interface MudancaCelular {
   /** Luiz (09/12/2026): pedido guardado que o Claude não terminou de ler (o Atlas fechou, deu erro): "Continuar de onde parou". */
   guardado?: { texto: string; criadoEm: string } | null
   /** Lista de pedidos (Luiz, 10/12/2026): cada pedido com o andamento; o desenho de um deles vai para o visor ("Ver"). */
-  lista?: { id: string; titulo: string; texto: string; arquivos?: string[]; estado: EstadoItemLista; desde: string; ajustes: number; andamento?: { txt: string; pct: number } }[]
+  lista?: { id: string; titulo: string; texto: string; arquivos?: string[]; estado: EstadoItemLista; desde: string; ajustes: number; andamento?: { txt: string; pct: number }; versaoNovaDe?: { id: string; titulo: string } }[]
   /** O pedido da lista cujo desenho está no visor agora. */
   listaNoVisor?: string
+  /** Este computador sabe construir um pedido sem a aprovação das telas (o Atlas antigo ignoraria o toque, calado). */
+  semVer?: boolean
   /** As telas desse pedido, para aprovar uma por uma (Luiz, 26/12/2026). O documento tem <id>-hoje e <id>-depois. */
   visor?: VisorTelas
 }
@@ -265,7 +275,7 @@ export interface PontesRemoto {
   /** Atualização do Atlas (a mesma do aviso "Versão nova" do computador). */
   atualizacao?: { pronta(): Promise<string | null>; instalar(): Promise<boolean>; situacao?(): Promise<{ versaoAtual: string } | null> }
   /** Para cifrar as chaves que vêm do celular (testes injetam um par conhecido). */
-  chave?: () => Promise<{ publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string>; abrirBytes(c: Cifra): Promise<Uint8Array> }>
+  chave?: () => Promise<ParDoNotebook>
 }
 
 const OCUPADO: Record<TipoPedido, string> = {
@@ -327,8 +337,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   }
   const lembrar = (obraId: string, o: ObraLigada) => memoria.gravar({ ...memoria.ler(), [obraId]: o })
 
-  // Tudo pelo celular (Luiz, 28/11/2026). O par de chaves fica só na memória (Atlas reaberto = par novo).
-  let par: { publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string>; abrirBytes(c: Cifra): Promise<Uint8Array> } | null = null
+  // Tudo pelo celular (Luiz, 28/11/2026). O par de chaves mora no cofre do sistema (26/12/2026); sem cofre, só na memória.
+  let par: ParDoNotebook | null = null
   const minhaChave = async () => (par ??= await (p.chave ?? criarChaveDoNotebook)())
   /** Arquivos mandados trancados pelo celular (parada ou pedido de mudança): baixa, destranca aqui e guarda na pasta da obra.
    *  Devolve os nomes guardados. Se um não abrir, nada segue e o celular manda de novo. */
@@ -679,6 +689,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       case 'ligar_conta': {
         if (!p.contas) throw new ErroLeigo(ATUALIZE)
         const conta = ped.dados.conta === 'hosp' ? 'hosp' : 'github'
+        // Igor (26/12/2026): 10 toques com o computador desligado viravam 10 logins em fila, um derrubando o código do outro.
+        if (Date.now() - Date.parse(ped.criado_em) > 15 * 60_000) throw new ErroLeigo('Este pedido ficou velho. Toque em Ligar de novo: o código aparece na hora.')
+        if (login?.conta === conta && Date.now() - login.desde < 2 * 60_000) return publicarNotebook(true)
         const r = await p.contas.ligar(conta, SEM_PAINEL)
         login = { conta, codigo: r.codigo, desde: Date.now() }
         loginErro = null
@@ -699,6 +712,12 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           const g = await p.contas.chavePagamento(await abrirCifra(ped.dados.cifra))
           if (!g.ok) throw new ErroLeigo(g.motivo === 'formato' ? 'Essa não parece a chave secreta do Asaas ($aact_…) nem do Stripe (sk_…). Copie de novo no site.' : g.motivo === 'recusada' ? 'O site do pagamento recusou essa chave. Gere uma nova e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
           esquecerContas(['pagamento'])
+          return contasLigadas()
+        }
+        if (ped.dados.conta === 'github') {
+          if (!p.contas.chaveGithub) throw new ErroLeigo(ATUALIZE)
+          const g = await p.contas.chaveGithub(await abrirCifra(ped.dados.cifra))
+          if (!g.ok) throw new ErroLeigo(g.motivo === 'permissoes' ? 'Essa chave do GitHub não tem as permissões que o Atlas precisa. Crie outra pelo botão "Abrir o site do GitHub", sem mudar o que já vem marcado.' : g.motivo === 'formato' ? 'Essa não parece a chave do GitHub (começa com ghp_). Copie de novo no site.' : g.motivo === 'recusada' ? 'O GitHub não aceitou essa chave. Crie outra no site e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
           return contasLigadas()
         }
         if (ped.dados.conta === 'vercel') {
@@ -759,7 +778,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       case 'publicar': {
         const o = await ligadaOuPasta(ped.obra_id)
         try {
-          if (ped.dados.acao === 'agora') { if (!p.posobra?.publicarAgora) throw new ErroLeigo(ATUALIZE); await p.posobra.publicarAgora(o.pasta, o.nome) }
+          if (ped.dados.acao === 'agora' || ped.dados.acao === 'escolhidas') { if (!p.posobra?.publicarAgora) throw new ErroLeigo(ATUALIZE); 
+            const ids = ped.dados.acao === 'escolhidas' ? (Array.isArray(ped.dados.ids) ? ped.dados.ids.map(String) : []) : undefined
+            try { await (ids ? p.posobra.publicarAgora(o.pasta, o.nome, ids) : p.posobra.publicarAgora(o.pasta, o.nome)) } catch (e) {
+              const t = textoDaEscolha(e, await p.posobra.historico(o.pasta).catch(() => []))
+              throw t ? new ErroLeigo(t) : e
+            }
+          }
           else { if (!p.noAr || p.noAr.indisponivel) throw new ErroLeigo(ATUALIZE); if (ped.dados.acao === 'corrigir') await p.noAr.corrigir(o.pasta); else await p.noAr.iniciar(o.pasta, String(ped.dados.nome ?? '')) }
         } catch (e) {
           if (e instanceof Error && ERRO_NO_AR[e.message]) throw new ErroLeigo(ERRO_NO_AR[e.message])
@@ -849,6 +874,12 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
               listaNoVisor.delete(ped.obra_id); visorDaLista.delete(ped.obra_id)
             }
             else if (etapa === 'lista_tirar') await po.tirarPedido(o.pasta, id)
+            else if (etapa === 'lista_construir') {
+              // Luiz (26/12/2026 12h44): "disparar a mudança pelo celular mesmo sem ver e aprovar tela a tela".
+              if (!po.construirSemVer) throw new ErroLeigo(ATUALIZE)
+              await po.construirSemVer(o.pasta, id)
+              if (listaNoVisor.get(ped.obra_id) === id) { listaNoVisor.delete(ped.obra_id); visorDaLista.delete(ped.obra_id) }
+            }
             else if (etapa === 'lista_implementar') {
               if (!p.licenca) throw new ErroLeigo(ATUALIZE)
               const r = await p.licenca.verificar().catch(() => ({ ok: false as const, motivo: 'sem-conexao' as const }))
@@ -1093,10 +1124,11 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
       previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: telasParaVer(pl.previa).map((t) => t.nome.slice(0, 60)).slice(0, 8), visor: visorTelas(pl.previa), ...(pl.previa.real ? { real: true, resumo: pl.previa.real.resumo.slice(0, 300) } : {}) } : null,
-      pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.tentouTestar ? { tentouTestar: true } : {}), ...(q.motivoTeste ? { motivoTeste: q.motivoTeste } : {}), ...(q.etapa ? { etapa: q.etapa } : {}), ...(q.desenhou ? { desenhou: true } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
+      pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.tentouTestar ? { tentouTestar: true } : {}), ...(q.motivoTeste ? { motivoTeste: q.motivoTeste } : {}), ...(q.respostaTeste ? { respostaTeste: q.respostaTeste.slice(0, 700) } : {}), ...(q.etapa ? { etapa: q.etapa } : {}), ...(q.desenhou ? { desenhou: true } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
       ...(guardado ? { guardado: { texto: guardado.pedido.texto.slice(0, 600), criadoEm: guardado.criadoEm } } : {}),
-      ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.andamento ? { andamento: x.andamento } : {}) })) } : {}),
+      ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.andamento ? { andamento: x.andamento } : {}), ...(x.versaoNovaDe ? { versaoNovaDe: { id: x.versaoNovaDe.id, titulo: x.versaoNovaDe.titulo.slice(0, 80) } } : {}) })) } : {}),
+      ...(p.posobra!.construirSemVer ? { semVer: true } : {}),
       ...(listaNoVisor.has(id) ? { listaNoVisor: listaNoVisor.get(id)!, ...(visorDaLista.has(id) ? { visor: visorDaLista.get(id)!.visor } : {}) } : {}),
     }
   }
@@ -1154,7 +1186,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const semChave = !!(p.contas?.supabaseEndereco && p.contas?.supabaseCodigo)
     const cfgNuvem = p.nuvem?.liberarNoAr ? await p.nuvem.config().catch(() => null) : null
     const noarPergunta = !!(cfgNuvem && cfgNuvem.ligada && !cfgNuvem.noarPerguntado)
-    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(noarPergunta ? { noarPergunta: true as const } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
+    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(p.contas?.chaveGithub ? { githubChave: true } : {}), ...(ch?.fixa ? { fechaduraFixa: true } : {}), ...(noarPergunta ? { noarPergunta: true as const } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)

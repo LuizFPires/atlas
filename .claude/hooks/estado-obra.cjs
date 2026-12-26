@@ -40,6 +40,46 @@ function permitido(rel) {
   return false
 }
 
+// ───── Juntar os dois lados (Luiz, FIO, 26/12/2026 11h24: "voltou para essa tela e não apareceu nenhuma mensagem") ─────
+// A cópia do GitHub era a de antes do teste e apagava o resultado. O que cada lado sabe de mais novo fica.
+const ANDAR = ['em-andamento', 'para-conferir', 'no-ar', 'descartada', 'cancelada']
+const hora = (x) => Date.parse(x || '') || 0
+const horaDoTeste = (h) => Math.max(hora(h.testarEm), h.conferencia ? Math.max(hora(h.conferencia.em), hora(h.conferencia.ate)) : 0)
+/** posobra/historico.json: pedido por pedido. A situação só anda para a frente; o teste (feito ou mandado fazer) que vale é o mais novo. */
+function juntarHistorico(aqui, la) {
+  const ler = (t) => { try { const j = JSON.parse(t); return j && Array.isArray(j.pedidos) ? j : null } catch { return null } }
+  const a = ler(aqui); const b = ler(la)
+  if (!a) return la
+  if (!b) return aqui
+  const daqui = new Map(a.pedidos.filter((h) => h && h.id).map((h) => [String(h.id), h]))
+  const pedidos = b.pedidos.map((h) => {
+    const x = h && daqui.get(String(h.id))
+    if (!x) return h
+    daqui.delete(String(h.id))
+    const frente = ANDAR.indexOf(x.status) > ANDAR.indexOf(h.status) ? { ...h, ...x } : { ...x, ...h }
+    const { conferencia: _c, testar: _t, testarEm: _e, ...resto } = frente
+    const teste = horaDoTeste(x) > horaDoTeste(h) ? x : h
+    for (const k of ['conferencia', 'testar', 'testarEm']) if (teste[k] !== undefined) resto[k] = teste[k]
+    return resto
+  })
+  if (daqui.size) { pedidos.push(...daqui.values()); pedidos.sort((x, y) => String(x && x.id).localeCompare(String(y && y.id), 'en', { numeric: true })) }
+  return JSON.stringify({ ...a, ...b, pedidos }) + '\n'
+}
+/** Diário e consumo (uma linha por acontecimento): as linhas dos dois lados, na ordem da hora, sem repetir. */
+function juntarLinhas(aqui, la) {
+  const quando = (l) => { try { const j = JSON.parse(l); return String(j.em || j.fim || j.inicio || '') } catch { return '' } }
+  const todas = [...new Set([...String(la).split('\n'), ...String(aqui).split('\n')].filter((l) => l.trim()))]
+  return todas.map((l, i) => ({ l, i, q: quando(l) })).sort((x, y) => (x.q && y.q && x.q !== y.q ? (x.q < y.q ? -1 : 1) : x.i - y.i)).map((x) => x.l).join('\n') + (todas.length ? '\n' : '')
+}
+/** .atlas/no-ar.json: vale a publicação mais nova. */
+function juntarNoAr(aqui, la) {
+  const quando = (t) => { try { return hora(JSON.parse(t).quando) } catch { return 0 } }
+  return quando(aqui) > quando(la) ? aqui : la
+}
+const JUNTAR = { 'posobra/historico.json': juntarHistorico, '.atlas/diario.jsonl': juntarLinhas, '.atlas/consumo.jsonl': juntarLinhas, '.atlas/no-ar.json': juntarNoAr }
+/** Estes nunca são apagados daqui por faltarem lá: cada lado pode ter o que o outro nunca viu. */
+const nuncaApagar = (rel) => !!JUNTAR[rel] || rel.startsWith('.atlas/testes/') || rel.startsWith('posobra/pedidos/')
+
 /** Os arquivos da lista que existem na pasta da obra (caminhos com /), sem links e sem os grandes demais. */
 function arquivosDoEstado(dir) {
   const achados = []
@@ -272,16 +312,17 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
       for (const rel of la) {
         const r = await rodarGit(['cat-file', 'blob', `${ref}:${rel}`], { cwd: dir })
         if (r.codigo !== 0) continue
-        const txt = String(r.saida || '') // sem trim: o arquivo volta exatamente como foi guardado
+        let txt = String(r.saida || '') // sem trim: o arquivo volta exatamente como foi guardado
         const alvo = path.join(dir, ...rel.split('/'))
         fs.mkdirSync(path.dirname(alvo), { recursive: true })
         let atual = null
         try { atual = fs.readFileSync(alvo, 'utf8') } catch { atual = null }
+        if (atual !== null && atual !== txt && JUNTAR[rel]) txt = JUNTAR[rel](atual, txt)
         if (atual !== txt) { const tmp = `${alvo}.${process.pid}.tmp`; fs.writeFileSync(tmp, txt); fs.renameSync(tmp, alvo) }
         trouxe++
       }
       // Os testes da ideia nunca são apagados daqui: cada lado pode ter testes que o outro nunca viu (Luiz, 11/12/2026).
-      for (const rel of arquivosDoEstado(dir)) if (!la.includes(rel) && !rel.startsWith('.atlas/testes/')) { try { fs.rmSync(path.join(dir, ...rel.split('/'))) } catch { /* já foi */ } }
+      for (const rel of arquivosDoEstado(dir)) if (!la.includes(rel) && !nuncaApagar(rel)) { try { fs.rmSync(path.join(dir, ...rel.split('/'))) } catch { /* já foi */ } }
       gravarMarca(dir, ref)
       return { ok: true, trouxe, de: man.de === 'nuvem' ? 'nuvem' : 'computador', em: typeof man.em === 'string' ? man.em : null }
     },
@@ -303,4 +344,4 @@ function rodarGitCom(env, { comando = 'git', timeoutMs = 90_000 } = {}) {
   })
 }
 
-module.exports = { criarEstadoDaObra, arquivosDoEstado, permitido, rodarGitCom, RAMO }
+module.exports = { criarEstadoDaObra, juntarHistorico, juntarLinhas, juntarNoAr, arquivosDoEstado, permitido, rodarGitCom, RAMO }

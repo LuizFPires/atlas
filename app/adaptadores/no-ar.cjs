@@ -453,7 +453,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
         e.erro = est.erro && typeof est.erro.motivo === 'string' ? { passo: String(est.erro.passo || 'vistoria'), motivo: est.erro.motivo } : null
         e.sub = null
         if (est.acesso && typeof est.acesso.email === 'string') e.acesso = { email: est.acesso.email, novo: est.acesso.novo === true, ...(est.acesso.senha ? { senha: true } : {}) }
-        if (e.fase === 'noar' && e.endereco) gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome, endereco: e.endereco, testado: true, ...(e.acesso ? { acesso: e.acesso } : {}) })
+        if (e.fase === 'noar' && e.endereco) gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome, endereco: e.endereco, testado: true, quebrado: false, quando: agora().toISOString(), fora: [], ...(e.commitNuvem ? { commit: e.commitNuvem } : {}), ...(e.acesso ? { acesso: e.acesso } : {}) })
         if (e.fase !== 'rodando') return
       } else if (a && a.fase === 'erro') {
         e.fase = 'erro'; e.erro = { passo: 'vistoria', motivo: 'nuvem-parou' }
@@ -949,6 +949,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
     // começar): para e mostra os pontos, como sempre. Nada é publicado enquanto houver ponto aberto.
     const pontos = async (passo, achados) => {
       marca(passo, 'atencao')
+      // Só as escolhidas (Luiz, 26/12/2026): o conserto entraria na main, com as que ele deixou de fora. Para e ele decide.
+      if (e.fora) { marca(passo, 'erro'); e.fase = 'erro'; e.erro = { passo, motivo: 'escolha-reprovada', detalhe: achados.join('; ').slice(0, 600) }; return }
       e.achados = achados
       e.fase = 'vistoria'
       if (!corrigirSozinho || autoTentou.has(pasta)) return
@@ -1009,7 +1011,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       let ok = false
       try { ok = await passoTeste(endereco, e) } catch (err) { marcarQuebrado(pasta, endereco); throw err }
       if (!ok) { marcarQuebrado(pasta, endereco); throw Object.assign(new Error('teste-falhou'), { passo: 'teste' }) }
-      gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome, endereco, quando: agora().toISOString(), testado: true, quebrado: false })
+      gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome, endereco, quando: agora().toISOString(), testado: true, quebrado: false, fora: e.fora || [] })
       contar(e, 'O sistema respondeu no endereço de verdade.')
       // Proteções do navegador (cabeçalhos): avisa o que falta, sem segurar a publicação (obras antigas ainda não têm).
       try {
@@ -1055,7 +1057,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       // Conserto sozinho (Luiz, 04/12/2026: "fazer de tudo para resolver o problema e avançar"): defeito da obra que a linha
       // corrige não espera o cliente tocar em "Corrigir e continuar". Uma vez por tentativa de publicar (sem laço): a linha
       // corrige, o Atlas espera ela terminar e publica de novo. Se o conserto não pode começar, fica o erro explicado de sempre.
-      if (corrigirSozinho && CORRIGIVEIS[e.erro.motivo] && !autoTentou.has(pasta)) {
+      if (corrigirSozinho && !e.fora && CORRIGIVEIS[e.erro.motivo] && !autoTentou.has(pasta)) {
         autoTentou.add(pasta)
         // O "Publicar agora" segura a obra fora da branch dela até ver que a publicação parou: espera ele devolver.
         try { if (antesDeCorrigir) await antesDeCorrigir(pasta) } catch { /* segue: no pior caso o pedido entra na fila */ }
@@ -1093,13 +1095,18 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
   return { nome: livres[0] || null, livres }
     },
     /** Começa (ou recomeça) a colocar no ar. Não espera terminar: a tela acompanha por estado(). */
-    async iniciar(pasta, nome) {
+    async iniciar(pasta, nome, opcoes) {
       pasta = String(pasta)
       cwdDe(pasta)
       if (!nomeValido(nome)) throw new Error('nome-invalido')
       const atual = jobs.get(pasta)
       // 'corrigindo' também é publicação em andamento: a linha conserta e o Atlas publica de novo sozinho (auditoria de 15/12/2026).
       if (atual && (atual.fase === 'rodando' || atual.fase === 'corrigindo')) throw new Error('ja-rodando')
+      // `fora`: as mudanças prontas que ele deixou para depois (posobra.publicarAgora já pôs na pasta a versão sem elas).
+      const escolheu = !!(opcoes && Array.isArray(opcoes.fora))
+      const fora = escolheu && opcoes.fora.length ? opcoes.fora.map(String) : null
+      // Parou uma publicação só das escolhidas: "Tentar de novo" daqui levaria todas. Ele escolhe de novo em Pedidos.
+      if (!escolheu && atual && atual.fora && atual.fase === 'erro') throw new Error('escolha-de-novo')
       const situacao = await nomeLivre(nome, pasta)
       if (situacao === 'ocupado' || situacao === 'invalido') throw new Error('nome-ocupado')
       // Luiz, 19/12/2026 04h24: "Vamos deixar por default o colocar no ar com o computador desligado. Não precisa ter o clique."
@@ -1108,7 +1115,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       let porQue = null
       // A nuvem parou ou não começou da última vez: esta tentativa vai pelo computador (como a tela promete).
       if (nuvem && atual && atual.nuvem && atual.fase === 'erro') porQue = 'nuvem-recusou'
-      else if (nuvem) {
+      else if (nuvem && !fora) {
         let pode = null
         try { pode = await nuvem.pode(pasta) } catch { pode = null }
         if (pode && pode.ok) {
@@ -1116,6 +1123,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
             await nuvem.iniciar(pasta, nome)
             const e = novoEstado(nome)
             e.nuvem = true
+            buscouEm.delete(cwdDe(pasta))
+            e.commitNuvem = await versaoDoGitHub(cwdDe(pasta)) // a nuvem publica a main do GitHub de agora
             jobs.set(pasta, e)
             autoTentou.delete(pasta)
             if (aoComecar) { try { Promise.resolve(aoComecar(pasta, nome)).catch(() => {}) } catch { /* registro é extra */ } }
@@ -1126,6 +1135,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       }
       const e = novoEstado(nome)
       if (porQue) e.porQueNoComputador = porQue
+      if (fora) e.fora = fora
       jobs.set(pasta, e)
       autoTentou.delete(pasta) // tentativa nova do cliente: o conserto sozinho vale de novo, uma vez
       // Matheus (11/12/2026): o começo da publicação fica registrado fora do computador (main.cjs → diário da obra → servidor).
@@ -1334,6 +1344,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       const e = jobs.get(pasta)
       // Corrige pela linha: os pontos da vistoria OU um erro que é defeito da obra (tabelas ou funções do banco que não subiram).
       const doBanco = e && e.fase === 'erro' && e.erro && CORRIGIVEIS[e.erro.motivo] ? [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || '', e)] : null
+      if (e && e.fora) throw new Error('escolha-de-novo')
       if (!e || (!doBanco && (e.fase !== 'vistoria' || e.achados.length === 0))) throw new Error('nada-para-corrigir')
       await corrigir(pasta, doBanco || e.achados)
       e.fase = 'corrigindo'

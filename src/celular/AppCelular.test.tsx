@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppCelular } from './AppCelular'
-import { lerMomento, lerNotebook, criarApiCelularFixture } from './api'
+import { lerMomento, lerNotebook, comChaves, criarApiCelularFixture } from './api'
 import type { MomentoCelular, NotebookCelular } from '../app/celular-remoto'
 import { criarChaveDoNotebook } from '../app/cifra-celular'
 
@@ -698,6 +698,42 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_implementar' } })
   })
 
+  // Luiz (26/12/2026 12h49): a versão nova do mesmo arquivo virou um 2º pedido, sem ninguém avisar.
+  test('versão nova do mesmo arquivo: a tela avisa e tira o pedido antigo com um toque', async () => {
+    const x = { texto: 'x', estado: 'pronto' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }
+    const lista = [{ id: 'l-000000000a', titulo: 'Conversa antiga', ...x }, { id: 'l-000000000b', titulo: 'Conversa nova', versaoNovaDe: { id: 'l-000000000a', titulo: 'Conversa antiga' }, ...x }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const aviso = await screen.findByRole('group', { name: 'Versão nova do mesmo arquivo' })
+    await userEvent.click(within(aviso).getByRole('button', { name: 'Ficar só com este' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_tirar', id: 'l-000000000a' } })
+    expect(screen.queryByRole('group', { name: 'Versão nova do mesmo arquivo' })).toBeNull()
+  })
+
+  // Luiz (26/12/2026 12h44): "disparar a mudança pelo celular mesmo sem ver e aprovar tela a tela."
+  test('"Construir sem ver as telas": um toque e o pedido vai para a obra; computador com Atlas antigo não mostra o botão', async () => {
+    const item = { id: 'l-000000000b', titulo: 'Conversa do FIO', texto: 'x', estado: 'pronto' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }
+    const montar = async (semVer: boolean) => {
+      const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista: [item], ...(semVer ? { semVer } : {}) } }) } })
+      const tela = render(<AppCelular api={api} intervalo={20} />)
+      await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+      await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+      await irAba('Pedidos')
+      await userEvent.click(within(await screen.findByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Conversa do FIO/ }))
+      return { api, tela }
+    }
+    const antigo = await montar(false)
+    expect(screen.queryByRole('button', { name: 'Construir sem ver as telas' })).toBeNull()
+    antigo.tela.unmount()
+    const { api } = await montar(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Construir sem ver as telas' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_construir', id: 'l-000000000b' } })
+    expect(await screen.findByText('Indo para a obra')).toBeInTheDocument()
+  })
+
   // Luiz (26/12/2026 06h23, FIO): "Quando a gente clica no pedido, não aparece nada" (só "Você pediu: “”" de lado) e não dava para
   // tirar o pedido "Desenhando". Agora o toque mostra o pedido inteiro (texto e arquivos) embaixo do cartão, e dá para tirar o pedido
   // em qualquer estado: deslizando o cartão para a esquerda ou pelo botão, sempre com confirmação.
@@ -813,6 +849,25 @@ describe('tudo pelo celular', () => {
     expect(within(det).getByText('Buscar o preço na tabela')).toBeInTheDocument()
     await userEvent.click(within(det).getByRole('button', { name: 'Voltar para as mudanças' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  // Luiz (26/12/2026 11h24): publicar uma a uma, também pelo celular.
+  test('publicar só as marcadas pelo celular; o resultado do teste aparece embaixo de cada uma', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const x = { status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true }
+    const pedidos = [{ id: 'p012', nome: 'Selo', prova: 'abriu' as const, respostaTeste: 'Só dá para ver no ar.', ...x }, { id: 'p010', nome: 'Z-API', prova: 'vista' as const, ...x }, { id: 'p013', nome: 'Nova', ...x }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = await screen.findByRole('region', { name: 'Mudanças' })
+    expect(within(mud).getByText('Só dá para ver no ar.')).toBeInTheDocument()
+    await userEvent.click(within(mud).getByRole('button', { name: 'Publicar as 2 marcadas' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'escolhidas', ids: ['p012', 'p010'] } })
+    await userEvent.click(within(mud).getByRole('checkbox', { name: 'Publicar: Nova' }))
+    await userEvent.click(within(mud).getByRole('button', { name: 'Publicar as 3' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
   })
 
   test('hora prevista, "Ver como ficou" e pedido com print (os 3 itens que faltavam do protótipo)', async () => {
@@ -1142,7 +1197,9 @@ test('Apps prontos pelo celular: pega o incluso e pede ao notebook para montar c
 
 // Vercel por chave pelo celular (Luiz, 11/12/2026): a chave serve ao notebook e à nuvem; a validade em destaque verde-limão.
 describe('Vercel por chave pelo celular', () => {
+  afterEach(() => vi.unstubAllGlobals())
   test('o notebook aceita chave: passos, validade em destaque e a chave vai trancada', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"user":{"username":"ze"}}', { status: 200 }))) // nunca a Vercel de verdade
     const par = await criarChaveDoNotebook()
     const api = criarApiCelularFixture({ notebook: { contas: { github: { ligado: true, usuario: 'ze' }, hosp: { ligado: false, usuario: null }, supabase: { ligado: true, usuario: null } }, login: null, loginErro: null, chave: par.publica, tampa: false, vercelChave: true } })
     render(<AppCelular api={api} intervalo={20} />)
@@ -1151,11 +1208,57 @@ describe('Vercel por chave pelo celular', () => {
     expect(within(folha).getByRole('link', { name: /Abrir o site da Vercel/ })).toHaveAttribute('href', 'https://vercel.com/account/settings/tokens')
     expect(within(folha).getByRole('note', { name: 'Atenção à validade da chave' })).toHaveTextContent(/No expiration/)
     await userEvent.type(within(folha).getByLabelText('Chave da Vercel'), 'b'.repeat(24))
-    await userEvent.click(within(folha).getByRole('button', { name: 'Mandar a chave da Vercel para o notebook' }))
+    await userEvent.click(within(folha).getByRole('button', { name: 'Ligar a Vercel com esta chave' }))
     await waitFor(() => expect(api.pedidos.at(-1)!.tipo).toBe('chave_conta'))
     const dados = api.pedidos.at(-1)!.dados as { conta: string }
     expect(dados.conta).toBe('vercel')
     expect(JSON.stringify(dados)).not.toContain('b'.repeat(24))
+  })
+})
+
+// Igor (26/12/2026 11h58): "pedindo para ligar o computador para ligar as contas". Agora vai com ele desligado.
+describe('ligar as contas com o computador desligado', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const nbOff = async (x: Partial<NotebookCelular> = {}): Promise<NotebookCelular> => ({ contas: { github: { ligado: false, usuario: null }, hosp: { ligado: false, usuario: null }, supabase: { ligado: true, usuario: null } }, login: null, loginErro: null, chave: (await criarChaveDoNotebook()).publica, tampa: false, vercelChave: true, githubChave: true, fechaduraFixa: true, ...x })
+  const abrir = async (n: NotebookCelular) => {
+    const api = criarApiCelularFixture({ ligado: false, notebook: n })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Suas contas/ }))
+    return { api, folha: screen.getByRole('dialog', { name: 'Suas contas' }) }
+  }
+  test('GitHub: o celular confere a chave no próprio GitHub, diz de quem é, tranca e guarda', async () => {
+    const buscar = vi.fn<(u: string, o?: RequestInit) => Promise<Response>>(async () => new Response('{"login":"igorfgomes84-bot"}', { status: 200, headers: { 'x-oauth-scopes': 'repo, workflow, read:org' } }))
+    vi.stubGlobal('fetch', buscar)
+    const { api, folha } = await abrir(await nbOff())
+    expect(within(folha).getByRole('link', { name: /Abrir o site do GitHub/ }).getAttribute('href')).toContain('scopes=repo,workflow,read:org,gist')
+    const chave = 'ghp_' + 'c'.repeat(36)
+    await userEvent.type(within(folha).getByLabelText('Chave do GitHub'), chave)
+    await userEvent.click(within(folha).getByRole('button', { name: 'Ligar o GitHub com esta chave' }))
+    await waitFor(() => expect(api.pedidos.at(-1)?.dados).toEqual(expect.objectContaining({ conta: 'github' })))
+    expect(JSON.stringify(api.pedidos)).not.toContain(chave)
+    expect(buscar.mock.calls[0][0]).toBe('https://api.github.com/user')
+    expect(await within(folha).findByText('igorfgomes84-bot')).toBeInTheDocument()
+    expect(within(folha).getByText(/O computador termina de ligar sozinho quando abrir o Atlas/)).toBeInTheDocument()
+  })
+  test('chave recusada pelo GitHub não é mandada; e a que já foi aparece guardada ao voltar', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
+    const { api, folha } = await abrir(await nbOff({ chavesEsperando: ['vercel'] }))
+    expect(within(folha).getByText(/A chave está guardada e trancada/)).toBeInTheDocument()
+    await userEvent.type(within(folha).getByLabelText('Chave do GitHub'), 'ghp_' + 'd'.repeat(36))
+    await userEvent.click(within(folha).getByRole('button', { name: 'Ligar o GitHub com esta chave' }))
+    expect(await within(folha).findByText(/O GitHub não aceitou essa chave/)).toBeInTheDocument()
+    expect(api.pedidos).toEqual([])
+  })
+  test('Atlas antigo no computador: explica, sem botão que não faz nada', async () => {
+    const { folha } = await abrir(await nbOff({ githubChave: undefined, fechaduraFixa: undefined }))
+    expect(within(folha).queryByRole('button', { name: 'Ligar o GitHub' })).toBeNull()
+    expect(within(folha).getByText(/ainda não liga esta conta assim/)).toBeInTheDocument()
+  })
+  test('os avisos do computador chegam ao celular, e a chave com erro diz o motivo', () => {
+    const n = lerNotebook({ contas: {}, vercelChave: true, githubChave: true, fechaduraFixa: true, noarPergunta: true })
+    expect(n).toEqual(expect.objectContaining({ vercelChave: true, githubChave: true, fechaduraFixa: true, noarPergunta: true }))
+    const p = (id: string, estado: 'pendente' | 'erro', conta: string, criado_em: string, mensagem = '') => ({ id, tipo: 'chave_conta' as const, obra_id: '_notebook', estado, mensagem, criado_em, conta })
+    expect(comChaves(n, [p('1', 'pendente', 'github', '2026-12-26T10:00:00Z'), p('2', 'erro', 'github', '2026-12-26T11:00:00Z', 'O GitHub recusou.'), p('3', 'pendente', 'vercel', '2026-12-26T11:00:00Z')])).toEqual(expect.objectContaining({ chavesEsperando: ['vercel'], chavesErro: { github: 'O GitHub recusou.' } }))
   })
 })
 

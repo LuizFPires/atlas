@@ -228,7 +228,7 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
         if (!/^[A-Za-z0-9-]{4,80}$/.test(codigo)) throw invalido()
         return { conta: 'supabase', etapa: 'codigo', codigo }
       }
-      if (!['supabase', 'fly', 'pagamento', 'vercel'].includes(dados.conta as string)) throw invalido()
+      if (!['supabase', 'fly', 'pagamento', 'vercel', 'github'].includes(dados.conta as string)) throw invalido()
       return { conta: dados.conta, cifra: cifra(dados.cifra) }
     case 'ocorrencia': {
       const id = dados.id
@@ -254,7 +254,13 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
     }
     // Colocar no ar / publicar a versão nova / corrigir o que a vistoria achou / publicar já as mudanças prontas.
     case 'publicar': {
-      if (!['colocar', 'corrigir', 'agora'].includes(dados.acao as string)) throw invalido()
+      if (!['colocar', 'corrigir', 'agora', 'escolhidas'].includes(dados.acao as string)) throw invalido()
+      if (dados.acao === 'escolhidas') { // ação própria: um Atlas antigo recusa, em vez de publicar todas
+        // Só as mudanças marcadas (Luiz, 26/12/2026): os ids dos pedidos da obra. Quem publica é o computador (a nuvem leva tudo).
+        const ids = dados.ids
+        if (!Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every((x) => typeof x === 'string' && /^p\d{1,6}$/.test(x))) throw invalido()
+        return { acao: 'escolhidas', ids }
+      }
       if (dados.acao !== 'colocar') return { acao: dados.acao }
       const nome = typeof dados.nome === 'string' ? dados.nome.trim().toLowerCase() : ''
       if (!/^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?$/.test(nome)) throw invalido()
@@ -288,7 +294,7 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       if (dados.etapa === 'descartar' || dados.etapa === 'cancelar' || dados.etapa === 'ver') return { etapa: dados.etapa, id: idDe(/^[\w.-]{1,64}$/) }
       if (dados.etapa === 'nao_ficou') return { etapa: 'nao_ficou', id: idDe(/^[\w.-]{1,64}$/), texto: textoLivre(dados.texto, 3, 4000) }
       // Lista de pedidos (10/12/2026).
-      if (dados.etapa === 'lista_ver' || dados.etapa === 'lista_aprovar' || dados.etapa === 'lista_tirar') return { etapa: dados.etapa, id: idDe(/^l-[0-9a-f]{10}$/) }
+      if (dados.etapa === 'lista_ver' || dados.etapa === 'lista_aprovar' || dados.etapa === 'lista_construir' || dados.etapa === 'lista_tirar') return { etapa: dados.etapa, id: idDe(/^l-[0-9a-f]{10}$/) }
       // Aprovar tela por tela (Luiz, 26/12/2026 09h00): as decisões vão juntas, no fim do carrossel.
       if (dados.etapa === 'lista_decidir') {
         const id = idDe(/^l-[0-9a-f]{10}$/)
@@ -360,6 +366,8 @@ const textoEsperando = (p: Pedido) => {
   if (p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && typeof d.texto === 'string') return { texto: String(d.texto).slice(0, 300) }
   // 21/12/2026: a ideia esperando o notebook volta com o texto (é do próprio dono), para o celular perguntar "é a mesma ideia?".
   if (p.tipo === 'obra_nova' && p.estado === 'pendente' && typeof d.relato === 'string') return { texto: String(d.relato).slice(0, 300) }
+  // 26/12/2026: a chave trancada esperando o computador ligar. Só o nome da conta volta; nunca o embrulho.
+  if (p.tipo === 'chave_conta' && p.estado !== 'feito' && d.cifra && typeof d.conta === 'string') return { conta: d.conta }
   return {}
 }
 const pedidoParaFora = (p: Pedido) => ({ id: p.id, tipo: p.tipo, obra_id: p.obra_id, estado: p.estado, mensagem: p.mensagem, criado_em: p.criado_em.toISOString(), ...textoEsperando(p) })
@@ -617,7 +625,7 @@ export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string
   // Luiz, 11/12/2026 20h08: o "Colocar no ar" com o computador desligado. Vai o e-mail do dono (a conta dele no sistema publicado).
   // Luiz, 19/12/2026 04h24: o colocar no ar vai para a nuvem por padrão, também com o computador ligado (pedido em estado 'nuvem').
   const recentes = await canal.pedidosRecentes(lic, 30)
-  const pub = recentes.filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && (x.estado === 'pendente' || x.estado === 'nuvem')).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
+  const pub = recentes.filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && x.dados.acao !== 'escolhidas' && (x.estado === 'pendente' || x.estado === 'nuvem')).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
   if (pub && (await canal.tomarPedido(lic, pub.id, 'A nuvem do seu GitHub está colocando no ar.', pub.estado === 'nuvem' ? 'nuvem' : 'pendente'))) {
     return { tipo: 'publicar' as const, pedido_id: pub.id, acao: String(pub.dados.acao ?? 'colocar'), ...(typeof pub.dados.nome === 'string' ? { nome: pub.dados.nome } : {}), email_dono: emailDono ?? null }
   }

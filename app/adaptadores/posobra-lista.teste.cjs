@@ -195,3 +195,46 @@ test('pedido só com arquivo: o título é o nome do arquivo, e a tela recebe o 
   assert.equal(it.titulo, 'Fio correcoes conversa')
   assert.deepEqual(it.arquivos, ['fio-correcoes-conversa.md'])
 })
+
+// Luiz (26/12/2026 12h44): "Quero ter opção de disparar a mudança pelo celular mesmo sem ver e aprovar tela a tela."
+test('construir sem ver as telas: só aquele pedido vai para a obra, pelo que foi combinado, e o desenho que ele não viu não vira ordem', async () => {
+  const { p, raiz } = montar()
+  for (const texto of ['Logo no Entrar', 'Botão verde']) await p.adicionarPedido('obra', { tipo: 'mudar', texto }, { semDesenhar: true })
+  await p.desenharLista('obra')
+  const [a, b] = await p.listaPedidos('obra')
+  assert.deepEqual(await p.construirSemVer('obra', a.id), { construindo: true })
+  assert.deepEqual((await p.listaPedidos('obra')).map((x) => [x.id, x.estado]), [[b.id, 'pronto']])
+  const pedido = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', 'p001.md'), 'utf8')
+  assert.match(pedido, /Logo no Entrar/); assert.doesNotMatch(pedido, /prototipo\/versoes|APROVADO/)
+  assert.match(plan(raiz), /Pós-obra p001/)
+})
+test('construir sem ver um pedido que ainda está na fila do desenho: o Atlas só entende e já manda para a obra, sem desenhar', async () => {
+  const { p, proto, raiz } = montar()
+  const it = await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'Botão verde' }, { semDesenhar: true })
+  assert.deepEqual(await p.construirSemVer('obra', it.id), { construindo: false })
+  await p.desenharLista('obra')
+  for (let i = 0; i < 200 && (await p.listaPedidos('obra')).length; i++) await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual(await p.listaPedidos('obra'), [])
+  assert.equal(proto.ev.ajustar.length, 0)
+  assert.match(plan(raiz), /Pós-obra p001/)
+})
+test('construir sem ver: sem licença fica na lista; pedido que o Atlas não faz é recusado', async () => {
+  const { p } = montar({ licenca: { ok: false, motivo: 'atrasada' } })
+  const it = await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'x y z' }, { semDesenhar: true })
+  await p.desenharLista('obra')
+  await assert.rejects(p.construirSemVer('obra', it.id), /sem-licenca/)
+  assert.equal((await p.listaPedidos('obra')).length, 1)
+  await assert.rejects(p.construirSemVer('obra', 'l-0000000000'), /pedido-inexistente/)
+})
+
+// Luiz (26/12/2026 12h49): mandou a versão nova do arquivo e ficaram 2 pedidos na lista, sem o Atlas perceber.
+test('versão nova do mesmo arquivo: o Atlas aponta o pedido antigo; e o pedido só com arquivo tem o nome dele', async () => {
+  const { p, raiz } = montar()
+  const dir = path.join(raiz, 'obra', 'arquivos-do-cliente'); fs.mkdirSync(dir)
+  for (const n of ['fio-correcoes-conversa.md', 'fio-correcoes-conversa-3.md', 'fio-revisao-ux.md']) fs.writeFileSync(path.join(dir, n), 'x')
+  const mandar = (n) => p.adicionarPedido('obra', { tipo: 'mudar', texto: `Siga o que está no arquivo que mandei: ${n}.`, arquivos: [n] }, { semDesenhar: true })
+  const a = await mandar('fio-correcoes-conversa.md'); await mandar('fio-correcoes-conversa-3.md'); await mandar('fio-revisao-ux.md')
+  const l = await p.listaPedidos('obra')
+  assert.deepEqual(l.map((x) => x.versaoNovaDe && x.versaoNovaDe.id), [undefined, a.id, undefined])
+  assert.equal(l[2].titulo, 'Fio revisao ux')
+})

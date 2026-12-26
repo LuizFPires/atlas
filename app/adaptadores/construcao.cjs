@@ -577,10 +577,13 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     // Conferência automática (Luiz, 04/12/2026): turno extra com uma ordem só. Texto FIXO; só entram o número do milestone e o
     // id do pedido, conferidos aqui (nada do cliente).
     const conf = conferir && Number.isInteger(conferir.milestone) && conferir.milestone > 0 && conferir.milestone < 1000 && /^p\d{3,4}$/.test(String(conferir.pedido)) ? conferir : null
-    const pedidoConferir = conf ? `/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.` : null
+    const pedidoConferir = conf ? [
+      `/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.`,
+      'Este turno é só o teste desta mudança: não responda sobre outros passos pendentes da obra e não faça perguntas nem dê opções. Termine com até 4 frases simples, para quem não programa, dizendo o que foi testado e o que aconteceu, e numa linha sozinha o resultado: "TESTE: FUNCIONOU", "TESTE: QUEBRADO" ou "TESTE: SO-NO-AR" (só dá para provar com o sistema no ar ou com uma mensagem de verdade; diga nas frases o que o dono faz para ver).',
+    ].join('\n') : null
     const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, ' ').slice(0, 200)}". Siga com essa escolha.` : '/construir'
     const r = iniciarFluxo(args, {
-      cwd, env, entrada: retrato ? `${pedido}\n\n${retrato}` : pedido,
+      cwd, env, entrada: retrato && !conf ? `${pedido}\n\n${retrato}` : pedido,
       onLinha: (l) => {
         // A última fala da linha (o resultado do turno): quando ela para pedindo algo à pessoa, é isto que o painel mostra.
         try {
@@ -645,7 +648,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       anotarFim(pasta, motivo, { voltaEm, fala: reg.fala })
       if (reg.consumo) registrarConsumo(cwd, { inicio: reg.desde, fim: agora().toISOString(), motivo, ...reg.consumo })
       if (motivo === 'concluiu') { try { const t = lerTexto(path.join(cwd, 'PLAN.md')); if (t !== null && lerPlanoDoTexto(t).pct >= 100) aoAviso('pronta', pasta) } catch { /* aviso é extra */ } }
-      gravarLinha(pasta, { estado: 'parou', motivo, codigo, desde: reg.desde, fimEm: agora().toISOString(), ...(reg.consumo ? { consumo: reg.consumo } : {}), ...(motivo === 'cota' && voltaEm ? { voltaEm } : {}), ...(motivo === 'sem-avanco' || motivo === 'erro' || motivo === 'precisa-voce' ? { ultimas, ...(reg.fala ? { fala: reg.fala } : {}) } : {}), ...(motivo === 'precisa-voce' && opcoesDaFala(reg.fala).length ? { opcoes: opcoesDaFala(reg.fala) } : {}), ...(soParaDepois ? { paraDepois: String(reg.fala).slice(0, 2000) } : {}) })
+      gravarLinha(pasta, { estado: 'parou', motivo, codigo, desde: reg.desde, fimEm: agora().toISOString(), ...(reg.consumo ? { consumo: reg.consumo } : {}), ...(motivo === 'cota' && voltaEm ? { voltaEm } : {}), ...(motivo === 'sem-avanco' || motivo === 'erro' || motivo === 'precisa-voce' ? { ultimas, ...(reg.fala ? { fala: reg.fala } : {}) } : {}), ...(conf && reg.fala ? { fala: reg.fala } : {}), ...(motivo === 'precisa-voce' && opcoesDaFala(reg.fala).length ? { opcoes: opcoesDaFala(reg.fala) } : {}), ...(soParaDepois ? { paraDepois: String(reg.fala).slice(0, 2000) } : {}) })
       // 02/12/2026 (performance): avisa na hora que o turno acabou; o main chama o vigia em seguida (não espera a volta de 1 min).
       try { aoFim(pasta, motivo) } catch { /* aviso é extra */ }
       // Registro do APP (fora da obra) que permite a retomada automática: só em fim por cota de uma linha que o app iniciou, com a obra

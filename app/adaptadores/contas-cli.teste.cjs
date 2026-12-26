@@ -328,3 +328,26 @@ test('Supabase: sem permissão para criar a organização, a chave fica guardada
   assert.deepEqual(await contas.guardarChaveSupabase(boa), { ok: true, semOrganizacao: true })
   assert.equal(await cofre.ler(CHAVE_SUPABASE), boa)
 })
+
+// Igor (26/12/2026 11h58): ligar o GitHub pelo celular com o computador desligado. A chave chega trancada e o gh guarda no cofre dele.
+const GH_OK = 'ghp_' + 'a'.repeat(36)
+const comGithub = (saida, codigo = 0) => {
+  const rodou = []
+  const m = montar({ rodar: async (cmd, args, o) => { rodou.push({ args, env: o.env, entrada: o.entrada }); return args.includes('api') ? { codigo, saida } : { codigo: 0, saida: '' } } })
+  return { ...m, rodou }
+}
+test('GitHub por chave: confere quem é e as permissões, e só então entra; a chave nunca vai nos argumentos', async () => {
+  const { contas, rodou } = comGithub('HTTP/2.0 200 OK\r\nX-Oauth-Scopes: gist, read:org, repo, workflow\r\n\r\n{"login":"igorfgomes84-bot","id":1}')
+  assert.deepEqual(await contas.guardarChaveGithub(` ${GH_OK}\n`), { ok: true, usuario: 'igorfgomes84-bot' })
+  const entrar = rodou.find((r) => r.args.includes('--with-token'))
+  assert.equal(entrar.entrada, GH_OK + '\n')
+  assert.ok(rodou.every((r) => !r.args.join(' ').includes(GH_OK)))
+  assert.equal(contas.estado('github'), 'ligado')
+})
+test('GitHub por chave: sem permissão, recusada, sem internet ou formato errado não mexem no login que existe', async () => {
+  const caso = async (saida, codigo, chave = GH_OK) => { const c = comGithub(saida, codigo); const r = await c.contas.guardarChaveGithub(chave); assert.ok(!c.rodou.some((x) => x.args.includes('--with-token'))); return r }
+  assert.deepEqual(await caso('HTTP/2.0 200 OK\nX-Oauth-Scopes: repo\n\n{"login":"a"}', 0), { ok: false, motivo: 'permissoes' })
+  assert.deepEqual(await caso('HTTP/2.0 401 Unauthorized\n\n{"message":"Bad credentials"}', 1), { ok: false, motivo: 'recusada' })
+  assert.deepEqual(await caso('error connecting to api.github.com', 1), { ok: false, motivo: 'sem-internet' })
+  assert.deepEqual(await caso('', 0, 'oi'), { ok: false, motivo: 'formato' })
+})

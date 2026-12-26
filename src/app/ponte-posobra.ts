@@ -93,6 +93,9 @@ export interface PedidoAnterior {
   /** O Atlas já tentou testar esta mudança; `motivoTeste`: por que não deu (código). */
   tentouTestar?: boolean
   motivoTeste?: string
+  /** O que o Atlas testou e viu, em palavras simples; `veredito`: 'so-no-ar' = só dá para provar depois de publicar. */
+  respostaTeste?: string
+  veredito?: 'funcionou' | 'quebrado' | 'so-no-ar'
   /** A que está sendo feita agora: em que etapa e se passou pelo desenho aprovado. */
   etapa?: 'construindo' | 'testando'
   desenhou?: boolean
@@ -147,8 +150,9 @@ export interface PontePosObra {
   testarProntas?(pasta: string): Promise<{ testando: number }>
   /** Mudança pronta, ainda não publicada, sai da versão de teste. */
   descartar?(pasta: string, id: string): Promise<{ ok: true }>
-  /** Publica agora o que já está pronto, sem esperar a fila; a obra volta sozinha ao ponto onde estava. */
-  publicarAgora?(pasta: string, nome?: string): Promise<{ ok: true }>
+  /** Publica agora o que já está pronto, sem esperar a fila; a obra volta sozinha ao ponto onde estava. `escolhidas`: só essas
+   *  mudanças vão (as outras prontas continuam esperando). */
+  publicarAgora?(pasta: string, nome?: string, escolhidas?: string[]): Promise<{ ok: true }>
   /** Desenha antes de construir as telas que a mudança mexe (a planta vai para a versão desenhada). `ajuste`: o que mudar no desenho. */
   previa?(pasta: string, pedido: PedidoPosObra, plano: PlanoPosObra, ajuste?: string): Promise<PreviaPosObra>
   /** A prévia esperando decisão (o Atlas foi fechado no meio). Sem: null. */
@@ -174,11 +178,13 @@ export interface PontePosObra {
   /** Sem texto: redesenha só as telas em "Quero diferente". */
   ajustarPedido?(pasta: string, id: string, texto: string): Promise<ItemLista>
   tirarPedido?(pasta: string, id: string): Promise<{ ok: true }>
+  /** "Construir sem ver as telas" (Luiz, 26/12/2026): só este pedido, pelo que foi pedido. `construindo` false: vai assim que o Atlas entender. */
+  construirSemVer?(pasta: string, id: string): Promise<{ construindo: boolean }>
   implementarAprovados?(pasta: string): Promise<{ implementados: number }>
 }
 
 export type EstadoItemLista = 'fila' | 'desenhando' | 'pronto' | 'aprovado' | 'bloqueado' | 'erro'
-export interface ItemLista { id: string; texto: string; /** Arquivos que foram junto do pedido (só os nomes). */ arquivos?: string[]; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; /** Desenhando: o que o Atlas está fazendo e o % de verdade. */ andamento?: { txt: string; pct: number }; temPrevia: boolean; entendi?: string; passos?: string[] }
+export interface ItemLista { id: string; texto: string; /** Chegou a versão nova de um arquivo que já estava na lista: o pedido antigo que ela substitui. */ versaoNovaDe?: { id: string; titulo: string }; /** Arquivos que foram junto do pedido (só os nomes). */ arquivos?: string[]; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; /** Desenhando: o que o Atlas está fazendo e o % de verdade. */ andamento?: { txt: string; pct: number }; temPrevia: boolean; entendi?: string; passos?: string[] }
 export interface ItemListaComPrevia extends ItemLista { previa: PreviaPosObra | null; decisoes?: Record<string, DecisaoTela> }
 
 export interface PedidoGuardado { pedido: PedidoPosObra; etapa: 'recebido' | 'entendido'; plano?: PlanoPosObra; criadoEm: string }
@@ -320,7 +326,7 @@ export interface PosObraFixture extends PontePosObra { readonly executados: Pedi
 
 /** Fixture sem a lista de pedidos (10/12/2026): para os testes do caminho "o Claude explica e você dá o OK". */
 export function semListaFixture<T extends object>(p: T): T {
-  for (const k of ['listaPedidos', 'adicionarPedido', 'verPedido', 'aprovarPedido', 'decidirTela', 'ajustarPedido', 'tirarPedido', 'implementarAprovados']) delete (p as Record<string, unknown>)[k]
+  for (const k of ['listaPedidos', 'adicionarPedido', 'verPedido', 'aprovarPedido', 'decidirTela', 'ajustarPedido', 'tirarPedido', 'construirSemVer', 'implementarAprovados']) delete (p as Record<string, unknown>)[k]
   return p
 }
 
@@ -373,6 +379,7 @@ export function criarPosObraFixture(): PosObraFixture {
     async aprovarPedido(_pasta, id) { const it = achar(id); if (it.estado !== 'pronto' && it.estado !== 'aprovado') throw new Error('nao-esta-pronto'); it.estado = 'aprovado'; return paraTela(it) },
     async ajustarPedido(_pasta, id, texto) { const it = achar(id); const t = textoDaObra(texto, 300) || Object.values(decididas[id] ?? {}).flatMap((x) => (x.d === 'ajustar' ? [x.quer] : [])).join(' '); if (!t) throw new Error('pedido-vazio'); delete decididas[id]; it.ajustes.push(t); it.estado = 'fila'; return paraTela(it) },
     async tirarPedido(_pasta, id) { itens = itens.filter((x) => x.id !== id); return { ok: true } },
+    async construirSemVer(_pasta, id) { const it = achar(id); if (it.estado === 'bloqueado') throw new Error('nao-esta-pronto'); executados.push(it.pedido); itens = itens.filter((x) => x !== it); return { construindo: true } },
     async implementarAprovados() {
       const aprov = itens.filter((x) => x.estado === 'aprovado')
       if (!aprov.length) throw new Error('nada-aprovado')

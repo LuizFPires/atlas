@@ -167,6 +167,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     abrirFly: (pagina, b) => chamar('atlas:contas:abrirFly', String(pagina), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
     chaveFly: (chave) => chamar('atlas:contas:chaveFly', String(chave ?? '')),
     abrirVercel: (b) => chamar('atlas:contas:abrirVercel', { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
+    chaveGithub: (chave) => chamar('atlas:contas:chaveGithub', String(chave ?? '')),
     chaveVercel: (chave) => chamar('atlas:contas:chaveVercel', String(chave ?? '')),
     chavePagamento: (chave) => chamar('atlas:contas:chavePagamento', String(chave ?? '')),
     situacaoPagamento: () => chamar('atlas:contas:pagamento'),
@@ -287,7 +288,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     cancelar: (pasta, id) => chamar('atlas:posobra:cancelar', String(pasta), String(id)),
     comoFicou: (pasta, id) => chamar('atlas:posobra:comoFicou', String(pasta), String(id)),
     descartar: (pasta, id) => chamar('atlas:posobra:descartar', String(pasta), String(id)),
-    publicarAgora: (pasta, nome) => chamar('atlas:posobra:publicarAgora', String(pasta), String(nome ?? '')),
+    publicarAgora: (pasta, nome, escolhidas) => chamar('atlas:posobra:publicarAgora', String(pasta), String(nome ?? ''), ...(Array.isArray(escolhidas) ? [escolhidas.map(String)] : [])),
     // Lista de pedidos (10/12/2026).
     listaPedidos: (pasta) => chamar('atlas:posobra:listaPedidos', String(pasta)),
     adicionarPedido: (pasta, pedido) => chamar('atlas:posobra:adicionarPedido', String(pasta), JSON.parse(JSON.stringify(pedido ?? {}))),
@@ -297,6 +298,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     decidirTela: (pasta, id, tela, decisao, quer) => chamar('atlas:posobra:decidirTela', String(pasta), String(id), String(tela), decisao == null ? null : String(decisao), String(quer ?? '')),
     ajustarPedido: (pasta, id, texto) => chamar('atlas:posobra:ajustarPedido', String(pasta), String(id), String(texto ?? '')),
     tirarPedido: (pasta, id) => chamar('atlas:posobra:tirarPedido', String(pasta), String(id)),
+    construirSemVer: (pasta, id) => chamar('atlas:posobra:construirSemVer', String(pasta), String(id)),
     implementarAprovados: (pasta) => chamar('atlas:posobra:implementarAprovados', String(pasta)),
   },
   cota: {

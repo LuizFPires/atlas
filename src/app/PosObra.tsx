@@ -1,5 +1,5 @@
 import { explicarParada, type ParadaExplicada } from './parada-obra'
-import { juntarRepetidas } from './mudancas-prontas'
+import { juntarRepetidas, textoDaEscolha } from './mudancas-prontas'
 import { CartaoFazendo, CartaoPublicar } from './QuadroMudancas'
 import type { EstadoObra } from './ponte-painel'
 import { BloqueioPolitica } from './BloqueioPolitica'
@@ -38,7 +38,7 @@ interface Props {
   /** Aprovar antes (Luiz, 27/11/2026): abre a versão de teste neste computador para conferir. */
   onVerTeste?: () => Promise<void>
   /** Aprovar antes: publica as mudanças conferidas (Colocar no ar). */
-  onColocarNoAr?: () => Promise<void>
+  onColocarNoAr?: (ids?: string[], todas?: boolean) => Promise<void>
   /** Conta nova pedida pela mudança (Fly.io, 29/11/2026): já está ligada neste computador? */
   contaLigada?: (conta: ContaNova) => Promise<boolean>
   /** Abre a trilha das contas só com esta conta. */
@@ -87,13 +87,14 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   // Contas novas que esta mudança pede e ainda não estão ligadas (o aviso some quando liga).
   const [faltaConta, setFaltaConta] = useState<ContaNova[]>([])
   const [avisoHist, setAvisoHist] = useState('')
+  const [avisoPub, setAvisoPub] = useState('') // teste e publicação: ao lado do botão, não no topo da tela (Luiz, 26/12/2026 11h27)
   // Eduardo (09/12/2026): ajuste que esbarrou na obra trabalhando na nuvem fica guardado e é tentado de novo (botão e sozinho).
   const [ajusteNaNuvem, setAjusteNaNuvem] = useState(false)
   const [abrindo, setAbrindo] = useState<'teste' | 'noar' | 'testar' | null>(null)
   const agirHist = async (qual: 'teste' | 'noar' | 'testar', f?: () => Promise<void>) => {
     if (!f) return
-    setAvisoHist(''); setAbrindo(qual)
-    try { await f() } catch (e) { if (vivo.current) setAvisoHist(textoDaTrava(e, qual === 'teste' ? 'Não consegui abrir a versão de teste agora.' : qual === 'testar' ? 'Não consegui começar o teste agora.' : 'Não consegui começar a colocar no ar agora.')) } finally { if (vivo.current) setAbrindo(null) }
+    setAvisoPub(''); setAbrindo(qual)
+    try { await f() } catch (e) { if (vivo.current) setAvisoPub(textoDaEscolha(e, prontas) ?? textoDaTrava(e, qual === 'teste' ? 'Não consegui abrir a versão de teste agora.' : qual === 'testar' ? 'Não consegui começar o teste agora.' : 'Não consegui começar a colocar no ar agora.')) } finally { if (vivo.current) setAbrindo(null) }
   }
   /** "Pedir uma mudança" (26/12/2026): o formulário abre quando a pessoa pede; a tela começa pelo que espera por ela. */
   const [formAberto, setFormAberto] = useState(!!textoInicial || comecarJa || abrirPedido)
@@ -615,7 +616,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           </>}
             onTestar={posobra.testarProntas ? () => void agirHist('testar', async () => { await posobra.testarProntas!(obra.pasta); const h = await posobra.historico(obra.pasta); if (vivo.current) setHistorico(h) }) : undefined}
             onOlhar={onVerTeste ? () => void agirHist('teste', onVerTeste) : undefined}
-            onPublicar={onColocarNoAr ? () => void agirHist('noar', onColocarNoAr) : undefined} />
+            aviso={avisoPub} onPublicar={onColocarNoAr ? (ids, todas) => void agirHist('noar', () => onColocarNoAr(ids, todas)) : undefined} />
           <ListaPedidos pasta={obra.pasta} posobra={posobra} versao={versaoLista} dados={listaItens} so={SO_PARA_VER} onMudou={() => setVersaoLista((v) => v + 1)} onImplementou={() => { setRecadoLista(''); onAcompanhar?.() }} />
           {comVoce === 0 && <p className="at-qm__vazio">Quando o Atlas precisar de um clique seu, ele aparece aqui.</p>}
         </section>

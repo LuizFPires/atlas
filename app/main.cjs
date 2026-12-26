@@ -296,7 +296,7 @@ const telasDeHoje = (() => {
   const kitDir = process.env.ATLAS_KIT_DIR || kitDirDoApp({ empacotado: app.isPackaged, recursos: process.resourcesPath })
   return require('./adaptadores/telas-de-hoje.cjs').criarTelasDeHoje({ raiz: obras.raiz(), git: gitDaObra, rodarBuild: require('./adaptadores/versao-de-teste.cjs').rodarBuildPadrao, servirPasta: (d) => require(require('node:path').join(kitDir, 'hooks', 'ao-vivo.cjs')).servirPasta(d) })
 })()
-const posobra = criarPosObra({ abrirSistema: require('./adaptadores/abrir-sistema.cjs').criarAbrirSistema({ raiz: obras.raiz(), configurar: async (dir) => { const v = require('./adaptadores/versao-de-teste.cjs'); return (await v.ambienteDeTeste(dir, { token: async () => contasCli.chaveSupabase() || null, lerConfiguracao: v.configuracaoDoKit(process.env.ATLAS_KIT_DIR || kitDirDoApp({ empacotado: app.isPackaged, recursos: process.resourcesPath })) })).env }, capturar: (o) => require('./adaptadores/print-sistema.cjs').capturarTela(o) }), raiz: obras.raiz(), prototipo, navegador: require('./adaptadores/print-sistema.cjs'), telasDeHoje, git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), noAr: { iniciar: (p, n) => noAr.iniciar(p, n), estado: (p) => noAr.estado(p) }, disparo: disparoLeve, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
+const posobra = criarPosObra({ abrirSistema: require('./adaptadores/abrir-sistema.cjs').criarAbrirSistema({ raiz: obras.raiz(), configurar: async (dir) => { const v = require('./adaptadores/versao-de-teste.cjs'); return (await v.ambienteDeTeste(dir, { token: async () => contasCli.chaveSupabase() || null, lerConfiguracao: v.configuracaoDoKit(process.env.ATLAS_KIT_DIR || kitDirDoApp({ empacotado: app.isPackaged, recursos: process.resourcesPath })) })).env }, capturar: (o) => require('./adaptadores/print-sistema.cjs').capturarTela(o) }), raiz: obras.raiz(), prototipo, navegador: require('./adaptadores/print-sistema.cjs'), telasDeHoje, git: gitDaObra, autor: () => autorGit.autorSalvo(dirGitIsolado), rodarBuild: require('./adaptadores/versao-de-teste.cjs').rodarBuildPadrao, noAr: { iniciar: (p, n, o) => noAr.iniciar(p, n, o), estado: (p) => noAr.estado(p) }, disparo: disparoLeve, construcao, licenca, politica: { registrar: async (pasta, onde, texto) => { const s = await politica.registrar(pasta, onde, texto); if (s === 'embargada' || s === 'recusada') embargar(pasta); return s } } })
 /** Obra embargada: o kit sai do computador e a linha para (o servidor já não entrega o kit de novo). */
 function embargar(pasta) { try { kit.descartar(String(pasta)) } catch { /* já sem kit */ } try { if (construcao.linha.rodando(String(pasta))) painel.pausar(String(pasta)) } catch { /* já parada */ } }
 /** Antes de ligar a linha: sinais no código (camada 4) e o kit da obra (o servidor recusa obra embargada). */
@@ -811,7 +811,7 @@ handle('atlas:posobra:revisoes', (pasta) => posobra.revisoes(String(pasta)))
 handle('atlas:posobra:cancelar', (pasta, id) => posobra.cancelar(String(pasta), String(id)))
 handle('atlas:posobra:comoFicou', (pasta, id) => posobra.comoFicou(String(pasta), String(id)))
 handle('atlas:posobra:descartar', (pasta, id) => posobra.descartar(String(pasta), String(id)))
-handle('atlas:posobra:publicarAgora', (pasta, nome) => posobra.publicarAgora(String(pasta), String(nome ?? '')))
+handle('atlas:posobra:publicarAgora', (pasta, nome, escolhidas) => posobra.publicarAgora(String(pasta), String(nome ?? ''), Array.isArray(escolhidas) ? escolhidas.slice(0, 50).map(String) : undefined))
 // Lista de pedidos (Luiz, 10/12/2026 20h45): a pessoa vai pedindo; o Atlas desenha um por vez; ela aprova; "Implementar" manda.
 handle('atlas:posobra:listaPedidos', (pasta) => posobra.listaPedidos(String(pasta)))
 handle('atlas:posobra:adicionarPedido', async (pasta, pedido) => { await garantirObra(String(pasta)); return posobra.adicionarPedido(String(pasta), pedido) })
@@ -821,6 +821,7 @@ handle('atlas:posobra:testarProntas', async (pasta) => { await garantirObra(Stri
 handle('atlas:posobra:decidirTela', (pasta, id, tela, decisao, quer) => posobra.decidirTela(String(pasta), String(id), String(tela), decisao === 'aprovada' || decisao === 'ajustar' ? decisao : null, String(quer ?? '').slice(0, 2000)))
 handle('atlas:posobra:ajustarPedido', async (pasta, id, texto) => { await garantirObra(String(pasta)); return posobra.ajustarPedido(String(pasta), String(id), String(texto ?? '').slice(0, 2000)) })
 handle('atlas:posobra:tirarPedido', (pasta, id) => posobra.tirarPedido(String(pasta), String(id)))
+handle('atlas:posobra:construirSemVer', async (pasta, id) => { await garantirObra(String(pasta)); return posobra.construirSemVer(String(pasta), String(id)) })
 handle('atlas:posobra:implementarAprovados', async (pasta) => { await garantirObra(String(pasta)); return posobra.implementarAprovados(String(pasta)) })
 // Pedido que ficou na fila (Atlas reaberto, Claude sem cota): o Atlas volta a desenhar ao abrir e a cada 5 minutos.
 const desenharListas = async () => { try { for (const o of await obras.listar()) { const pasta = String(o.pasta || o); if ((await posobra.listaPedidos(pasta).catch(() => [])).some((x) => x.estado === 'fila')) { await garantirObra(pasta).catch(() => {}); posobra.desenharLista(pasta).catch(() => {}) } } } catch { /* sem obras */ } }
@@ -1026,6 +1027,8 @@ handle('atlas:contas:supabaseEntrar', async (b) => {
 handle('atlas:contas:supabaseSozinho', () => (leitorSupabase ? leitorSupabase.situacao() : { ligado: false }))
 handle('atlas:contas:supabaseEndereco', () => supabaseLogin.iniciar().url)
 handle('atlas:contas:supabaseCodigo', async (codigo) => { const r = await supabaseLogin.confirmar(String(codigo ?? '').slice(0, 80)); if (r && r.ok) copiarChavesNoArDepois(); return r })
+// GitHub por chave (26/12/2026): vem do celular, trancada, também com o computador desligado na hora em que a pessoa mandou.
+handle('atlas:contas:chaveGithub', async (chave) => contasCli.guardarChaveGithub(String(chave ?? '')))
 // Fly.io (29/11/2026): o cartão e a chave abrem no mesmo site ao lado; o endereço é fixo aqui, a tela só diz qual página.
 handle('atlas:contas:abrirFly', (pagina, b) => {
   const u = { cartao: 'https://fly.io/dashboard/personal/billing', chave: 'https://fly.io/dashboard/personal/tokens' }[String(pagina)]

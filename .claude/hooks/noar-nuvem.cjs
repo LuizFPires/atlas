@@ -7416,12 +7416,12 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				retrato = "";
 			}
 			const conf = conferir && Number.isInteger(conferir.milestone) && conferir.milestone > 0 && conferir.milestone < 1e3 && /^p\d{3,4}$/.test(String(conferir.pedido)) ? conferir : null;
-			const pedidoConferir = conf ? `/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.` : null;
+			const pedidoConferir = conf ? [`/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.`, "Este turno é só o teste desta mudança: não responda sobre outros passos pendentes da obra e não faça perguntas nem dê opções. Termine com até 4 frases simples, para quem não programa, dizendo o que foi testado e o que aconteceu, e numa linha sozinha o resultado: \"TESTE: FUNCIONOU\", \"TESTE: QUEBRADO\" ou \"TESTE: SO-NO-AR\" (só dá para provar com o sistema no ar ou com uma mensagem de verdade; diga nas frases o que o dono faz para ver)."].join("\n") : null;
 			const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, " ").slice(0, 200)}". Siga com essa escolha.` : "/construir";
 			const r = iniciarFluxo(args, {
 				cwd,
 				env,
-				entrada: retrato ? `${pedido}\n\n${retrato}` : pedido,
+				entrada: retrato && !conf ? `${pedido}\n\n${retrato}` : pedido,
 				onLinha: (l) => {
 					try {
 						const j = JSON.parse(l);
@@ -7527,6 +7527,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						ultimas,
 						...reg.fala ? { fala: reg.fala } : {}
 					} : {},
+					...conf && reg.fala ? { fala: reg.fala } : {},
 					...motivo === "precisa-voce" && opcoesDaFala(reg.fala).length ? { opcoes: opcoesDaFala(reg.fala) } : {},
 					...soParaDepois ? { paraDepois: String(reg.fala).slice(0, 2e3) } : {}
 				});
@@ -8811,6 +8812,62 @@ var require_contas_cli = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						semOrganizacao: true
 					};
 				}
+			},
+			/** GitHub por chave (Igor, 26/12/2026 11h58: ligar pelo celular com o computador desligado). A chave chega trancada; aqui o próprio
+			*  gh confere quem é e as permissões ANTES de entrar (um login que já existe não se perde) e guarda no cofre dele. */
+			async guardarChaveGithub(bruta) {
+				const chave = String(bruta ?? "").trim();
+				if (!/^gh[po]_[A-Za-z0-9]{30,251}$/.test(chave)) return {
+					ok: false,
+					motivo: "formato"
+				};
+				const r = await rodarCom(gh(), [
+					"api",
+					"--include",
+					"user",
+					"--hostname",
+					"github.com"
+				], {
+					GH_TOKEN: chave,
+					GH_PROMPT_DISABLED: "1"
+				});
+				const txt = String(r.saida || "");
+				const status = /HTTP\/[\d.]+\s+(\d{3})/.exec(txt);
+				if (!status) return {
+					ok: false,
+					motivo: "sem-internet"
+				};
+				if (status[1] === "401" || status[1] === "403") return {
+					ok: false,
+					motivo: "recusada"
+				};
+				if (r.codigo !== 0 || status[1] !== "200") return {
+					ok: false,
+					motivo: "sem-internet"
+				};
+				const escopos = ((/^x-oauth-scopes:\s*(.*)$/im.exec(txt) || [])[1] || "").split(",").map((x) => x.trim());
+				if (!["repo", "workflow"].every((x) => escopos.includes(x)) || !escopos.some((x) => /^(read|write|admin):org$/.test(x))) return {
+					ok: false,
+					motivo: "permissoes"
+				};
+				if ((await rodarCom(gh(), [
+					"auth",
+					"login",
+					"--hostname",
+					"github.com",
+					"--git-protocol",
+					"https",
+					"--with-token"
+				], { GH_PROMPT_DISABLED: "1" }, 3e4, { entrada: chave + "\n" })).codigo !== 0) return {
+					ok: false,
+					motivo: "sem-internet"
+				};
+				estados.github = "ligado";
+				const login = /"login":\s*"([A-Za-z0-9-]{1,60})"/.exec(txt);
+				return {
+					ok: true,
+					usuario: login ? login[1] : null
+				};
 			},
 			/** Vercel (Luiz, 11/12/2026 20h36): testa a chave na própria Vercel (quem é o dono) e só então guarda no cofre. */
 			async guardarChaveVercel(bruta) {
@@ -10995,6 +11052,10 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						nome: e.nome,
 						endereco: e.endereco,
 						testado: true,
+						quebrado: false,
+						quando: agora().toISOString(),
+						fora: [],
+						...e.commitNuvem ? { commit: e.commitNuvem } : {},
 						...e.acesso ? { acesso: e.acesso } : {}
 					});
 					if (e.fase !== "rodando") return;
@@ -11739,6 +11800,16 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			};
 			const pontos = async (passo, achados) => {
 				marca(passo, "atencao");
+				if (e.fora) {
+					marca(passo, "erro");
+					e.fase = "erro";
+					e.erro = {
+						passo,
+						motivo: "escolha-reprovada",
+						detalhe: achados.join("; ").slice(0, 600)
+					};
+					return;
+				}
 				e.achados = achados;
 				e.fase = "vistoria";
 				if (!corrigirSozinho || autoTentou.has(pasta)) return;
@@ -11817,7 +11888,8 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					endereco,
 					quando: agora().toISOString(),
 					testado: true,
-					quebrado: false
+					quebrado: false,
+					fora: e.fora || []
 				});
 				contar(e, "O sistema respondeu no endereço de verdade.");
 				try {
@@ -11868,7 +11940,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					motivo: String(err && err.message || "falhou").slice(0, 60),
 					...err && typeof err.detalhe === "string" && err.detalhe ? { detalhe: err.detalhe } : {}
 				};
-				if (corrigirSozinho && CORRIGIVEIS[e.erro.motivo] && !autoTentou.has(pasta)) {
+				if (corrigirSozinho && !e.fora && CORRIGIVEIS[e.erro.motivo] && !autoTentou.has(pasta)) {
 					autoTentou.add(pasta);
 					try {
 						if (antesDeCorrigir) await antesDeCorrigir(pasta);
@@ -11917,17 +11989,20 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				};
 			},
 			/** Começa (ou recomeça) a colocar no ar. Não espera terminar: a tela acompanha por estado(). */
-			async iniciar(pasta, nome) {
+			async iniciar(pasta, nome, opcoes) {
 				pasta = String(pasta);
 				cwdDe(pasta);
 				if (!nomeValido(nome)) throw new Error("nome-invalido");
 				const atual = jobs.get(pasta);
 				if (atual && (atual.fase === "rodando" || atual.fase === "corrigindo")) throw new Error("ja-rodando");
+				const escolheu = !!(opcoes && Array.isArray(opcoes.fora));
+				const fora = escolheu && opcoes.fora.length ? opcoes.fora.map(String) : null;
+				if (!escolheu && atual && atual.fora && atual.fase === "erro") throw new Error("escolha-de-novo");
 				const situacao = await nomeLivre(nome, pasta);
 				if (situacao === "ocupado" || situacao === "invalido") throw new Error("nome-ocupado");
 				let porQue = null;
 				if (nuvem && atual && atual.nuvem && atual.fase === "erro") porQue = "nuvem-recusou";
-				else if (nuvem) {
+				else if (nuvem && !fora) {
 					let pode = null;
 					try {
 						pode = await nuvem.pode(pasta);
@@ -11938,6 +12013,8 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						await nuvem.iniciar(pasta, nome);
 						const e = novoEstado(nome);
 						e.nuvem = true;
+						buscouEm.delete(cwdDe(pasta));
+						e.commitNuvem = await versaoDoGitHub(cwdDe(pasta));
 						jobs.set(pasta, e);
 						autoTentou.delete(pasta);
 						if (aoComecar) try {
@@ -11952,6 +12029,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				}
 				const e = novoEstado(nome);
 				if (porQue) e.porQueNoComputador = porQue;
+				if (fora) e.fora = fora;
 				jobs.set(pasta, e);
 				autoTentou.delete(pasta);
 				if (aoComecar) try {
@@ -12321,6 +12399,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				pasta = String(pasta);
 				const e = jobs.get(pasta);
 				const doBanco = e && e.fase === "erro" && e.erro && CORRIGIVEIS[e.erro.motivo] ? [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || "", e)] : null;
+				if (e && e.fora) throw new Error("escolha-de-novo");
 				if (!e || !doBanco && (e.fase !== "vistoria" || e.achados.length === 0)) throw new Error("nada-para-corrigir");
 				await corrigir(pasta, doBanco || e.achados);
 				e.fase = "corrigindo";
@@ -13383,6 +13462,10 @@ function porFamilia(c) {
 		houve: `O serviço recusou o pedido (código ${m[1]}).`,
 		fazer: "Toque em Chamar o Claude: ele já recebe o código."
 	};
+	if (c.startsWith("escolha-depende-")) return {
+		houve: "Uma das mudanças marcadas foi feita em cima de outra que ficou desmarcada. Nada foi publicado.",
+		fazer: "Marque as duas e publique juntas."
+	};
 	if (c.startsWith("avisos-")) return {
 		houve: "O sistema não conseguiu mandar o aviso de teste agora.",
 		fazer: "Tente de novo em alguns minutos. Se continuar, coloque no ar de novo: o Atlas religa os avisos."
@@ -13690,6 +13773,34 @@ var init_explicar_trava = __esmMin((() => {
 		"descartar-nao-achou": {
 			houve: "Não achei essa mudança na versão de teste para tirar sozinho.",
 			fazer: "Peça em Pedir mudança o que você quer desfazer."
+		},
+		"acao-em-andamento": {
+			houve: "O Atlas ainda está terminando outra ação nesta obra.",
+			fazer: "Espere 1 minuto e toque de novo."
+		},
+		"nada-escolhido": {
+			houve: "Nenhuma mudança está marcada para publicar.",
+			fazer: "Marque pelo menos uma na lista e toque em Publicar."
+		},
+		"escolha-nao-separou": {
+			houve: "As mudanças que você marcou estão misturadas com as outras, então não dá para publicar só elas. Nada foi publicado.",
+			fazer: "Marque todas e publique juntas."
+		},
+		"escolha-nao-monta": {
+			houve: "Sem as mudanças que você desmarcou, o sistema não funciona. Nada foi publicado.",
+			fazer: "Marque todas e publique juntas."
+		},
+		"escolha-reprovada": {
+			houve: "Só com as mudanças que você marcou, o sistema não passou na conferência de segurança. O que está no ar não mudou.",
+			fazer: "Volte em Pedidos, marque todas e publique juntas: aí o Atlas corrige sozinho o que faltar."
+		},
+		"escolha-de-novo": {
+			houve: "Você tinha marcado só algumas mudanças, e essa publicação parou.",
+			fazer: "Volte em Pedidos, confira o que está marcado e toque em Publicar."
+		},
+		"escolha-primeira-vez": {
+			houve: "Este sistema ainda não foi publicado: a primeira vez leva tudo o que está pronto.",
+			fazer: "Marque todas e toque em Publicar."
 		},
 		"descartar-conflito": {
 			houve: "Essa mudança se misturou com outras que vieram depois, então não dá para tirar sozinha. Nada foi mexido.",

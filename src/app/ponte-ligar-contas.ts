@@ -63,6 +63,8 @@ export interface PonteLigarContas {
   abrirFly?(pagina: PaginaFly, onde: Retangulo): Promise<void>
   /** Fly.io: o Atlas testa a chave no próprio Fly.io e guarda no cofre. */
   chaveFly?(chave: string): Promise<ResultadoChave>
+  /** GitHub por chave (26/12/2026): a que a pessoa colou no celular; o Atlas confere no GitHub antes de entrar. */
+  chaveGithub?(chave: string): Promise<{ ok: true; usuario?: string | null } | { ok: false; motivo: 'formato' | 'recusada' | 'permissoes' | 'sem-internet' }>
   /** Vercel por chave (Luiz, 11/12/2026 20h36): abre a página das chaves ao lado; sem o método: Atlas antigo (login com código). */
   abrirVercel?(onde: Retangulo): Promise<void>
   /** Vercel: o Atlas confere a chave na própria Vercel e guarda no cofre (serve ao computador e à nuvem do GitHub). */
@@ -85,6 +87,8 @@ export interface LigarContasFixture extends PonteLigarContas {
 }
 
 const vazia = (): SituacaoContas => ({ github: { ligado: false, usuario: null }, supabase: { ligado: false, usuario: null }, hosp: { ligado: false, usuario: null }, fly: { ligado: false, usuario: null } })
+/** O formato da chave do GitHub (igual ao do processo principal, contas-cli.cjs). */
+export const CHAVE_GITHUB = /^gh[po]_[A-Za-z0-9]{30,251}$/
 /** O formato da chave da Vercel (igual ao do processo principal, contas-cli.cjs). */
 export const chaveVercelValida = (c: string) => /^[A-Za-z0-9_-]{20,200}$/.test(c)
 /** O formato da chave do Fly.io (igual ao do processo principal, contas-cli.cjs). */
@@ -117,6 +121,11 @@ export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly' | Gateway
     },
     async abrirFly(pagina) { abertasFly.push(pagina) },
     async abrirVercel() { abertasVercel++ },
+    async chaveGithub(chave: string) {
+      if (!CHAVE_GITHUB.test(chave.trim())) return { ok: false as const, motivo: 'formato' as const }
+      est.github = 'ligado'
+      return { ok: true as const, usuario: 'ze-barbearia' }
+    },
     async chaveVercel(chave: string) {
       if (!chaveVercelValida(chave.trim())) return { ok: false, motivo: 'formato' }
       est.hosp = 'ligado'
