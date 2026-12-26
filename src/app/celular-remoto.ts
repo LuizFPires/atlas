@@ -198,7 +198,7 @@ export interface MudancaCelular {
   /** Luiz (09/12/2026): pedido guardado que o Claude não terminou de ler (o Atlas fechou, deu erro): "Continuar de onde parou". */
   guardado?: { texto: string; criadoEm: string } | null
   /** Lista de pedidos (Luiz, 10/12/2026): cada pedido com o andamento; o desenho de um deles vai para o visor ("Ver"). */
-  lista?: { id: string; titulo: string; texto: string; arquivos?: string[]; estado: EstadoItemLista; desde: string; ajustes: number; andamento?: { txt: string; pct: number } }[]
+  lista?: { id: string; titulo: string; texto: string; arquivos?: string[]; estado: EstadoItemLista; desde: string; ajustes: number; andamento?: { txt: string; pct: number }; versaoNovaDe?: { id: string; titulo: string } }[]
   /** O pedido da lista cujo desenho está no visor agora. */
   listaNoVisor?: string
   /** Este computador sabe construir um pedido sem a aprovação das telas (o Atlas antigo ignoraria o toque, calado). */
@@ -1127,7 +1127,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.tentouTestar ? { tentouTestar: true } : {}), ...(q.motivoTeste ? { motivoTeste: q.motivoTeste } : {}), ...(q.respostaTeste ? { respostaTeste: q.respostaTeste.slice(0, 700) } : {}), ...(q.etapa ? { etapa: q.etapa } : {}), ...(q.desenhou ? { desenhou: true } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
       ...(guardado ? { guardado: { texto: guardado.pedido.texto.slice(0, 600), criadoEm: guardado.criadoEm } } : {}),
-      ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.andamento ? { andamento: x.andamento } : {}) })) } : {}),
+      ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.andamento ? { andamento: x.andamento } : {}), ...(x.versaoNovaDe ? { versaoNovaDe: { id: x.versaoNovaDe.id, titulo: x.versaoNovaDe.titulo.slice(0, 80) } } : {}) })) } : {}),
       ...(p.posobra!.construirSemVer ? { semVer: true } : {}),
       ...(listaNoVisor.has(id) ? { listaNoVisor: listaNoVisor.get(id)!, ...(visorDaLista.has(id) ? { visor: visorDaLista.get(id)!.visor } : {}) } : {}),
     }

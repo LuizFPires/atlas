@@ -10,6 +10,7 @@ const { sessaoDaAmostra } = require('./telas-de-hoje.cjs')
 const { textoVisivel } = require('./abrir-sistema.cjs')
 
 const MAX_TELAS = 8
+const JUNTAS = 3 // telas desenhadas ao mesmo tempo
 const idDe = (i) => `t${i + 1}`
 const marcaDeQuebrado = /n[aã]o est[aá] ligado ao banco/i
 
@@ -34,7 +35,6 @@ function pedirTelas({ lugar, pedido, combinado }) {
  */
 async function desenharTelas({ perguntar, navegador, lugar, pedido, combinado, anterior = null, ajustes = null, ajusteGeral = '', ferramentas: f, agora = () => new Date(), aoAndar = () => {} }) {
   const capturar = (r, trocas) => navegador.capturarTela({ url: r.url, passos: r.passos, celular: r.celular, trocas, ...(r.papel ? { guardar: sessaoDaAmostra(r.papel) || undefined } : {}) })
-  const faltaram = []
   const porques = [] // por que cada tela ficou de fora (para o registro; a pessoa vê o texto simples)
   const paraTudo = (e) => /^(claude-|sem-navegador|navegador-nao-abriu)/.test(String(e && e.message))
   /** Uma resposta torta (texto no lugar do JSON) não joga o trabalho fora: pergunta mais uma vez (FIO, 26/12/2026 11h21). */
@@ -59,37 +59,49 @@ async function desenharTelas({ perguntar, navegador, lugar, pedido, combinado, a
     })
     if (Array.isArray(o.telas) && !lista.length) return { telas: [], faltaram: [], endereco: lugar.url }
   }
-  const prontas = []
   let endereco = lugar.url
-  for (const [i, t] of lista.entries()) {
-    const pct = (parte) => 25 + Math.round(((i + parte) / lista.length) * 70)
+  // Até 3 telas ao mesmo tempo (Luiz, 26/12/2026 13h12: "está bem lento"); a ordem de quem aprova é a do pedido.
+  const saida = lista.map(() => null)
+  let feitas = 0; let proxima = 0; let parou = false
+  const andou = (txt, parte) => { if (!parou) aoAndar({ txt, pct: 25 + Math.round(((feitas + parte) / lista.length) * 70) }) }
+  const operario = async () => {
+    while (!parou && proxima < lista.length) {
+      const i = proxima++
+      try { saida[i] = await umaTela(i, lista[i]) } catch (e) { parou = true; throw e }
+      feitas++
+      andou(`${feitas} de ${lista.length} ${lista.length === 1 ? 'tela pronta' : 'telas prontas'}`, 0)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(JUNTAS, lista.length) }, operario))
+  const prontas = saida.filter((x) => x && x.id)
+  const faltaram = saida.filter((x) => x && x.falta).map((x) => x.falta)
+  return prontas.length ? { telas: prontas, faltaram, endereco } : { nenhuma: true, porque: porques.join(' | ').slice(0, 400) || `não cheguei em: ${faltaram.join(', ')}`.slice(0, 400) }
+  async function umaTela(i, t) {
     const ajuste = [ajusteGeral, ajustes && ajustes[t.id]].filter(Boolean).join('\n')
     // Aprovada na rodada anterior: fica igualzinha, sem gastar nem um pedido ao Claude.
     if (redesenho && !ajuste) {
-      prontas.push({ ...t, antesPng: anterior.ler(t.id, 'antes.png'), antesHtml: anterior.ler(t.id, 'antes.html'), depoisPng: anterior.ler(t.id, 'depois.png'), trocas: anterior.ler(t.id, 'trocas.json') })
-      continue
+      return { ...t, antesPng: anterior.ler(t.id, 'antes.png'), antesHtml: anterior.ler(t.id, 'antes.html'), depoisPng: anterior.ler(t.id, 'depois.png'), trocas: anterior.ler(t.id, 'trocas.json') }
     }
     let antes = null
     try {
       // Também no ajuste a foto de hoje é tirada de novo: o sistema pode ter mudado desde a primeira.
-      aoAndar({ txt: `Fotografando ${i + 1} de ${lista.length}: ${t.nome}`, pct: pct(0) })
+      andou(`Fotografando ${i + 1} de ${lista.length}: ${t.nome}`, 0.1)
       antes = await fotografar(t)
       if (antes && antes.endereco && i === 0) endereco = antes.endereco
     } catch (e) { if (paraTudo(e)) throw e; porques.push(`${t.nome}: ${String(e && e.message).slice(0, 80)}`); antes = null }
     const tiradaEm = antes ? agora().toISOString() : t.tiradaEm
     if (!antes && redesenho) antes = { png: anterior.ler(t.id, 'antes.png'), html: String(anterior.ler(t.id, 'antes.html') || '') }
-    if (!antes || !antes.png) { faltaram.push(t.nome); continue }
-    aoAndar({ txt: `Desenhando ${i + 1} de ${lista.length}: ${t.nome}`, pct: pct(0.4) })
+    if (!antes || !antes.png) return { falta: t.nome }
+    andou(`Desenhando ${i + 1} de ${lista.length}: ${t.nome}`, 0.4)
     let tr = { trocas: [], resumo: '' }
     try { tr = await perguntarLendo(pedirTrocas(t, antes.html, ajuste), undefined, (x) => f.trocasDoTexto(x)) } catch (e) { if (paraTudo(e)) throw e; porques.push(`${t.nome}: ${String(e && e.message).slice(0, 80)}`) }
     let d = null
     if (tr.trocas.length) { try { d = await capturar(t.roteiro, tr.trocas) } catch (e) { if (/^(sem-navegador|navegador-nao-abriu)/.test(String(e && e.message))) throw e } }
     // O desenho novo não saiu: na rodada de ajuste, a tela continua com o desenho de antes (a decisão não se perde).
-    if (!d || !d.trocasFeitas) { if (!redesenho) faltaram.push(t.nome); else prontas.push({ ...t, naoSaiu: true, antesPng: antes.png, antesHtml: antes.html, depoisPng: anterior.ler(t.id, 'depois.png'), trocas: anterior.ler(t.id, 'trocas.json') }); continue }
+    if (!d || !d.trocasFeitas) return redesenho ? { ...t, naoSaiu: true, antesPng: antes.png, antesHtml: antes.html, depoisPng: anterior.ler(t.id, 'depois.png'), trocas: anterior.ler(t.id, 'trocas.json') } : { falta: t.nome }
     delete t.naoSaiu
-    prontas.push({ ...t, tiradaEm, muda: tr.resumo, antesPng: antes.png, antesHtml: antes.html, depoisPng: d.png, trocas: JSON.stringify(tr.trocas, null, 2) + '\n' })
+    return { ...t, tiradaEm, muda: tr.resumo, antesPng: antes.png, antesHtml: antes.html, depoisPng: d.png, trocas: JSON.stringify(tr.trocas, null, 2) + '\n' }
   }
-  return prontas.length ? { telas: prontas, faltaram, endereco } : { nenhuma: true, porque: porques.join(' | ').slice(0, 400) || `não cheguei em: ${faltaram.join(', ')}`.slice(0, 400) }
 
   /** A foto de hoje, só quando o Atlas chegou mesmo na tela. Errou o caminho: pergunta uma vez de novo, com o que apareceu. */
   async function fotografar(t) {

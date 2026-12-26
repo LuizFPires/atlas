@@ -226,3 +226,15 @@ test('construir sem ver: sem licença fica na lista; pedido que o Atlas não faz
   assert.equal((await p.listaPedidos('obra')).length, 1)
   await assert.rejects(p.construirSemVer('obra', 'l-0000000000'), /pedido-inexistente/)
 })
+
+// Luiz (26/12/2026 12h49): mandou a versão nova do arquivo e ficaram 2 pedidos na lista, sem o Atlas perceber.
+test('versão nova do mesmo arquivo: o Atlas aponta o pedido antigo; e o pedido só com arquivo tem o nome dele', async () => {
+  const { p, raiz } = montar()
+  const dir = path.join(raiz, 'obra', 'arquivos-do-cliente'); fs.mkdirSync(dir)
+  for (const n of ['fio-correcoes-conversa.md', 'fio-correcoes-conversa-3.md', 'fio-revisao-ux.md']) fs.writeFileSync(path.join(dir, n), 'x')
+  const mandar = (n) => p.adicionarPedido('obra', { tipo: 'mudar', texto: `Siga o que está no arquivo que mandei: ${n}.`, arquivos: [n] }, { semDesenhar: true })
+  const a = await mandar('fio-correcoes-conversa.md'); await mandar('fio-correcoes-conversa-3.md'); await mandar('fio-revisao-ux.md')
+  const l = await p.listaPedidos('obra')
+  assert.deepEqual(l.map((x) => x.versaoNovaDe && x.versaoNovaDe.id), [undefined, a.id, undefined])
+  assert.equal(l[2].titulo, 'Fio revisao ux')
+})

@@ -139,6 +139,12 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                 </button>
                 {it.estado === 'desenhando' && <span className="at-lp__barra" role="progressbar" aria-label={`Desenhando ${textoDaObra(it.titulo, 60)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
                 {it.estado === 'desenhando' && it.andamento && <span className="at-lp__andamento">{textoDaObra(it.andamento.txt, 120)}</span>}
+                {it.versaoNovaDe && posobra.tirarPedido && it.estado !== 'aprovado' && (
+                  <div className="at-lp__det at-lp__versao" role="group" aria-label="Versão nova do mesmo arquivo">
+                    <p className="at-lp__pediu">Este arquivo é a versão nova do pedido “{textoDaObra(it.versaoNovaDe.titulo, 60)}”. Construir os dois faria o trabalho duas vezes.</p>
+                    <div className="at-lp__acoes"><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => void tirar(it.versaoNovaDe!.id)}>Ficar só com este</button></div>
+                  </div>
+                )}
                 {aberta && aberto && (
                   <div className="at-lp__det" role="region" aria-label={it.estado === 'fila' || it.estado === 'desenhando' ? `O que você pediu: ${textoDaObra(it.titulo, 60)}` : `Como vai ficar: ${textoDaObra(it.titulo, 60)}`}>
                     {aberto.texto && <p className="at-lp__pediu">Você pediu: “{textoDaObra(aberto.texto, 2000)}”</p>}

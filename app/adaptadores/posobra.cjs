@@ -215,7 +215,7 @@ function respostaDoTeste(fala) {
 }
 
 const REGRA_FOTO = 2 // muda quando as fotos melhoram: o Atlas refaz, uma vez, o que tinha saído como desenho
-function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, rodarBuild = null, prototipo = null, navegador = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), abrirSistema = null, telasDeHoje = null }) {
+function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, rodarBuild = null, ritmoMs = 10_000, prototipo = null, navegador = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), abrirSistema = null, telasDeHoje = null }) {
   const emUso = new Set()
   const escolha = git ? require('./versao-escolhida.cjs').criarVersaoEscolhida({ git, autor: () => autorGit(autor()), rodarBuild }) : null
   const conferidoNoAr = new Map() // pasta → a última comparação (publicado × prontas) já feita
@@ -894,7 +894,11 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         ...(pl.length ? ['O que o Atlas combinou fazer:', ...pl] : []),
         ...(aj ? ['Ajuste que ele pediu neste desenho:', aj] : []),
       ].join('\n')
-      await prototipo.ajustar(pasta, texto)
+      // Uma parte só, de 4 a 8 minutos: o número anda devagar até 95% e nunca diz que acabou antes da hora (parava em 40%).
+      let voltas = 0
+      const relogio = opcoes.aoAndar ? setInterval(() => { voltas++; opcoes.aoAndar({ txt: 'Desenhando como vai ficar. Costuma levar de 4 a 8 minutos', pct: Math.min(95, 40 + Math.round(55 * (1 - Math.exp(-voltas / 20)))) }) }, ritmoMs) : null
+      if (relogio && relogio.unref) relogio.unref()
+      try { await prototipo.ajustar(pasta, texto) } finally { if (relogio) clearInterval(relogio) }
       const depois = await prototipo.estado(pasta)
       const r = montarPrevia(depois, { base, versao: depois.atual })
       if (!r) throw new Error('sem-prototipo')
@@ -1329,8 +1333,17 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     }
     return out
   }
+  const SO_ARQUIVO = /^siga o que est[aá] no arquivo que mandei/i
+  /** O nome do arquivo sem o "-2" que o Atlas põe quando chega outro igual. */
+  const baseDoArquivo = (n) => String(n).toLowerCase().replace(/(-\d{1,3})?(\.[a-z0-9]{1,5})$/, '$2')
+  /** Versão nova do mesmo arquivo (Luiz, 26/12/2026 12h49): qual pedido antigo da lista ela substitui. O dono decide; nada some sozinho. */
+  function versaoNovaDe(lista, i) {
+    const meus = (lista[i].pedido.arquivos || []).map(baseDoArquivo)
+    const velho = meus.length ? lista.slice(0, i).reverse().find((x) => (x.pedido.arquivos || []).some((n) => meus.includes(baseDoArquivo(n)))) : null
+    return velho ? { versaoNovaDe: { id: velho.id, titulo: itemParaTela(velho).titulo } } : {}
+  }
   function itemParaTela(it) {
-    return { id: it.id, texto: umaLinha(it.pedido.texto, 2000), ...(Array.isArray(it.pedido.arquivos) && it.pedido.arquivos.length ? { arquivos: it.pedido.arquivos.slice(0, 4).map((n) => String(n).slice(0, 120)) } : {}), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(it.pedido.texto, nomeDoArquivo(it.pedido.arquivos) || 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), ...(it.estado === 'desenhando' && it.andamento ? { andamento: { txt: umaLinha(it.andamento.txt, 120), pct: Number(it.andamento.pct) || 5 } } : {}), temPrevia: !!desenhoDoItem(it), ...(it.semVer ? { semVer: true } : {}), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
+    return { id: it.id, texto: umaLinha(it.pedido.texto, 2000), ...(Array.isArray(it.pedido.arquivos) && it.pedido.arquivos.length ? { arquivos: it.pedido.arquivos.slice(0, 4).map((n) => String(n).slice(0, 120)) } : {}), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(SO_ARQUIVO.test(it.pedido.texto || '') && it.pedido.arquivos?.length ? '' : it.pedido.texto, nomeDoArquivo(it.pedido.arquivos) || 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), ...(it.estado === 'desenhando' && it.andamento ? { andamento: { txt: umaLinha(it.andamento.txt, 120), pct: Number(it.andamento.pct) || 5 } } : {}), temPrevia: !!desenhoDoItem(it), ...(it.semVer ? { semVer: true } : {}), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
   }
 
   /** O pedido da lista vai para a obra (ou para a fila dela), com o desenho aprovado se houver, e sai da lista. */
@@ -1428,7 +1441,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         gravarLista(pasta, lerLista(pasta).map((x) => (desenhoAntigo(x) ? { ...x, estado: 'fila', previa: undefined, decisoes: {} } : x)))
         desenharLista(pasta).catch(() => {})
       }
-      return lerLista(pasta).map(itemParaTela)
+      return lerLista(pasta).map((x, i, todos) => ({ ...itemParaTela(x), ...versaoNovaDe(todos, i) }))
     },
     /** "Mandar": o pedido entra na lista na hora e o Atlas começa a desenhar (sem esperar). */
     async adicionarPedido(pasta, pedido, { semDesenhar = false } = {}) {

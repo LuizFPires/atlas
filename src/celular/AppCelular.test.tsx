@@ -698,6 +698,21 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_implementar' } })
   })
 
+  // Luiz (26/12/2026 12h49): a versão nova do mesmo arquivo virou um 2º pedido, sem ninguém avisar.
+  test('versão nova do mesmo arquivo: a tela avisa e tira o pedido antigo com um toque', async () => {
+    const x = { texto: 'x', estado: 'pronto' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }
+    const lista = [{ id: 'l-000000000a', titulo: 'Conversa antiga', ...x }, { id: 'l-000000000b', titulo: 'Conversa nova', versaoNovaDe: { id: 'l-000000000a', titulo: 'Conversa antiga' }, ...x }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const aviso = await screen.findByRole('group', { name: 'Versão nova do mesmo arquivo' })
+    await userEvent.click(within(aviso).getByRole('button', { name: 'Ficar só com este' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_tirar', id: 'l-000000000a' } })
+    expect(screen.queryByRole('group', { name: 'Versão nova do mesmo arquivo' })).toBeNull()
+  })
+
   // Luiz (26/12/2026 12h44): "disparar a mudança pelo celular mesmo sem ver e aprovar tela a tela."
   test('"Construir sem ver as telas": um toque e o pedido vai para a obra; computador com Atlas antigo não mostra o botão', async () => {
     const item = { id: 'l-000000000b', titulo: 'Conversa do FIO', texto: 'x', estado: 'pronto' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }

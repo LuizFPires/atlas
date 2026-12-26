@@ -609,6 +609,12 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
                   <span className="cel-mud__item-txt"><b>{it.estado === 'pronto' ? <>Aprovar o desenho: {it.titulo}</> : it.titulo}</b><span className="cel-mud__meta"><small className={`cel-lp__chip cel-lp__chip--${it.estado}`}>{tirados.includes(it.id) ? 'Saindo da lista' : mandados.includes(it.id) ? 'Indo para a obra' : !ligado && (it.estado === 'desenhando' || it.estado === 'fila') ? 'Espera o notebook ligar' : ROTULO_LISTA[it.estado]}{ligado && it.estado === 'desenhando' && it.andamento ? ` · ${it.andamento.pct}%` : ''}</small>{ligado && it.estado === 'desenhando' && it.andamento && <small>{it.andamento.txt}</small>}</span></span>
                 </button>
                 </div>
+                {it.versaoNovaDe && !tirados.includes(it.versaoNovaDe.id) && it.estado !== 'aprovado' && (
+                  <div className="cel-mud__confirma" role="group" aria-label="Versão nova do mesmo arquivo">
+                    <span className="cel-sub">Este arquivo é a versão nova do pedido “{it.versaoNovaDe.titulo}”. Construir os dois faria o trabalho duas vezes.</span>
+                    <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { const velho = it.versaoNovaDe!.id; void fazer('mudanca', { etapa: 'lista_tirar', id: velho }, 'Combinado: fica só a versão nova.').then((ok) => { if (ok) setTirados((x) => [...x, velho]) }) }}>Ficar só com este</button>
+                  </div>
+                )}
                 {confirmarTirar === it.id && (
                   <div role="alertdialog" aria-label="Tirar este pedido?" className="cel-mud__confirma">
                     <span className="cel-forte">Tirar este pedido?</span>

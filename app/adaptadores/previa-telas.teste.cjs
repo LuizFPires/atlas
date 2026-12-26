@@ -17,18 +17,18 @@ const TELAS = { telas: [
 const trocas = (r) => ({ resumo: r, trocas: [{ seletor: 'main', modo: 'dentro', html: `<p>${r}</p>` }] })
 
 /** Um sistema de mentira: a foto é o texto da tela; as trocas mudam a foto. */
-function montar({ responder, cru = () => null, navegador = null, abrir = null, prototipo = null } = {}) {
+function montar({ responder, cru = () => null, demora = null, ritmoMs, navegador = null, abrir = null, prototipo = null } = {}) {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-telas-'))
   fs.mkdirSync(path.join(raiz, 'obra')); fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('Fio', [{ nome: 'Base', desc: 'x' }]))
   const ev = { perguntas: [], fotos: [], abriu: 0, fechou: 0 }
-  const disparo = { claudePronto: async () => {}, perguntar: async (_p, t) => { ev.perguntas.push(t); return cru(t) ?? JSON.stringify(responder(t, ev)) } }
+  const disparo = { claudePronto: async () => {}, perguntar: async (_p, t) => { ev.perguntas.push(t); if (demora) await demora(t); return cru(t) ?? JSON.stringify(responder(t, ev)) } }
   const nav = navegador || { capturarTela: async (o) => { ev.fotos.push(o); const d = o.trocas.length ? `DEPOIS ${o.trocas[0].html}` : 'HOJE'; return { png: Buffer.from(d), html: '<main>Tela de hoje do sistema</main>', endereco: o.url, passos: o.passos.map(() => true), trocasFeitas: o.trocas.length } } }
   let porta = 5000
   const telasDeHoje = { abrir: abrir || (async () => { ev.abriu++; return { url: `http://127.0.0.1:${++porta}/`, amostra: true, fechar: () => ev.fechou++ } }) }
   let roda = false
   const construcao = { linha: { rodando: () => roda, religar: () => { roda = true }, ultimoFim: () => null } }
   let t = Date.parse('2026-12-26T12:00:00Z')
-  const p = criarPosObra({ raiz, disparo, construcao, licenca: { verificar: async () => ({ ok: true }) }, prototipo, navegador: nav, telasDeHoje, agora: () => new Date(t += 1000) })
+  const p = criarPosObra({ raiz, disparo, construcao, licenca: { verificar: async () => ({ ok: true }) }, prototipo, navegador: nav, telasDeHoje, ...(ritmoMs ? { ritmoMs } : {}), agora: () => new Date(t += 1000) })
   return { raiz, p, ev }
 }
 const padrao = (t) => (/diga quais telas a mudança mexe/.test(t) ? TELAS : /aprovar tela por tela|Devolva/.test(t) ? trocas(/Ajuste que o dono/.test(t) ? 'ajustada' : 'nova') : PLANO)
@@ -167,4 +167,22 @@ test('desenho feito sobre o protótipo pela regra antiga é refeito uma vez, soz
   assert.equal((await o.p.listaPedidos('obra'))[0].estado, 'pronto')
   com({ base: 1, versao: 2, telas: [], semFoto: 'nao-fotografou' })
   assert.notEqual((await o.p.listaPedidos('obra'))[0].estado, 'pronto')
+})
+
+// Luiz (26/12/2026 13h12): "Esse processo de desenhar a tela está bem lento, está 40%, já tem um bom tempo."
+test('desenha até 3 telas ao mesmo tempo, e a ordem das telas continua a do pedido', async () => {
+  let juntas = 0; let max = 0
+  const o = montar({ responder: padrao, demora: async (t) => { if (!/Devolva/.test(t)) return; juntas++; max = Math.max(max, juntas); await new Promise((r) => setTimeout(r, /"Cadastro"/.test(t) ? 40 : 10)); juntas-- } })
+  const v = await o.p.verPedido('obra', await pronto(o))
+  assert.equal(max, 3)
+  assert.deepEqual(v.previa.real.telas.map((t) => t.nome), ['Cadastro', 'Editar obra', 'Conversa no WhatsApp'])
+})
+test('no desenho sobre o protótipo o número anda (antes parava em 40%)', async () => {
+  const proto = protoFalso(); const original = proto.ajustar
+  const visto = []
+  const o = montar({ responder: padrao, abrir: async () => null, prototipo: proto, ritmoMs: 5 })
+  proto.ajustar = async (...a) => { for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 5)); visto.push(JSON.parse(fs.readFileSync(path.join(o.raiz, 'obra', 'posobra', 'lista.json'), 'utf8'))[0].andamento.pct) } return original(...a) }
+  await pronto(o)
+  assert.ok(Math.max(...visto) > 40); assert.ok(Math.max(...visto) <= 95)
+  assert.deepEqual([...visto].sort((a, b) => a - b), visto, 'nunca volta para trás')
 })

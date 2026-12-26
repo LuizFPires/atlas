@@ -1,4 +1,9 @@
 {
+  "Versão nova do mesmo arquivo": "New version of the same file",
+  "Este arquivo é a versão nova do pedido “": "This file is the new version of the request “",
+  "”. Construir os dois faria o trabalho duas vezes.": "”. Building both would do the work twice.",
+  "Ficar só com este": "Keep only this one",
+  "Combinado: fica só a versão nova.": "Got it: only the new version stays.",
   "Combinado: o Atlas constrói sem mostrar as telas antes.": "Got it: Atlas builds without showing the screens first.",
   "Construir sem ver as telas": "Build without seeing the screens",
   "O Atlas faz pelo que você pediu. O sistema no ar só muda quando você publicar.": "Atlas builds from what you asked for. The live system only changes when you publish.",
