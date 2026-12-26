@@ -169,8 +169,11 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     if (!l || typeof l !== 'object') return
     // Publicou e a obra não voltou para onde estava (FIO, 26/12/2026 18h17): tenta a cada minuto, em vez de só ao abrir o Atlas.
     if (devolver && require('node:fs').existsSync(path.join(dir, '.atlas', 'pausa-publicar.json'))) {
-      try { const r = await devolver(pasta); if (r && r.ok && !r.nada) anotar(pasta, 'retomada', 'Depois de publicar, a obra voltou para onde estava.') } catch { /* tenta no minuto seguinte */ }
-      return
+      try {
+        const r = await devolver(pasta)
+        if (r && r.ok && !r.nada) anotar(pasta, 'retomada', 'Depois de publicar, a obra voltou para onde estava.')
+        if (!r || !r.nada) return // publicando ou acabou de voltar: o resto fica para a próxima rodada
+      } catch { /* tenta de novo no minuto seguinte; o vigia segue cuidando da obra */ }
     }
     // Escolha do cliente feita com um turno rodando (painel.decidir): assim que a linha para, religa com ela, na hora.
     const arqDecisao = path.join(dir, '.atlas', 'decisao-pendente.json')
