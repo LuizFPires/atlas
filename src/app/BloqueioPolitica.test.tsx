@@ -47,6 +47,7 @@ test('Pós-obra: pedido bloqueado não mostra "Pode fazer"; com embargo mostra a
   const base = semListaFixture(criarPosObraFixture())
   const posobra = { ...base, entender: async () => ({ entendi: '', passos: [], minutos: 0, politica: { bloqueia: true, sinais: ['Agentes que programam'], situacao: 'embargada' as const } }) }
   render(<TemaProvider><PosObra obra={{ nome: 'Tarefas', pasta: 'tarefas' }} posobra={posobra} licenca={criarLicencaFixture()} politica={criarPoliticaFixture()} /></TemaProvider>)
+  await user.click(screen.getByRole('button', { name: 'Pedir uma mudança' }))
   await user.type(screen.getAllByRole('textbox')[0], 'quero agentes de IA que programam e abrem no GitHub')
   await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
   expect(await screen.findByText('OBRA EMBARGADA')).toBeInTheDocument()

@@ -14,21 +14,28 @@ function semLista<T extends object>(p: T): T {
 }
 
 const obra = { nome: 'Agenda da Barbearia do Zé', pasta: 'agenda-da-barbearia-do-ze' }
-const montar = (p: Partial<React.ComponentProps<typeof PosObra>> = {}) => {
+const montar = ({ fechado = false, ...p }: Partial<React.ComponentProps<typeof PosObra>> & { fechado?: boolean } = {}) => {
   const user = userEvent.setup()
   const arquivos = criarArquivosFixture()
   render(<TemaProvider><PosObra obra={obra} posobra={semLista(criarPosObraFixture())} licenca={criarLicencaFixture()} arquivos={arquivos} {...p} /></TemaProvider>)
+  // A tela começa pelo que espera a pessoa; o pedido novo abre em "Pedir uma mudança" (26/12/2026).
+  const pedir = fechado ? null : screen.queryByRole('button', { name: 'Pedir uma mudança' })
+  if (pedir) fireEvent.click(pedir)
   return { user, arquivos }
 }
 
-test('mostra o título, os dois tipos de pedido, o microfone e o histórico do protótipo', async () => {
-  montar()
-  expect(screen.getByRole('heading', { level: 1, name: 'O que você quer mudar?' })).toBeInTheDocument()
-  expect(screen.getByText('PEDIDOS · AGENDA DA BARBEARIA DO ZÉ')).toBeInTheDocument()
+test('começa pelo que espera a pessoa; "Pedir uma mudança" abre o pedido; o que já está no ar fica recolhido', async () => {
+  const { user } = montar({ fechado: true })
+  expect(screen.getByRole('heading', { level: 1, name: 'Agenda da Barbearia do Zé' })).toBeInTheDocument()
+  expect(await within(screen.getByRole('region', { name: 'Com você' })).findByText('Relatório de comissão')).toBeInTheDocument()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Pedir uma mudança' }))
+  expect(screen.getByRole('heading', { level: 2, name: 'O que você quer mudar?' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Quero mudar algo' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: 'Falar' })).toBeInTheDocument()
-  expect(await screen.findByText('Cor do botão de marcar')).toBeInTheDocument()
-  expect(screen.getByText('Para conferir')).toBeInTheDocument()
+  expect(screen.queryByText('Cor do botão de marcar')).toBeNull()
+  await user.click(screen.getByRole('button', { name: /Já no ar: 2 mudanças/ }))
+  expect(screen.getByText('Cor do botão de marcar')).toBeInTheDocument()
 })
 
 test('texto editável: o cliente escreve com as palavras dele', async () => {
@@ -112,7 +119,7 @@ test('com licença em dia: confere a licença, roda a correção e vai para o hi
   expect(licenca.chamadas).toBe(1)
   expect(posobra.executados).toHaveLength(1)
   expect(posobra.executados[0].texto).toContain('feriados')
-  expect(await screen.findAllByText('Para conferir')).toHaveLength(2)
+  expect(within(await screen.findByRole('list', { name: 'Mudanças prontas' })).getAllByRole('listitem')).toHaveLength(2)
 })
 
 test.each(['atrasada', 'pausada', 'cancelada', 'negado', 'sem-conexao', 'indisponivel'] as const)('sem licença em dia (%s): NÃO roda e mostra um recado calmo', async (motivo) => {
@@ -200,15 +207,15 @@ test('"Pode fazer" executa o pedido explicado (snapshot), não o texto editado d
   expect(posobra.executados[0].texto).toBe('texto explicado e outra coisa')
 })
 
-test('sem pedidos: o quadro mostra as 3 colunas vazias, calmas', async () => {
+test('sem pedidos: os dois lados, vazios e calmos', async () => {
   montar({ posobra: { ...semLista(criarPosObraFixture()), historico: async () => [] } })
-  expect(await within(screen.getByRole('region', { name: 'Para você ver' })).findByText('Nada esperando você.')).toBeInTheDocument()
-  expect(within(screen.getByRole('region', { name: 'Andando' })).getByText('Nada sendo feito agora.')).toBeInTheDocument()
-  expect(within(screen.getByRole('region', { name: 'No ar' })).getByText('Nenhuma mudança no ar ainda.')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Com você' })).getByText('nada espera você agora')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: 'Com o Atlas' })).getByText('nada sendo feito agora')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Já no ar: 0 mudanças/ })).toBeInTheDocument()
 })
 
 // Protótipo B aprovado (Luiz, 25/12/2026 10h16): quadro com 3 colunas; cada pedido aparece UMA vez, na coluna da situação dele.
-test('quadro: cada pedido aparece uma vez, na coluna da situação; obra parada diz "Parada"', async () => {
+test('cada pedido aparece uma vez, do lado certo; a obra parada diz por que parou e o que fazer', async () => {
   const historico = async () => [
     { id: 'p005', nome: 'Pedido feito na Ajuda do Atlas. O cliente…', titulo: 'Ligar a Z-API', data: '24/12', status: 'em-andamento' as const, fila: 'agora' as const, pct: 95 },
     { id: 'p008', nome: 'Pedido feito na Ajuda…', titulo: 'Ligar a Z-API (cópia)', data: '24/12', status: 'em-andamento' as const, fila: 'fila' as const, posicao: 1, podeCancelar: true },
@@ -216,15 +223,21 @@ test('quadro: cada pedido aparece uma vez, na coluna da situação; obra parada 
     { id: 'p003', nome: 'Visual premium', titulo: 'Visual premium em cinza', data: '10/12', status: 'no-ar' as const },
   ]
   const estadoObra = async () => ({ pct: 0.97, tarefas: 42, feitas: 40, etapa: null, etapas: [], restante: null, previsao: null, agora: [], pausadaPorVoce: false, parada: 'voce' as const, etapaPronta: null, temTeste: false })
-  montar({ posobra: { ...semLista(criarPosObraFixture()), historico }, estadoObra })
-  const andando = screen.getByRole('region', { name: 'Andando' })
-  expect(await within(andando).findByText('Ligar a Z-API')).toBeInTheDocument()
-  expect(await within(andando).findByText(/Parada · 95%/)).toBeInTheDocument()
-  expect(within(andando).getByText('Ligar a Z-API (cópia)')).toBeInTheDocument()
-  expect(within(screen.getByRole('region', { name: 'Para você ver' })).getByText('Botão maior')).toBeInTheDocument()
-  expect(within(screen.getByRole('region', { name: 'No ar' })).getByText('Visual premium em cinza')).toBeInTheDocument()
+  const onAcompanhar = vi.fn()
+  const { user } = montar({ posobra: { ...semLista(criarPosObraFixture()), historico }, estadoObra, onAcompanhar })
+  // Parada que só ele resolve: passa para "Com você", com o motivo e um botão.
+  const voce = screen.getByRole('region', { name: 'Com você' })
+  const cartao = await within(voce).findByRole('article', { name: 'Ligar a Z-API' })
+  expect(within(cartao).getByText('95%')).toBeInTheDocument()
+  expect(cartao).toHaveTextContent('Por que parou: o Atlas precisa de uma resposta ou de um clique seu.')
+  await user.click(within(cartao).getByRole('button', { name: 'Ver o que fazer' }))
+  expect(onAcompanhar).toHaveBeenCalled()
+  expect(within(screen.getByRole('region', { name: 'Com o Atlas' })).getByText('Ligar a Z-API (cópia)')).toBeInTheDocument()
+  expect(within(voce).getByText('Botão maior')).toBeInTheDocument()
+  expect(within(voce).getByText('2 coisas esperam você')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Já no ar: 1 mudança/ }))
+  expect(screen.getByText('Visual premium em cinza')).toBeInTheDocument()
   expect(screen.getAllByText('Ligar a Z-API')).toHaveLength(1)
-  expect(screen.queryByRole('region', { name: 'Mudanças em andamento' })).not.toBeInTheDocument()
   expect(screen.queryByText(/Pedido feito na Ajuda/)).not.toBeInTheDocument()
 })
 
@@ -235,7 +248,7 @@ test('quadro: mudança feita esperando o teste diz isso, sem barra nem "demorand
     { id: 'p005', nome: 'Ligar', titulo: 'Ligar a Z-API', data: '24/12 · feita, falta o teste', status: 'em-andamento' as const, fila: null, andamento: 'teste' as const },
   ]
   montar({ posobra: { ...semLista(criarPosObraFixture()), historico } })
-  const andando = screen.getByRole('region', { name: 'Andando' })
+  const andando = screen.getByRole('region', { name: 'Com o Atlas' })
   expect(await within(andando).findByText('Feita · falta o teste')).toBeInTheDocument()
   expect(within(andando).getByText(/Já está feita\. Falta o teste com dados reais/)).toBeInTheDocument()
   expect(within(andando).queryByRole('progressbar')).toBeNull()
@@ -257,16 +270,16 @@ test('"Pode fazer" travou: diz o motivo e o cliente destrava pelo app (tentar de
   expect(await screen.findByText(/Combinado! Comecei/)).toBeInTheDocument()
 })
 
-test('aprovar antes: mudança pronta mostra "Ver como ficou" e "Colocar no ar"; sem pronta, nada disso aparece', async () => {
+test('mudança pronta e testada: "Olhar antes" e "Publicar"', async () => {
   const posobra = semLista(criarPosObraFixture())
-  posobra.historico = async () => [{ id: 'p001', nome: 'Painel para computador', data: '27/11 · 120 min', status: 'para-conferir' }, { id: 'p002', nome: 'Outro', data: '27/11 · em andamento', status: 'em-andamento' }]
+  posobra.historico = async () => [{ id: 'p001', nome: 'Painel para computador', data: '27/11 · 120 min', status: 'para-conferir', prova: 'vista' }, { id: 'p002', nome: 'Outro', data: '27/11 · em andamento', status: 'em-andamento' }]
   const onVerTeste = vi.fn(async () => {})
   const onColocarNoAr = vi.fn(async () => {})
   const { user } = montar({ posobra, onVerTeste, onColocarNoAr })
-  expect(await screen.findByText('1 mudança pronta para você conferir')).toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Ver como ficou' }))
+  expect(await screen.findByRole('heading', { name: 'Publicar 1 mudança' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Olhar antes' }))
   expect(onVerTeste).toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Colocar no ar →' }))
+  await user.click(screen.getByRole('button', { name: 'Publicar' }))
   expect(onColocarNoAr).toHaveBeenCalled()
 })
 
@@ -274,7 +287,7 @@ test('aprovar antes: se não conseguir abrir a versão de teste, diz o motivo na
   const posobra = semLista(criarPosObraFixture())
   posobra.historico = async () => [{ id: 'p001', nome: 'Painel', data: '27/11 · 20 min', status: 'para-conferir' }]
   const { user } = montar({ posobra, onVerTeste: async () => { throw new Error('sem-teste') }, onColocarNoAr: async () => {} })
-  await user.click(await screen.findByRole('button', { name: 'Ver como ficou' }))
+  await user.click(await screen.findByRole('button', { name: 'Olhar antes' }))
   expect(await screen.findByRole('alert')).toBeInTheDocument()
 })
 
@@ -303,7 +316,7 @@ const posobraComFila = () => {
 test('cancelar o que está sendo feito: confirma dizendo o que acontece, cancela e a fila segue', async () => {
   const { posobra, chamadas } = posobraComFila()
   const { user } = montar({ posobra })
-  expect(await screen.findByText('Sendo feita')).toBeInTheDocument()
+  expect(await screen.findByRole('article', { name: 'Filtro por obra' })).toHaveTextContent('Construindo agora')
   expect(screen.getByText('Na fila')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Relatório do mês/ })).toBeNull() // no ar: nem cancelar nem descartar
   await user.click(screen.getByRole('button', { name: 'Cancelar Filtro por obra' }))
@@ -315,6 +328,7 @@ test('cancelar o que está sendo feito: confirma dizendo o que acontece, cancela
   await user.click(screen.getByRole('button', { name: 'Sim, cancelar' }))
   expect(await screen.findByText('Cancelado. O Atlas parou “Filtro por obra” e já começou o próximo pedido.')).toBeInTheDocument()
   expect(chamadas).toEqual(['cancelar p021'])
+  await user.click(screen.getByRole('button', { name: /Já no ar/ }))
   expect(screen.getByText('Cancelada')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Cancelar Filtro por obra' })).toBeNull()
 })
@@ -331,9 +345,10 @@ test('cancelar da fila: avisa que nada muda no sistema', async () => {
 test('descartar a pronta que se misturou com outras: explica o que fazer, sem termo técnico', async () => {
   const { posobra } = posobraComFila()
   const { user } = montar({ posobra })
-  await user.click(await screen.findByRole('button', { name: 'Descartar Hora extra no domingo' }))
+  await user.click(await screen.findByRole('button', { name: 'Ver: Hora extra no domingo' }))
+  await user.click(screen.getByRole('button', { name: 'Tirar esta mudança' }))
   expect(screen.getByRole('group', { name: /Confirmar/ })).toHaveTextContent('Ela não vai para o ar')
-  await user.click(screen.getByRole('button', { name: 'Sim, descartar' }))
+  await user.click(screen.getByRole('button', { name: 'Sim, tirar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('se misturou com outras')
 })
 
@@ -492,7 +507,8 @@ describe('"Não ficou assim" na mudança para conferir', () => {
   it('a pessoa conta o que ficou diferente e o Atlas ajusta a mesma mudança', async () => {
     const posobra = semLista(criarPosObraFixture())
     const { user } = montar({ posobra })
-    await user.click((await screen.findAllByRole('button', { name: 'Não ficou assim' })).find((b) => b.closest('.at-pos__hist')?.textContent?.includes('Relatório de comissão'))!)
+    await user.click(await screen.findByRole('button', { name: 'Ver: Relatório de comissão' }))
+    await user.click(screen.getByRole('button', { name: 'Não ficou assim' }))
     const caixa = screen.getByRole('region', { name: 'O que ficou diferente' })
     await user.type(within(caixa).getByRole('textbox'), 'o relatório não mostra a comissão do sábado')
     await user.click(within(caixa).getByRole('button', { name: /Ajustar esta mudança/ }))
@@ -505,7 +521,8 @@ describe('"Não ficou assim" na mudança para conferir', () => {
     const original = posobra.naoFicou!.bind(posobra)
     posobra.naoFicou = vi.fn(async (...a: Parameters<typeof original>) => { vezes++; if (vezes < 3) throw new Error('obra-na-nuvem'); return original(...a) })
     const { user } = montar({ posobra, nuvemTentarMs: 30 })
-    await user.click((await screen.findAllByRole('button', { name: 'Não ficou assim' })).find((b) => b.closest('.at-pos__hist')?.textContent?.includes('Relatório de comissão'))!)
+    await user.click(await screen.findByRole('button', { name: 'Ver: Relatório de comissão' }))
+    await user.click(screen.getByRole('button', { name: 'Não ficou assim' }))
     const caixa = screen.getByRole('region', { name: 'O que ficou diferente' })
     await user.type(within(caixa).getByRole('textbox'), 'não tenho acesso à conta de administrador')
     await user.click(within(caixa).getByRole('button', { name: /Ajustar esta mudança/ }))
@@ -542,6 +559,7 @@ test('enviar arquivo: programa é recusado com uma frase simples', async () => {
 describe('histórico com o pedido inteiro', () => {
   it('tocar no pedido mostra o texto inteiro e o que o Atlas combinou; tocar de novo fecha', async () => {
     const { user } = montar()
+    await user.click(await screen.findByRole('button', { name: /Já no ar: 2/ }))
     const item = await screen.findByRole('button', { name: /Cor do botão de marcar/ })
     expect(item).toHaveAttribute('aria-expanded', 'false')
     await user.click(item)
@@ -552,8 +570,9 @@ describe('histórico com o pedido inteiro', () => {
     expect(screen.queryByText(/quero o botão de marcar horário em verde/)).not.toBeInTheDocument()
   })
   it('"Não ficou assim" também aparece na mudança que já está no ar', async () => {
-    montar()
-    expect(await screen.findAllByRole('button', { name: 'Não ficou assim' })).toHaveLength(3)
+    const { user } = montar()
+    await user.click(await screen.findByRole('button', { name: /Já no ar: 2/ }))
+    expect(await screen.findAllByRole('button', { name: 'Não ficou assim' })).toHaveLength(2)
   })
 })
 
@@ -570,19 +589,31 @@ test('obra ainda trabalhando: o pedido entra na fila e a tela explica, sem erro'
 })
 
 // Proposta 3 (Luiz, 04/12/2026): "pronta" sempre diz se o Atlas conferiu de verdade.
-test('mudança pronta diz a prova: vista, com erro ou sem conferência; registro antigo (sem a informação) não inventa', async () => {
+// Luiz (26/12/2026 08h33): "Olhe com calma antes de publicar. E aí? O que o usuário precisa fazer?" Agora cada situação tem um passo.
+test('as prontas moram num cartão só, repetidas viram uma, e o passo é um botão: "Testar as N agora"', async () => {
   const posobra = semLista(criarPosObraFixture())
+  let testou = false
   posobra.historico = async () => [
     { id: 'p1', nome: 'Vista', data: '27/11', status: 'para-conferir', prova: 'vista' },
-    { id: 'p2', nome: 'Com erro', data: '27/11', status: 'para-conferir', prova: 'com-erro' },
-    { id: 'p3', nome: 'Sem prova', data: '27/11', status: 'para-conferir', prova: 'sem-prova' },
-    { id: 'p4', nome: 'Antiga', data: '27/11', status: 'para-conferir' },
+    { id: 'p5', nome: 'Ligar a Z-API', data: '24/11', status: 'para-conferir', prova: testou ? 'vista' : 'sem-prova' },
+    { id: 'p8', nome: 'Ligar a Z-API', data: '25/11', status: 'para-conferir', prova: 'vista' },
+    { id: 'p4', nome: 'Antiga', data: '27/11', status: 'para-conferir', ...(testou ? { prova: 'sem-prova' as const, tentouTestar: true, motivoTeste: 'sem-navegador' } : {}) },
   ]
-  montar({ posobra })
-  expect(await screen.findByText('O Atlas abriu o sistema com esta mudança e não achou erro.')).toBeInTheDocument()
-  expect(screen.getByText(/a tela mostrou erro/)).toBeInTheDocument()
-  expect(screen.getByText(/não conseguiu abrir o sistema para conferir/)).toBeInTheDocument()
-  expect(screen.getAllByText(/O Atlas (abriu|não conseguiu abrir) o sistema/)).toHaveLength(3)
+  posobra.testarProntas = vi.fn(async () => { testou = true; return { testando: 2 } })
+  const { user } = montar({ posobra, onColocarNoAr: async () => {} })
+  expect(await screen.findByRole('heading', { name: 'Publicar 3 mudanças' })).toBeInTheDocument()
+  const lista = screen.getByRole('list', { name: 'Mudanças prontas' })
+  expect(within(lista).getAllByText('Ligar a Z-API')).toHaveLength(1)
+  expect(within(lista).getAllByText('Falta testar')).toHaveLength(2)
+  await user.click(within(lista).getByRole('button', { name: 'Ver: Ligar a Z-API' }))
+  expect(within(lista).getByText(/Você pediu isto duas vezes/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Testar as 2 agora' }))
+  expect(posobra.testarProntas).toHaveBeenCalled()
+  // Não deu para testar: diz o motivo e o que fazer; nunca trava a publicação.
+  expect(await within(lista).findByText(/Instale o Google Chrome/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Testar de novo' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Publicar assim mesmo' })).toBeInTheDocument()
+  expect(screen.queryByText(/Olhe com calma/)).toBeNull()
 })
 
 // Proposta 4 (Luiz, 04/12/2026): mudança que trava não fica muda.
@@ -700,10 +731,18 @@ it('com a lista: "Mandar para a lista" põe o pedido na lista sem esperar o Clau
   const posobra = criarPosObraFixture()
   const user = userEvent.setup()
   render(<TemaProvider><PosObra obra={obra} posobra={posobra} licenca={criarLicencaFixture()} /></TemaProvider>)
+  await user.click(screen.getByRole('button', { name: 'Pedir uma mudança' }))
   await user.type(screen.getByLabelText(/Aperte e fale/), 'Logo no Entrar')
   await user.click(screen.getByRole('button', { name: 'Mandar para a lista' }))
   expect(await screen.findByText(/pode pedir o próximo/)).toBeInTheDocument()
   expect(screen.getByLabelText(/Aperte e fale/)).toHaveValue('')
   expect(await screen.findByRole('list', { name: 'Seus pedidos' })).toHaveTextContent('Logo no Entrar')
   expect(posobra.executados).toHaveLength(0)
+})
+
+test('vindo de um botão "pedir mudança", o formulário já abre', () => {
+  const onPedidoAberto = vi.fn()
+  montar({ fechado: true, abrirPedido: true, onPedidoAberto })
+  expect(screen.getByRole('textbox')).toBeInTheDocument()
+  expect(onPedidoAberto).toHaveBeenCalledTimes(1)
 })

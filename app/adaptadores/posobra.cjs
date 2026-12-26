@@ -203,6 +203,7 @@ function semMilestone(plan, n) {
 
 function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, prototipo = null, navegador = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), abrirSistema = null, telasDeHoje = null }) {
   const emUso = new Set()
+  const testando = new Set() // pasta: "Testar agora" em andamento
   const bloqueados = new Set() // pasta: o último pedido entendido foi bloqueado pela política (executar recusa)
 
   function pedidoValido(pasta, pedido) {
@@ -415,6 +416,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   /** Proposta 3 (04/12/2026): "pronta" diz se o Atlas CONFERIU. Vale a ÚLTIMA vez que o fiscal abriu o sistema rodando neste
    *  computador entre o pedido e o pronto: sem relatório = 'sem-prova'; passo que falhou ou erro na página = 'com-erro'; limpo = 'vista'. */
   function provaDaMudanca(pasta, h) {
+    if (h.testar) return 'conferindo' // "Testar agora": na vez, ou esperando a vez
     let pastas = []
     try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return provaDaConferencia(h) }
     const iso = (n) => `${n.slice(0, 13)}:${n.slice(14, 16)}:${n.slice(17, 19)}.${n.slice(20, 23)}Z`
@@ -444,7 +446,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   function provaDaConferencia(h) {
     const c = h.conferencia
     if (!c) return 'sem-prova'
-    if (c.turno === 'rodando') return 'conferindo'
+    if (c.turno === 'rodando' || c.turno === 'abrindo') return 'conferindo'
     return c.abriu === 'abriu' ? 'abriu' : c.abriu === 'com-erro' ? 'com-erro' : 'sem-prova'
   }
   const arquivoConferencia = (pasta, id) => caminhoSeguro(raiz, pasta, 'posobra', 'conferencia', `${id}.png`)
@@ -480,8 +482,26 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     if (construcao.linha.rodando(pasta)) return null
     const lista = atualizar(pasta)
     const t = agora().getTime()
+    // O que a pessoa mandou testar vem primeiro (qualquer idade, mesmo já conferida antes).
+    const pedida = lista.find((x) => x.status === 'para-conferir' && x.testar && ID_PEDIDO.test(String(x.id)))
+    if (pedida) return { lista, h: pedida }
     const h = [...lista].reverse().find((x) => x.status === 'para-conferir' && !x.conferencia && ID_PEDIDO.test(String(x.id)) && x.prontoEm && t - Date.parse(x.prontoEm) <= 2 * 3600_000 && t >= Date.parse(x.prontoEm) && provaDaMudanca(pasta, x) === 'sem-prova')
     return h ? { lista, h } : null
+  }
+  /** Testa as marcadas uma por vez: espera o fiscal da anterior terminar; a obra ocupada com outra coisa também espera a vez. */
+  function tocarTestes(pasta, lista) {
+    if (testando.has(pasta) || !lista.some((h) => h.status === 'para-conferir' && h.testar)) return
+    testando.add(pasta)
+    void (async () => {
+      try {
+        const limite = Date.now() + 3 * 3600_000
+        while (Date.now() < limite) {
+          const l = atualizar(pasta)
+          if (!l.some((h) => h.status === 'para-conferir' && h.testar)) return
+          if (construcao.linha.rodando(pasta) || emUso.has(pasta) || !(await this_.conferir(pasta))) await esperar(5000)
+        }
+      } catch { /* a próxima leitura da lista continua de onde parou */ } finally { testando.delete(pasta) }
+    })()
   }
   function gravarHistorico(pasta, pedidos) {
     garantirSubpasta(raiz, pasta, 'posobra')
@@ -497,6 +517,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (h.status === 'em-andamento' && !construcao.linha.rodando(pasta) && fim && fim.estado === 'parou' && fim.motivo === 'concluiu' && String(fim.fimEm) >= String(h.criadoEm)) { h.status = 'para-conferir'; h.prontoEm = String(fim.fimEm); mudou = true }
       // Conferência automática: o turno extra do fiscal terminou (ou nem chegou a rodar): fecha a janela da prova.
       const c = h.conferencia
+      if (c && c.turno === 'abrindo' && !emUso.has(pasta)) { c.turno = 'nao-rodou'; mudou = true } // o Atlas fechou no meio
       if (c && c.turno === 'rodando' && !construcao.linha.rodando(pasta)) {
         if (fim && fim.estado === 'parou' && String(fim.fimEm) >= String(c.em)) { c.turno = 'terminou'; c.ate = String(fim.fimEm); mudou = true }
         else if (agora().getTime() - Date.parse(c.em) > 5 * 60_000) { c.turno = 'nao-rodou'; mudou = true }
@@ -882,6 +903,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       pasta = String(pasta)
       pastaDaObra(raiz, pasta)
       const lista = atualizar(pasta)
+      tocarTestes(pasta, lista) // o Atlas fechou no meio dos testes: continua
       const plan = lerPlan(pasta)
       const atual = idAtual(pasta, lista, plan)
       const saida = lista.slice().reverse().map((h) => {
@@ -916,7 +938,9 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
             return andamento ? { pct, andamento } : { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * min)) * 60_000).toISOString() }
           })() : {}),
           ...(status === 'para-conferir' && printDaMudanca(pasta, h) ? { temPrint: true } : {}),
-          ...(status === 'para-conferir' ? { prova: provaDaMudanca(pasta, h) } : {}),
+          ...(status === 'para-conferir' ? { prova: provaDaMudanca(pasta, h), ...(h.conferencia && !['rodando', 'abrindo'].includes(h.conferencia.turno) ? { tentouTestar: true, ...(h.conferencia.motivo ? { motivoTeste: h.conferencia.motivo } : {}) } : {}) } : {}),
+          // "Com o Atlas" (Luiz, 26/12/2026 08h33): em que etapa está e se passou pelo desenho aprovado.
+          ...(andando && h.id === atual ? { etapa: /^- \[x\] Construir/im.test((blocoDoMilestone(plan, h.milestone) || {}).texto || '') ? 'testando' : 'construindo', desenhou: typeof h.previaReal === 'string' || Number.isInteger(h.desenho) } : {}),
           ...(!andando && typeof h.prontoEm === 'string' ? { prontoEm: h.prontoEm } : {}),
         }
       })
@@ -971,24 +995,41 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         const achado = mudancaSemConferencia(pasta)
         if (!achado) return false
         const { lista, h } = achado
-        h.conferencia = { em: agora().toISOString(), abriu: null, turno: null }
+        h.conferencia = { em: agora().toISOString(), abriu: null, turno: 'abrindo' }
+        const pedida = h.testar === true
+        delete h.testar
         gravarHistorico(pasta, lista) // marca ANTES: se o Atlas fechar no meio, não tenta de novo
         if (abrirSistema) {
           let r = null
           try { r = await abrirSistema(pasta) } catch { r = null }
           h.conferencia.abriu = r && ['abriu', 'com-erro', 'nao-abriu'].includes(r.estado) ? r.estado : 'nao-abriu'
+          if (h.conferencia.abriu !== 'abriu') h.conferencia.motivo = String((r && r.motivo) || 'nao-ligou').slice(0, 30)
           if (r && Buffer.isBuffer(r.print) && r.print.length >= 8 && r.print.length <= MAX_PRINT) {
             try { garantirSubpasta(raiz, pasta, 'posobra', 'conferencia'); gravarAtomico(arquivoConferencia(pasta, h.id), r.print) } catch { /* sem print: fica só o resultado */ }
           }
         }
+        h.conferencia.turno = null
         let lic = null
         try { lic = await licenca.verificar() } catch { lic = null }
         if (lic && lic.ok === true && Number.isInteger(h.milestone) && !construcao.linha.rodando(pasta)) {
-          try { construcao.linha.religar(pasta, { conferir: { milestone: h.milestone, pedido: h.id } }); h.conferencia.turno = 'rodando'; h.conferencia.em = agora().toISOString() } catch { h.conferencia.turno = null }
-        }
+          try { construcao.linha.religar(pasta, { conferir: { milestone: h.milestone, pedido: h.id } }); h.conferencia.turno = 'rodando'; h.conferencia.em = agora().toISOString() } catch (e) { h.conferencia.turno = null; h.conferencia.motivo = h.conferencia.motivo || String((e && e.message) || 'nao-ligou').slice(0, 30) }
+        } else if (pedida && !h.conferencia.motivo) h.conferencia.motivo = lic && lic.ok === true ? 'ocupada' : 'sem-licenca'
         gravarHistorico(pasta, lista)
         return true
       } finally { emUso.delete(pasta) }
+    },
+
+    /** "Testar as N agora" (Luiz, 26/12/2026 08h33: "E aí? O que o usuário precisa fazer?"). O Atlas testa, uma por vez, as que
+     *  ainda não têm prova. Volta na hora; o andamento aparece em `prova` ('conferindo') e o resultado no fim. */
+    async testarProntas(pasta) {
+      pasta = String(pasta)
+      pastaDaObra(raiz, pasta)
+      const lista = atualizar(pasta)
+      const falta = lista.filter((h) => h.status === 'para-conferir' && ID_PEDIDO.test(String(h.id)) && !['vista', 'conferindo'].includes(provaDaMudanca(pasta, h)))
+      for (const h of falta) { h.testar = true; delete h.conferencia }
+      if (falta.length) gravarHistorico(pasta, lista)
+      tocarTestes(pasta, lista)
+      return { testando: falta.length }
     },
 
     async cancelar(pasta, id) {

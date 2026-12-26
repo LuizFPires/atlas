@@ -90,6 +90,12 @@ export interface PedidoAnterior {
   temPrint?: boolean
   /** Proposta 3 (04/12/2026): a mudança pronta diz se o Atlas conferiu de verdade (o fiscal abriu o sistema neste computador). */
   prova?: ProvaMudanca
+  /** O Atlas já tentou testar esta mudança; `motivoTeste`: por que não deu (código). */
+  tentouTestar?: boolean
+  motivoTeste?: string
+  /** A que está sendo feita agora: em que etapa e se passou pelo desenho aprovado. */
+  etapa?: 'construindo' | 'testando'
+  desenhou?: boolean
   andamento?: AndamentoMudanca
   /** Proposta 5 (04/12/2026): na fila, a posição (1 = a próxima) e por volta de que horas começa (ISO). */
   posicao?: number
@@ -106,14 +112,6 @@ export const TEXTO_ANDAMENTO: Record<AndamentoMudanca, string> = {
   teste: 'Já está feita. Falta o teste com dados reais: se ele precisar de você, o Atlas mostra o que fazer na tela da obra.',
 }
 export type ProvaMudanca = 'vista' | 'com-erro' | 'sem-prova' | 'abriu' | 'conferindo'
-export const TEXTO_PROVA: Record<ProvaMudanca, string> = {
-  vista: 'O Atlas abriu o sistema com esta mudança e não achou erro.',
-  'com-erro': 'O Atlas abriu o sistema e a tela mostrou erro. Olhe com calma antes de publicar. Se não ficou bom, toque em “Não ficou assim”.',
-  'sem-prova': 'O Atlas não conseguiu abrir o sistema para conferir esta mudança. Olhe com calma antes de publicar.',
-  // Conferência automática (Luiz, 04/12/2026): o que o próprio Atlas viu, dito pelo nome certo.
-  abriu: 'O Atlas abriu o sistema neste computador e a tela inicial carregou. A mudança em si não foi conferida passo a passo: olhe com calma antes de publicar.',
-  conferindo: 'O Atlas está conferindo esta mudança agora, sozinho. Leva alguns minutos. Se quiser, espere terminar antes de publicar.',
-}
 
 export interface ResultadoExecucao { id: string; nome: string; /** Correção na fila: entra assim que a obra terminar a parte atual. */ naFila?: boolean }
 
@@ -145,6 +143,8 @@ export interface PontePosObra {
   cancelar?(pasta: string, id: string): Promise<{ ok: true; continuou: boolean }>
   /** "Ver como ficou" (03/12/2026): o print que o Atlas tirou do sistema com a mudança, neste computador. Sem print: null. */
   comoFicou?(pasta: string, id: string): Promise<{ imagem: string; celular: boolean } | null>
+  /** "Testar as N agora" (Luiz, 26/12/2026): o Atlas testa as prontas que ainda não têm prova, uma por vez. */
+  testarProntas?(pasta: string): Promise<{ testando: number }>
   /** Mudança pronta, ainda não publicada, sai da versão de teste. */
   descartar?(pasta: string, id: string): Promise<{ ok: true }>
   /** Publica agora o que já está pronto, sem esperar a fila; a obra volta sozinha ao ponto onde estava. */
