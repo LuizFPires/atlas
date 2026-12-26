@@ -77,6 +77,18 @@ function juntarNoAr(aqui, la) {
   return quando(aqui) > quando(la) ? aqui : la
 }
 const JUNTAR = { 'posobra/historico.json': juntarHistorico, '.atlas/diario.jsonl': juntarLinhas, '.atlas/consumo.jsonl': juntarLinhas, '.atlas/no-ar.json': juntarNoAr }
+/** posobra/fila.json, quando os dois lados mexeram desde a última cópia em comum: sai o que um dos dois tirou, entra o que um dos dois pôs. */
+function juntarFila(aqui, la, base) {
+  const ler = (t) => { try { const j = JSON.parse(t); return Array.isArray(j) ? j : null } catch { return null } }
+  const a = ler(aqui); const b = ler(la); const c = ler(base) || []
+  if (!a) return la
+  if (!b) return aqui
+  const id = (x) => JSON.stringify([x && x.criadoEm, x && x.pedido && x.pedido.texto])
+  const tem = (l) => new Set(l.map(id))
+  const ta = tem(a); const tb = tem(b); const tc = tem(c)
+  const fica = (k) => (tc.has(k) ? ta.has(k) && tb.has(k) : true)
+  return JSON.stringify([...b.filter((x) => fica(id(x))), ...a.filter((x) => !tb.has(id(x)) && fica(id(x)))]) + '\n'
+}
 /** Estes nunca são apagados daqui por faltarem lá: cada lado pode ter o que o outro nunca viu. */
 const nuncaApagar = (rel) => !!JUNTAR[rel] || rel.startsWith('.atlas/testes/') || rel.startsWith('posobra/pedidos/')
 
@@ -302,27 +314,44 @@ function criarEstadoDaObra({ rodarGit, agora = () => new Date() }) {
     /** O PLAN.md da main do GitHub que o computador já buscou (sem buscar de novo). null se não houver. */
     async planoRemoto(dir) { return tenta(dir, ['show', 'refs/remotes/origin/main:PLAN.md']) },
 
-    async trazer(dir) {
+    /** Luiz (26/12/2026 19h44, FIO): a cópia do GitHub era mais velha que a fila daqui e passou por cima dela (o pedido cancelado
+     *  voltou e o novo sumiu). Compara com a última cópia que este lado viu: só vale o que mudou LÁ. Sem essa marca, no computador,
+     *  arquivo escrito aqui depois da cópia que um computador guardou fica como está. */
+    async trazer(dir, lugar) {
       const ref = await buscar(dir)
       if (!ref || ref === lerMarca(dir)) return { ok: true, trouxe: 0 }
       let man = {}
       try { man = JSON.parse(await g(dir, ['show', `${ref}:${MANIFESTO}`])) } catch { man = {} }
       const la = (await g(dir, ['ls-tree', '-r', '--name-only', ref])).split('\n').filter((r) => permitido(r))
+      const marca = lerMarca(dir)
+      const daMarca = marca && /^[0-9a-f]{7,64}$/.test(String(marca)) ? await tenta(dir, ['ls-tree', '-r', '--name-only', marca]) : null
+      const naBase = daMarca === null ? null : new Set(daMarca.split('\n'))
+      const ler = async (commit, rel) => { const r = await rodarGit(['cat-file', 'blob', `${commit}:${rel}`], { cwd: dir }); return r.codigo === 0 ? String(r.saida || '') : null }
+      const noGit = new Set(((await tenta(dir, ['ls-files', '--', '.atlas', 'posobra'])) || '').split('\n').filter(Boolean)) // a troca de ramo muda a hora destes
+      const guardadoEm = Date.parse(man.em || '') || 0
+      const maisNovoAqui = (rel) => {
+        if (lugar !== 'computador' || man.de !== 'computador' || !guardadoEm || noGit.has(rel)) return false
+        try { return fs.statSync(path.join(dir, ...rel.split('/'))).mtimeMs > guardadoEm } catch { return false }
+      }
       let trouxe = 0
       for (const rel of la) {
         const r = await rodarGit(['cat-file', 'blob', `${ref}:${rel}`], { cwd: dir })
         if (r.codigo !== 0) continue
+        const base = naBase && naBase.has(rel) ? await ler(marca, rel) : null
+        if (base !== null && base === String(r.saida || '')) continue // lá não mudou: vale o que está aqui (até se saiu daqui)
+        if (!JUNTAR[rel] && maisNovoAqui(rel)) continue
         let txt = String(r.saida || '') // sem trim: o arquivo volta exatamente como foi guardado
         const alvo = path.join(dir, ...rel.split('/'))
         fs.mkdirSync(path.dirname(alvo), { recursive: true })
         let atual = null
         try { atual = fs.readFileSync(alvo, 'utf8') } catch { atual = null }
+        if (rel === 'posobra/fila.json' && atual !== null && base !== null && atual !== base) txt = juntarFila(atual, txt, base)
         if (atual !== null && atual !== txt && JUNTAR[rel]) txt = JUNTAR[rel](atual, txt)
         if (atual !== txt) { const tmp = `${alvo}.${process.pid}.tmp`; fs.writeFileSync(tmp, txt); fs.renameSync(tmp, alvo) }
         trouxe++
       }
       // Os testes da ideia nunca são apagados daqui: cada lado pode ter testes que o outro nunca viu (Luiz, 11/12/2026).
-      for (const rel of arquivosDoEstado(dir)) if (!la.includes(rel) && !nuncaApagar(rel)) { try { fs.rmSync(path.join(dir, ...rel.split('/'))) } catch { /* já foi */ } }
+      for (const rel of arquivosDoEstado(dir)) if (!la.includes(rel) && !nuncaApagar(rel) && !(naBase && !naBase.has(rel)) && !maisNovoAqui(rel)) { try { fs.rmSync(path.join(dir, ...rel.split('/'))) } catch { /* já foi */ } }
       gravarMarca(dir, ref)
       return { ok: true, trouxe, de: man.de === 'nuvem' ? 'nuvem' : 'computador', em: typeof man.em === 'string' ? man.em : null }
     },

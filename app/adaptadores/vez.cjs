@@ -114,7 +114,7 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
       // Falhou ao trazer: ainda não libera (a linha trabalharia num ponto velho); tenta de novo no minuto seguinte.
       if (r.pega && !r.semServidor && estado) {
         try {
-          await estado.trazer(dirDe(pasta))
+          await estado.trazer(dirDe(pasta), 'computador')
           const p = await estado.puxar(dirDe(pasta))
           // TALKIN (15/12/2026): a main daqui ficou para trás da do GitHub e não deu para trazer. Ligar agora faria a linha refazer
           // o que a nuvem já fez (e criar uma segunda versão por cima). Não libera; tenta de novo no minuto seguinte.

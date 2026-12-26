@@ -299,3 +299,44 @@ test('buscar a obra no GitHub junta o histórico: o teste feito aqui não some, 
   assert.equal(fs.readFileSync(path.join(pc, '.atlas', 'diario.jsonl'), 'utf8'), '{"em":"1"}\n{"em":"2"}\n')
   assert.ok(fs.existsSync(path.join(pc, 'posobra', 'pedidos', 'p011.md')))
 })
+
+// Luiz (26/12/2026 19h44, FIO): cancelou um pedido, mandou construir outro e atualizou o Atlas. Ao abrir, a cópia do GitHub (das
+// 19h39) passou por cima da fila: o cancelado voltou e o pedido novo sumiu.
+const item = (n) => ({ pedido: { tipo: 'mudar', texto: n }, criadoEm: `2026-12-26T0${n.length}:00:00.000Z` })
+const fila = (...n) => JSON.stringify(n.map(item)) + '\n'
+const textos = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'posobra', 'fila.json'), 'utf8')).map((x) => x.pedido.texto)
+for (const marca of ['perdida', 'de antes']) test(`reabrir o Atlas com a cópia do GitHub mais velha que a fila daqui (marca ${marca}): a fila daqui fica`, async () => {
+  const { pc } = montar()
+  let t = Date.now() - 600_000
+  const e = criarEstadoDaObra({ rodarGit, agora: () => new Date(t) })
+  escrever(pc, 'posobra/fila.json', fila('cancelado')); escrever(pc, '.atlas/pausa-publicar.json', '{}')
+  await e.guardar(pc, 'computador')
+  const antes = fs.readFileSync(path.join(pc, '.atlas', 'estado-visto.json'), 'utf8')
+  t += 60_000; escrever(pc, '.atlas/modo.json', '{"a":1}'); await e.guardar(pc, 'computador')
+  escrever(pc, 'posobra/fila.json', fila('novo')); escrever(pc, '.atlas/publicar.json', '{"x":1}')
+  if (marca === 'perdida') fs.rmSync(path.join(pc, '.atlas', 'estado-visto.json'))
+  else { fs.writeFileSync(path.join(pc, '.atlas', 'estado-visto.json'), antes); fs.rmSync(path.join(pc, '.atlas', 'pausa-publicar.json')) }
+  await e.trazer(pc, 'computador')
+  assert.deepEqual(textos(pc), ['novo'])
+  assert.ok(fs.existsSync(path.join(pc, '.atlas', 'publicar.json')), 'o que nasceu aqui depois da cópia não é apagado')
+  if (marca === 'de antes') assert.equal(fs.existsSync(path.join(pc, '.atlas', 'pausa-publicar.json')), false, 'o que saiu daqui não volta')
+})
+
+test('a nuvem tirou um pedido da fila e aqui entrou outro: ficam as duas mudanças', async () => {
+  const { pc, nuvem } = montar()
+  const e = criarEstadoDaObra({ rodarGit })
+  escrever(pc, 'posobra/fila.json', fila('feito', 'espera')); await e.guardar(pc, 'computador')
+  await e.trazer(nuvem); escrever(nuvem, 'posobra/fila.json', fila('espera')); await e.guardar(nuvem, 'nuvem')
+  escrever(pc, 'posobra/fila.json', fila('feito', 'espera', 'novo'))
+  await e.trazer(pc, 'computador')
+  assert.deepEqual(textos(pc), ['espera', 'novo'])
+})
+
+test('outro computador guardou depois: a fila velha daqui dá lugar à dele', async () => {
+  const { pc, nuvem: outro } = montar()
+  const e = criarEstadoDaObra({ rodarGit, agora: () => new Date(Date.now() + 60_000) })
+  escrever(pc, 'posobra/fila.json', fila('velho')); await e.guardar(pc, 'computador')
+  await e.trazer(outro, 'computador'); escrever(outro, 'posobra/fila.json', fila('novo')); await e.guardar(outro, 'computador')
+  await e.trazer(pc, 'computador')
+  assert.deepEqual(textos(pc), ['novo'])
+})
