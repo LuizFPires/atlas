@@ -214,7 +214,7 @@ function respostaDoTeste(fala) {
   return { resposta: cortarNaPalavra(linhas.join(' ').replace(/[*_`#]+/g, '').replace(/\s+/g, ' ').trim(), 700), veredito }
 }
 
-const REGRA_FOTO = 2 // muda quando as fotos melhoram: o Atlas refaz, uma vez, o que tinha saído como desenho
+const REGRA_FOTO = 3 // muda quando as fotos melhoram: o Atlas refaz, uma vez, o que tinha saído como desenho
 function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, rodarBuild = null, ritmoMs = 10_000, prototipo = null, navegador = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), abrirSistema = null, telasDeHoje = null }) {
   const emUso = new Set()
   const escolha = git ? require('./versao-escolhida.cjs').criarVersaoEscolhida({ git, autor: () => autorGit(autor()), rodarBuild }) : null
@@ -306,7 +306,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const naPorta = (u) => { try { const v = new URL(u); return new URL(v.pathname + v.search + v.hash, lugar.url).href } catch { return lugar.url } }
       const anterior = m ? { telas: m.telas.map((t) => { const r = t.roteiro; return { ...t, roteiro: { ...r, url: naPorta(r.url), passos: (r.passos || []).map((x) => (x.ir ? { ir: naPorta(x.ir) } : x)) } } }), ler: (id, n) => { try { const b = fs.readFileSync(arquivoDaTela(pasta, ant, id, n)); return n.endsWith('.png') ? b : b.toString('utf8') } catch { return null } } } : null
       const r = await desenharTelas({
-        perguntar: (instr, o) => disparo.perguntar(pasta, instr, o), navegador, lugar, pedido: montarPedidoPosObra(p),
+        perguntar: (instr, o) => disparo.perguntar(pasta, instr, { permitirGit: true, ...o }), navegador, lugar, pedido: montarPedidoPosObra(p),
         combinado: blocoDoCliente(plano && typeof plano === 'object' ? [umaLinha(plano.entendi, 400), ...(Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((x) => umaLinha(x, 200))].filter(Boolean).join('\n') : '', '(sem plano)'),
         anterior, ajustes: refazer ? ajustes : null, ajusteGeral: geral, agora, aoAndar, ferramentas: { extrairJson, roteiroDoTexto, trocasDoTexto, htmlComoDado, blocoDoCliente, umaLinha },
       })
@@ -580,19 +580,24 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
 
   /** Quanto da revisão em andamento já foi feito: as tarefas marcadas no milestone dela e o tempo contra o estimado. Nunca 100 antes de
    *  terminar (o "pronto" é a linha concluir) e nunca 0 depois de começar. */
-  /** Hora (ms) do último evento em <obra>/.canteiro/eventos.jsonl (só o fim do arquivo é lido), ou null sem diário. */
-  function ultimoMovimento(pasta) {
+  /** Tempo de TRABALHO desde `desde` (ms), pelo diário de eventos da obra: um buraco de mais de 10 min é obra parada e vale só 2 min.
+   *  Luiz (FIO, 26/12/2026 16h17): 1h30 parada contava como trabalho e o pedido aparecia em 38% com 5 minutos de obra.
+   *  null = sem diário de eventos (vale o relógio). */
+  function tempoDeTrabalho(pasta, desde, agoraMs) {
     let fd = null
     try {
-      const arq = caminhoSeguro(raiz, pasta, '.canteiro', 'eventos.jsonl')
-      fd = fs.openSync(arq, 'r')
+      fd = fs.openSync(caminhoSeguro(raiz, pasta, '.canteiro', 'eventos.jsonl'), 'r')
       const tam = fs.fstatSync(fd).size
-      const n = Math.min(tam, 8192)
+      const n = Math.min(tam, 4_000_000)
       const buf = Buffer.alloc(n)
       fs.readSync(fd, buf, 0, n, tam - n)
-      const linhas = buf.toString('utf8').trim().split(/\r?\n/).reverse()
-      for (const l of linhas) { try { const t = JSON.parse(l).ts; if (Number.isFinite(t)) return t } catch { /* linha cortada */ } }
-      return null
+      const ts = []
+      for (const m of buf.toString('utf8').matchAll(/"ts":\s*(\d{12,14})/g)) ts.push(Number(m[1]))
+      if (!ts.length) return null
+      const marcos = [desde, ...ts.filter((t) => t > desde && t <= agoraMs).sort((a, b) => a - b), agoraMs]
+      let soma = 0
+      for (let k = 1; k < marcos.length; k++) { const d = marcos[k] - marcos[k - 1]; soma += d > 10 * 60_000 ? 2 * 60_000 : d }
+      return soma
     } catch { return null } finally { if (fd !== null) try { fs.closeSync(fd) } catch { /* já fechado */ } }
   }
   function pctEmAndamento(pasta, h, agoraMs) {
@@ -610,11 +615,11 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       }
     } catch { tarefas = 0 }
     const est = Math.max(1, Number(h.minutos) || 20) * 60_000
-    // Luiz (25/12/2026, FIO): "Parada · 15%" virava 17% com ninguém trabalhando. Com o diário de eventos da obra, o relógio só conta
-    // até 2 minutos depois do último movimento da equipe.
-    const ultimo = ultimoMovimento(pasta)
-    const ate = ultimo === null ? agoraMs : Math.min(agoraMs, ultimo + 2 * 60_000)
-    const tempo = Math.max(0, ate - Date.parse(h.criadoEm)) / est * 100
+    // Luiz (25/12/2026, FIO): "Parada · 15%" virava 17% com ninguém trabalhando. Com o diário de eventos da obra, só conta
+    // o tempo em que a equipe se mexeu.
+    const criado = Date.parse(h.criadoEm)
+    const trabalho = tempoDeTrabalho(pasta, criado, agoraMs)
+    const tempo = Math.max(0, trabalho ?? agoraMs - criado) / est * 100
     return Math.round(Math.min(95, Math.max(1, tarefas, Number.isFinite(tempo) ? tempo : 0)))
   }
 
@@ -986,7 +991,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
             const fim = construcao.linha.ultimoFim(pasta)
             const parou = !construcao.linha.rodando(pasta) && fim && fim.estado === 'parou' && fim.motivo !== 'concluiu' && String(fim.fimEm) >= String(h.criadoEm)
             const min = Number(h.minutos) || 20
-            const andamento = parou ? (fim.motivo === 'cota' ? 'cota' : 'parada') : agora().getTime() - Date.parse(h.criadoEm) > 2 * min * 60_000 ? 'demorando' : null
+            const andamento = parou ? (fim.motivo === 'cota' ? 'cota' : 'parada') : (tempoDeTrabalho(pasta, Date.parse(h.criadoEm), agora().getTime()) ?? agora().getTime() - Date.parse(h.criadoEm)) > 2 * min * 60_000 ? 'demorando' : null
             return andamento ? { pct, andamento } : { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * min)) * 60_000).toISOString() }
           })() : {}),
           ...(status === 'para-conferir' && printDaMudanca(pasta, h) ? { temPrint: true } : {}),

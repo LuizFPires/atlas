@@ -97,7 +97,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
   }
   const construir = (id: string) => agir(async () => {
     const r = await posobra.construirSemVer!(pasta, id)
-    setRecado(r.construindo ? 'A mudança foi para a obra. O Atlas avisa quando ficar pronta para você conferir.' : 'Combinado: assim que o Atlas entender o pedido, ele já começa a construir.')
+    setRecado(r.construindo ? 'Combinado: o Atlas vai construir. Acompanhe em “Com o Atlas”, nesta tela. Se ele estiver ocupado, o pedido espera a vez e começa sozinho.' : 'Combinado: assim que o Atlas entender o pedido, ele já começa a construir.')
     if (r.construindo) onImplementou?.(1)
   }, () => setAberto(null))
   const tirar = (id: string) => agir(() => posobra.tirarPedido!(pasta, id), () => setAberto(null))

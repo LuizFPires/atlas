@@ -110,6 +110,16 @@ function presoEmOcorrencia(dir, t, { parcial = false } = {}) {
   if (horas.length === travam.length) return { tipo: 'esperar', ate: Math.max(...horas), servico: String(travam[0].servico || 'o serviço').slice(0, 40) }
   return null
 }
+/** Luiz (FIO, 26/12/2026 14h46): uma etapa esperava uma ação dele e segurou o pedido novo, que não dependia dela. Devolve a 1ª etapa
+ *  que falta e que nenhuma ocorrência aberta segura; só quando o que falta da pessoa está numa ocorrência. null = não há como seguir. */
+function etapaLivre(dir) {
+  const d = lerJson(path.join(dir, 'docs', 'ocorrencias.json'))
+  const abertas = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === 'aberta' && Array.isArray(o.bloqueia)) : []
+  const presos = new Set(abertas.flatMap((o) => o.bloqueia.map((b) => /^\s*M(\d+)\b/i.exec(String(b))).filter(Boolean).map((x) => Number(x[1]))))
+  const pendentes = etapasDoPlan(dir).filter((m) => m.total > m.feitas).map((m) => m.n)
+  const esperaPessoa = abertas.some((o) => typeof o.pessoa === 'string' && o.pessoa.trim() && o.bloqueia.some((b) => pendentes.includes(Number((/^\s*M(\d+)\b/i.exec(String(b)) || [])[1]))))
+  return esperaPessoa ? pendentes.find((n) => !presos.has(n)) ?? null : null
+}
 const SEGUIR_EM_MS = 10_000 // 02/12/2026: era 1 min; o main também chama o vigia logo depois do fim do turno (aoFim da construção)
 // Economia de tokens (24/11/2026, obra do Guilherme: 65 religadas). Religar só com avanço ou motivo novo:
 //  - turno religado sozinho que terminou sem tarefa, commit, etapa ou PR novo: espera 5 min e tenta UMA vez mais; no segundo
@@ -279,6 +289,23 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     }
     if (l.estado !== 'parou' || !VIGIADOS.has(l.motivo) || pctDoPlan(dir) >= 100) { if (v && l.motivo !== l.motivoVisto) zerar(pasta); return }
     const fim = String(l.fimEm || '')
+    // Uma etapa espera a pessoa e outra não depende dela: segue com a outra, uma vez por avanço. O que ela precisa fazer continua no livro.
+    if (l.motivo === 'precisa-voce' && !(Array.isArray(l.opcoes) && l.opcoes.length) && !/\?/.test(String(l.fala || ''))
+      && (lerJson(path.join(dir, '.atlas', 'estado.json')) || {}).pausada !== true && (lerJson(path.join(dir, '.atlas', 'modo.json')) || {}).modo === 'automatico') {
+      const livre = etapaLivre(dir)
+      const arqLivre = path.join(dir, '.atlas', 'etapa-livre.json')
+      const marca = livre === null ? '' : `${livre}|${JSON.stringify(etapasDoPlan(dir).map((m) => [m.n, m.feitas]))}`
+      if (livre !== null && (lerJson(arqLivre) || {}).marca !== marca && !(await falta(pasta))) {
+        try {
+          await garantirKit(pasta)
+          construcao.linha.religar(pasta, { seguir: livre })
+          gravarAtomico(arqLivre, JSON.stringify({ marca, em: new Date(t).toISOString() }) + '\n')
+          zerar(pasta)
+          anotar(pasta, 'retomada', `Uma parte espera você. Enquanto isso, a obra seguiu com a etapa ${livre}, que não depende dela.`)
+          return
+        } catch (e) { if (e && e.message === 'ja-rodando') return /* outro erro: mostra o pedido, como antes */ }
+      }
+    }
     if (v && v.situacao === 'precisa-voce') return
     // Esperando a pessoa: pede na hora, com o que a linha disse (tentar de novo sozinho não resolve).
     if (l.motivo === 'precisa-voce') {

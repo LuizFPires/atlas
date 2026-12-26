@@ -5774,6 +5774,15 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		};
 		return null;
 	}
+	/** Luiz (FIO, 26/12/2026 14h46): uma etapa esperava uma ação dele e segurou o pedido novo, que não dependia dela. Devolve a 1ª etapa
+	*  que falta e que nenhuma ocorrência aberta segura; só quando o que falta da pessoa está numa ocorrência. null = não há como seguir. */
+	function etapaLivre(dir) {
+		const d = lerJson(path.join(dir, "docs", "ocorrencias.json"));
+		const abertas = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === "aberta" && Array.isArray(o.bloqueia)) : [];
+		const presos = new Set(abertas.flatMap((o) => o.bloqueia.map((b) => /^\s*M(\d+)\b/i.exec(String(b))).filter(Boolean).map((x) => Number(x[1]))));
+		const pendentes = etapasDoPlan(dir).filter((m) => m.total > m.feitas).map((m) => m.n);
+		return abertas.some((o) => typeof o.pessoa === "string" && o.pessoa.trim() && o.bloqueia.some((b) => pendentes.includes(Number((/^\s*M(\d+)\b/i.exec(String(b)) || [])[1])))) ? pendentes.find((n) => !presos.has(n)) ?? null : null;
+	}
 	const SEGUIR_EM_MS = 1e4;
 	const ESPERA_SEM_AVANCO_MS = 3e5;
 	const MAX_SEM_AVANCO = 2;
@@ -6015,6 +6024,24 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				return;
 			}
 			const fim = String(l.fimEm || "");
+			if (l.motivo === "precisa-voce" && !(Array.isArray(l.opcoes) && l.opcoes.length) && !/\?/.test(String(l.fala || "")) && (lerJson(path.join(dir, ".atlas", "estado.json")) || {}).pausada !== true && (lerJson(path.join(dir, ".atlas", "modo.json")) || {}).modo === "automatico") {
+				const livre = etapaLivre(dir);
+				const arqLivre = path.join(dir, ".atlas", "etapa-livre.json");
+				const marca = livre === null ? "" : `${livre}|${JSON.stringify(etapasDoPlan(dir).map((m) => [m.n, m.feitas]))}`;
+				if (livre !== null && (lerJson(arqLivre) || {}).marca !== marca && !await falta(pasta)) try {
+					await garantirKit(pasta);
+					construcao.linha.religar(pasta, { seguir: livre });
+					gravarAtomico(arqLivre, JSON.stringify({
+						marca,
+						em: new Date(t).toISOString()
+					}) + "\n");
+					zerar(pasta);
+					anotar(pasta, "retomada", `Uma parte espera você. Enquanto isso, a obra seguiu com a etapa ${livre}, que não depende dela.`);
+					return;
+				} catch (e) {
+					if (e && e.message === "ja-rodando") return;
+				}
+			}
 			if (v && v.situacao === "precisa-voce") return;
 			if (l.motivo === "precisa-voce") {
 				const semOpcoes = String(l.fala || "").split(/\r?\n/).filter((x) => !/^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)).join("\n");
@@ -7297,7 +7324,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			} catch {}
 		};
 		/** Liga a linha de produção na pasta da obra (a skill /construir retoma do ponto em que o PLAN parou). */
-		function religar(pasta, { nova = false, decisao = null, conferir = null } = {}) {
+		function religar(pasta, { nova = false, decisao = null, conferir = null, seguir = null } = {}) {
 			const cwd = pastaDaObra(raiz, pasta);
 			if (linhas.has(pasta)) return;
 			if (ocupadoPorOutra(pasta)) throw new Error("ja-rodando");
@@ -7417,7 +7444,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			}
 			const conf = conferir && Number.isInteger(conferir.milestone) && conferir.milestone > 0 && conferir.milestone < 1e3 && /^p\d{3,4}$/.test(String(conferir.pedido)) ? conferir : null;
 			const pedidoConferir = conf ? [`/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.`, "Este turno é só o teste desta mudança: não responda sobre outros passos pendentes da obra e não faça perguntas nem dê opções. Termine com até 4 frases simples, para quem não programa, dizendo o que foi testado e o que aconteceu, e numa linha sozinha o resultado: \"TESTE: FUNCIONOU\", \"TESTE: QUEBRADO\" ou \"TESTE: SO-NO-AR\" (só dá para provar com o sistema no ar ou com uma mensagem de verdade; diga nas frases o que o dono faz para ver)."].join("\n") : null;
-			const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, " ").slice(0, 200)}". Siga com essa escolha.` : "/construir";
+			const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, " ").slice(0, 200)}". Siga com essa escolha.` : Number.isInteger(seguir) ? `/construir Uma etapa anterior espera uma ação do cliente (está no livro de ocorrências): não espere por ela e não peça de novo. Construa agora o Milestone ${seguir}, que não depende dela.` : "/construir";
 			const r = iniciarFluxo(args, {
 				cwd,
 				env,

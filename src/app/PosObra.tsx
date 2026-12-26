@@ -189,6 +189,12 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     const t = setInterval(ler, listaAndando ? 4000 : 16000)
     return () => { clearTimeout(t0); clearInterval(t) }
   }, [posobra, obra.pasta, versaoLista, listaAndando])
+  // Luiz (FIO, 26/12/2026 14h39): um pedido saiu da lista (foi construir, pela tela ou pelo celular): lê de novo as mudanças na
+  // hora. Sem isso, com tudo no ar, nada relia o histórico e o pedido sumia até sair da tela e voltar.
+  const idsDaLista = listaItens.map((x) => x.id).join(',')
+  useEffect(() => {
+    posobra.historico(obra.pasta).then((h) => { if (vivo.current) setHistorico(h) }, () => {})
+  }, [posobra, obra.pasta, idsDaLista, versaoLista])
   // Luiz (24/12/2026): com pedido andando, a % e a previsão do cartão Em andamento se atualizam sozinhas.
   const temAndando = historico.some((h) => h.status === 'em-andamento' || h.prova === 'conferindo')
   const [parada, setParada] = useState<ParadaExplicada | null>(null)

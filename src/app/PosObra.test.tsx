@@ -781,3 +781,23 @@ test('vindo de um botão "pedir mudança", o formulário já abre', () => {
   expect(screen.getByRole('textbox')).toBeInTheDocument()
   expect(onPedidoAberto).toHaveBeenCalledTimes(1)
 })
+
+// Luiz (FIO, 26/12/2026 14h39): clicou em "Construir sem ver as telas", o pedido saiu da lista e sumiu da tela. "Onde eu acompanho?"
+test('Construir sem ver as telas: o pedido reaparece na hora em "Com o Atlas", na fila, sem sair da tela', async () => {
+  const p = criarPosObraFixture()
+  const it = await p.adicionarPedido!('obra', { tipo: 'mudar', texto: 'Trocar a cor do botão', prints: [] })
+  const naFila = { id: 'f1', nome: 'Trocar a cor do botão', data: 'hoje · na fila', status: 'em-andamento', fila: 'fila', posicao: 1, podeCancelar: true, podeDescartar: false } as Awaited<ReturnType<typeof p.historico>>[number]
+  let foi = false
+  p.historico = async () => (foi ? [naFila] : [])
+  const lista = p.listaPedidos!; const ver = p.verPedido! // no meio do desenho, como estava no FIO
+  p.listaPedidos = async (x) => (await lista(x)).map((i) => ({ ...i, estado: 'desenhando' as const }))
+  p.verPedido = async (x, id) => ({ ...(await ver(x, id)), estado: 'desenhando' as const, previa: null })
+  const original = p.construirSemVer!
+  p.construirSemVer = async (a, b) => { const r = await original(a, b); foi = true; return r }
+  render(<TemaProvider><PosObra obra={obra} posobra={p} licenca={criarLicencaFixture()} arquivos={criarArquivosFixture()} /></TemaProvider>)
+  const lado = await screen.findByRole('region', { name: 'Com o Atlas' })
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(it.titulo) }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Construir sem ver as telas' }))
+  expect(await within(lado).findByText(/Trocar a cor do botão/)).toBeInTheDocument()
+  expect(within(lado).getByText(/na fila/i)).toBeInTheDocument()
+})
