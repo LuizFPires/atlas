@@ -327,6 +327,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   },
   ocorrencias: {
     ler: (pasta) => chamar('atlas:ocorrencias:ler', String(pasta)),
+    paraVoce: (pasta) => chamar('atlas:ocorrencias:paraVoce', String(pasta)),
     avisar: (pasta, id) => chamar('atlas:ocorrencias:avisar', String(pasta), Number(id)),
     // a chave (se houver) só vai ao processo principal, que a entrega ao cofre; nunca a arquivo.
     resolver: (pasta, id, segredo, arquivos) => chamar('atlas:ocorrencias:resolver', String(pasta), Number(id), segredo === undefined || segredo === null ? undefined : String(segredo), Array.isArray(arquivos) ? arquivos.map(String).slice(0, 10) : undefined),

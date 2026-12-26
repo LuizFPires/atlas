@@ -41,11 +41,16 @@ export interface Ocorrencia {
   receita?: { gateway: 'asaas' | 'stripe'; modo: 'teste' | 'real'; jaLigada: boolean }
 }
 
+/** O que espera o dono, em passos de leigo. `comChave`: pede uma chave, então abre a tela do passo a passo. */
+export interface EsperaVoce { id: number; passos: string[]; comChave: boolean }
+
 export interface AvisoEnviado { celular: boolean; email: boolean }
 
 export interface PonteOcorrencias {
   /** A ocorrência aberta que exige o cliente nesta obra; null se não há. */
   ler(pasta: string): Promise<Ocorrencia | null>
+  /** Tudo o que espera o dono, mesmo com a obra trabalhando em outra parte (Atlas antigo: não existe). */
+  paraVoce?(pasta: string): Promise<EsperaVoce[]>
   /** Manda o passo a passo ao celular e ao e-mail (uma vez por ocorrência; repetir não manda de novo). */
   avisar(pasta: string, id: number): Promise<AvisoEnviado>
   /** O cliente fez: fecha a ocorrência (`resolver` do kit) e a obra continua. A chave, se houver, vai direto ao cofre. */

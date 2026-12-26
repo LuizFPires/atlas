@@ -190,7 +190,7 @@ async function encolherPrint(src: string, largura: number): Promise<string> {
 export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
   plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
-  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[]; terminaEm?: string; temPrint?: boolean; /** Proposta 3: o Atlas conferiu de verdade? */ prova?: 'vista' | 'com-erro' | 'sem-prova' | 'abriu' | 'conferindo'; /** Já tentou testar; por que não deu (código). */ tentouTestar?: boolean; motivoTeste?: string; respostaTeste?: string; etapa?: 'construindo' | 'testando'; desenhou?: boolean; /** Proposta 4: travou? */ andamento?: 'demorando' | 'parada' | 'cota' | 'teste'; /** Proposta 5: fila visível. */ posicao?: number; comecaEm?: string }[]
+  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[]; terminaEm?: string; temPrint?: boolean; /** Proposta 3: o Atlas conferiu de verdade? */ prova?: 'vista' | 'com-erro' | 'sem-prova' | 'abriu' | 'conferindo'; /** Já tentou testar; por que não deu (código). */ tentouTestar?: boolean; motivoTeste?: string; respostaTeste?: string; etapa?: 'construindo' | 'testando'; desenhou?: boolean; /** Proposta 4: travou? */ andamento?: 'demorando' | 'parada' | 'cota' | 'teste' | 'publicar'; /** Proposta 5: fila visível. */ posicao?: number; comecaEm?: string }[]
   /** O print de "como ficou" desta mudança (id) já está no visor do celular (03/12/2026). */
   comoFicou?: string
   /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
@@ -785,7 +785,10 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
               throw t ? new ErroLeigo(t) : e
             }
           }
-          else { if (!p.noAr || p.noAr.indisponivel) throw new ErroLeigo(ATUALIZE); if (ped.dados.acao === 'corrigir') await p.noAr.corrigir(o.pasta); else await p.noAr.iniciar(o.pasta, String(ped.dados.nome ?? '')) }
+          else { if (!p.noAr || p.noAr.indisponivel) throw new ErroLeigo(ATUALIZE); if (ped.dados.acao === 'corrigir') await p.noAr.corrigir(o.pasta); 
+            // Já publicada: publica só o que está pronto e devolve a obra (nunca o que está pela metade).
+            else if (p.posobra?.publicarAgora && (await p.noAr.estado(o.pasta).catch(() => null))?.fase === 'noar') await p.posobra.publicarAgora(o.pasta, String(ped.dados.nome || o.nome))
+            else await p.noAr.iniciar(o.pasta, String(ped.dados.nome ?? '')) }
         } catch (e) {
           if (e instanceof Error && ERRO_NO_AR[e.message]) throw new ErroLeigo(ERRO_NO_AR[e.message])
           if (e instanceof ErroLeigo) throw e

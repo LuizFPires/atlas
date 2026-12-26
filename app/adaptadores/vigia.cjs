@@ -129,7 +129,7 @@ const ESPERA_SEM_AVANCO_MS = 5 * 60_000
 const MAX_SEM_AVANCO = 2
 const MOTIVO_SEM_AVANCO = 'A obra terminou dois turnos seguidos sem avançar. Para não gastar sua cota à toa, o Atlas parou de religar sozinho.'
 
-function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new Date(), aoPrecisar = () => {}, diario = null, diagnosticar = null, preCondicoes = null, fila = null, comecarDaFila = null, correcoes = null, conferencia = null }) {
+function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new Date(), aoPrecisar = () => {}, diario = null, diagnosticar = null, preCondicoes = null, fila = null, comecarDaFila = null, correcoes = null, conferencia = null, devolver = null }) {
   /** O que falta para valer a pena religar (internet, Claude, disco). null = pode. Nunca lança. */
   const falta = async (pasta) => {
     if (!preCondicoes) return null
@@ -167,6 +167,11 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
     const v = ler(pasta)
     const t = agora().getTime()
     if (!l || typeof l !== 'object') return
+    // Publicou e a obra não voltou para onde estava (FIO, 26/12/2026 18h17): tenta a cada minuto, em vez de só ao abrir o Atlas.
+    if (devolver && require('node:fs').existsSync(path.join(dir, '.atlas', 'pausa-publicar.json'))) {
+      try { const r = await devolver(pasta); if (r && r.ok && !r.nada) anotar(pasta, 'retomada', 'Depois de publicar, a obra voltou para onde estava.') } catch { /* tenta no minuto seguinte */ }
+      return
+    }
     // Escolha do cliente feita com um turno rodando (painel.decidir): assim que a linha para, religa com ela, na hora.
     const arqDecisao = path.join(dir, '.atlas', 'decisao-pendente.json')
     const pendente = lerJson(arqDecisao)

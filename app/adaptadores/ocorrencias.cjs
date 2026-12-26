@@ -161,6 +161,16 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date(), 
       return null
     },
 
+    /** Tudo o que espera o dono (com o passo a passo de leigo), mesmo com a obra trabalhando em outra parte. A que se resolve publicando
+     *  tem cartão próprio ("falta publicar", posobra.historico) e a técnica, sem passo de leigo, não vira pedido. */
+    async paraVoce(pasta) {
+      const d = lerLivro(pasta)
+      if (!d) return []
+      return d.ocorrencias.filter((o) => exigeCliente(o) && !(o.destino === 'atlas' && /public/i.test(`${str(o.motivo)} ${str(o.pessoa)}`)))
+        .map((o) => ({ o, t: ocorrenciaDoKit(o) })).filter(({ t }) => t && !t.semPasso && t.passos.length).slice(0, 5)
+        .map(({ o, t }) => ({ id: o.id, passos: t.passos.map((p) => p.titulo), comChave: !!(t.campo || receitaDaParada(o)) }))
+    },
+
     async avisar(pasta, id) {
       const { o } = achar(pasta, id)
       const t = ocorrenciaDoKit(o)
@@ -247,7 +257,7 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date(), 
       const d = lerLivro(pasta)
       // FIO do Luiz (09/12/2026): "entrega em produção travada" também se resolve quando o dono publica pelo Atlas. O sistema
       // está no ar: os consertos são testados nele, sem a obra publicar nada.
-      const alvo = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === 'aberta' && (VERCEL_DO_ATLAS(o) || RE_ENTREGA_TRAVADA.test(str(o.motivo)))) : []
+      const alvo = d && Array.isArray(d.ocorrencias) ? d.ocorrencias.filter((o) => o && o.status === 'aberta' && (VERCEL_DO_ATLAS(o) || RE_ENTREGA_TRAVADA.test(str(o.motivo)) || (o.destino === 'atlas' && /public/i.test(`${str(o.motivo)} ${str(o.pessoa)}`)))) : []
       for (const o of alvo) { o.status = 'resolvida'; o.resolvida_em = agora().toISOString(); o.nota_final = 'O Atlas publicou o sistema pelo "Colocar no ar": ele já está no ar. Teste no endereço no ar; não publique nada pela obra.' }
       if (alvo.length) gravarLivro(pasta, d)
       return { fechadas: alvo.length }

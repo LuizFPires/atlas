@@ -193,7 +193,7 @@ const { criarDiagnostico } = require('./adaptadores/diagnostico.cjs')
 // M41 (O4): as 10 conferências quando o vigia desiste (internet, Claude, cota, contas, pasta, instruções, disco, trabalho da etapa).
 const diagnostico = criarDiagnostico({ raiz: obras.raiz(), internet: async () => net.isOnline(), claudeEstado: estadoClaude, contas: contasCli, kitDiretorio: (pasta) => kit.diretorio(pasta),
   espacoLivre: (dir) => { const s = require('node:fs').statfsSync(dir); return s.bavail * s.bsize } })
-const vigia = criarVigia({ diario, conferencia: { pendente: (p) => posobra.conferenciaPendente(String(p)), fazer: async (p) => { await garantirObra(String(p)); return posobra.conferir(String(p)) } }, correcoes: { pendente: (p) => posobra.temFila(String(p)), aplicar: async (p) => { await garantirObra(String(p)); return posobra.aplicarFila(String(p)) } }, diagnosticar: (pasta) => diagnostico.diagnosticar(pasta), preCondicoes: (pasta) => diagnostico.podeTrabalhar(pasta), raiz: obras.raiz(), construcao, garantirKit: (pasta) => garantirObra(String(pasta)), listar: () => obras.listar(),
+const vigia = criarVigia({ diario, devolver: (p) => posobra.recuperar(String(p), { sozinho: true }), conferencia: { pendente: (p) => posobra.conferenciaPendente(String(p)), fazer: async (p) => { await garantirObra(String(p)); return posobra.conferir(String(p)) } }, correcoes: { pendente: (p) => posobra.temFila(String(p)), aplicar: async (p) => { await garantirObra(String(p)); return posobra.aplicarFila(String(p)) } }, diagnosticar: (pasta) => diagnostico.diagnosticar(pasta), preCondicoes: (pasta) => diagnostico.podeTrabalhar(pasta), raiz: obras.raiz(), construcao, garantirKit: (pasta) => garantirObra(String(pasta)), listar: () => obras.listar(),
   fila: filaObras, comecarDaFila: async (pasta) => { await garantirObra(String(pasta)); await painel.continuar(String(pasta)) },
   // Desistiu de religar sozinho: avisa NA HORA, mesmo com o Atlas minimizado (o painel também mostra o alerta com o motivo).
   aoPrecisar: (pasta, motivo, fala) => { avisarNoCelular('parou', pasta, motivo); void avisarNoComputador({ pasta, nome: nomeDaObra(pasta) }, motivo, fala) } })
@@ -648,6 +648,7 @@ handle('atlas:cota:retomar', async (pasta) => { await garantirObra(String(pasta)
 
 // Ocorrências (F11): o único tipo de parada que exige o cliente. resolver recebe a chave (se houver) e a entrega direto ao cofre.
 handle('atlas:ocorrencias:ler', (pasta) => ocorrencias.ler(String(pasta)))
+handle('atlas:ocorrencias:paraVoce', (pasta) => ocorrencias.paraVoce(String(pasta)))
 handle('atlas:ocorrencias:avisar', (pasta, id) => ocorrencias.avisar(String(pasta), Number(id)))
 handle('atlas:ocorrencias:resolver', (pasta, id, segredo, arquivos) => ocorrencias.resolver(String(pasta), Number(id), segredo === undefined || segredo === null ? undefined : String(segredo), Array.isArray(arquivos) ? arquivos.filter((n) => typeof n === 'string').slice(0, 10) : undefined))
 handle('atlas:ocorrencias:adiar', (pasta, id) => ocorrencias.adiar(String(pasta), Number(id)))

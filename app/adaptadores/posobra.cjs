@@ -383,26 +383,52 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     if (atual === base) return { branch: null, base, wip: false }
     let wip = false
     if ((await gOk(pasta, ['status', '--porcelain'])) !== '') {
+      // A lista de pedidos (posobra/, fora do git) fica onde está: guardada junto, a tela dizia "0 mudanças" até a obra voltar (FIO, 26/12/2026).
+      const pedidosNoGit = (await gOk(pasta, ['ls-files', '--', 'posobra'])) !== ''
       await gOk(pasta, ['add', '-A'])
-      await gOk(pasta, [...autorGit(autor()), 'commit', '--no-verify', '-m', MSG_PAUSA])
-      wip = true
+      if (!pedidosNoGit) await g(pasta, ['reset', '-q', '--', 'posobra'])
+      if ((await g(pasta, ['diff', '--cached', '--quiet'])).codigo !== 0) {
+        await gOk(pasta, [...autorGit(autor()), 'commit', '--no-verify', '-m', MSG_PAUSA])
+        wip = true
+      }
     }
     await gOk(pasta, ['checkout', base])
     return { branch: atual, base, wip }
   }
   async function voltarParaBranch(pasta, reg) {
     if (!reg || !reg.branch) return
-    await gOk(pasta, ['checkout', reg.branch])
-    if (reg.wip && (await g(pasta, ['log', '-1', '--format=%s'])).saida === MSG_PAUSA) await gOk(pasta, ['reset', '--soft', 'HEAD~1'])
+    // A publicação pode deixar arquivo mexido na base (a Vercel escreve no .gitignore) e o git recusa trocar de branch: guarda a sobra
+    // (nunca apaga) e tenta de novo; se ainda houver arquivo solto no caminho, guarda também os soltos.
+    if ((await g(pasta, ['checkout', reg.branch])).codigo !== 0) {
+      const guardar = async (soltos) => {
+        await g(pasta, [...autorGit(autor()), 'stash', 'push', ...(soltos ? ['--include-untracked'] : []), '-m', 'Atlas: sobrou da publicação'])
+        return (await g(pasta, ['checkout', reg.branch])).codigo === 0
+      }
+      const soIgnore = (await g(pasta, ['status', '--porcelain', '--untracked-files=no'])).saida.replace(/^M\s+/, '') === '.gitignore'
+      if (await guardar(false)) { if (soIgnore) await g(pasta, ['stash', 'drop']) }
+      else { if (!(await guardar(true))) throw new Error('git-falhou') }
+    }
+    if (reg.wip && (await g(pasta, ['log', '-1', '--format=%s'])).saida === MSG_PAUSA) await gOk(pasta, ['reset', '-q', 'HEAD~1'])
   }
   /** Ainda há pedido do pós-obra com tarefa por fazer? */
   const temFila = (pasta) => {
     const plan = lerPlan(pasta)
     return lerHistorico(pasta).some((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0)
   }
+  /** Luiz (FIO, 26/12/2026 17h52): construída e juntada, mas o teste só acontece no sistema publicado (ocorrência aberta do Atlas que
+   *  pede para publicar). Não é "Testando": espera um clique dele. Publicou depois da ocorrência: não pede de novo. */
+  const esperaPublicar = (pasta, plan, n) => {
+    if (!/^- \[x\] Construir/im.test((blocoDoMilestone(plan, n) || {}).texto || '')) return false
+    let livro = null; let pub = null
+    try { livro = lerJson(caminhoSeguro(raiz, pasta, 'docs', 'ocorrencias.json')) } catch { return false }
+    try { pub = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'no-ar.json')) } catch { pub = null }
+    return !!livro && Array.isArray(livro.ocorrencias) && livro.ocorrencias.some((o) => o && o.status === 'aberta' && o.destino === 'atlas' && Array.isArray(o.bloqueia)
+      && /public/i.test(`${o.motivo ?? ''} ${o.pessoa ?? ''}`) && o.bloqueia.some((b) => Number((/^\s*M(\d+)\b/i.exec(String(b)) || [])[1]) === Number(n))
+      && !(pub && Date.parse(pub.quando) > Date.parse(o.criada_em)))
+  }
   /** O pedido em que a linha está (o primeiro, pela ordem dos milestones, com tarefa por fazer). */
   const idAtual = (pasta, lista, plan) => {
-    const vivos = lista.filter((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone))
+    const vivos = lista.filter((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone) && !esperaPublicar(pasta, plan, h.milestone))
     vivos.sort((a, b) => Number(a.milestone) - Number(b.milestone))
     return vivos.length ? vivos[0].id : null
   }
@@ -966,24 +992,25 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const saida = lista.slice().reverse().map((h) => {
         const status = STATUS.includes(h.status) ? h.status : 'em-andamento'
         const andando = status === 'em-andamento'
-        const esperaTeste = andando && h.id !== atual && soFaltaTestar(plan, h.milestone)
-        const falta = andando && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0
+        const publicar = andando && esperaPublicar(pasta, plan, h.milestone)
+        const esperaTeste = andando && !publicar && h.id !== atual && soFaltaTestar(plan, h.milestone)
+        const falta = andando && !publicar && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0
         const arq = doArquivo(pasta, h.id)
         return {
           id: h.id, nome: nomeParaMostrar(h),
-          data: andando ? `${dataCurta(h.criadoEm)} · ${h.id === atual ? 'sendo feita' : esperaTeste ? 'feita, falta o teste' : 'na fila'}`
+          data: andando ? `${dataCurta(h.criadoEm)} · ${h.id === atual ? 'sendo feita' : publicar ? 'pronta, falta publicar' : esperaTeste ? 'feita, falta o teste' : 'na fila'}`
             : status === 'cancelada' || status === 'descartada' ? `${dataCurta(h.criadoEm)} · ${status}`
               : `${dataCurta(h.criadoEm)} · ${Number(h.minutos) || 20} min`,
           status,
           // 'agora' = a linha está nele; 'fila' = esperando a vez. Só o que ainda tem tarefa por fazer pode ser cancelado.
-          fila: andando && !esperaTeste ? (h.id === atual ? 'agora' : 'fila') : null,
+          fila: andando && !esperaTeste && !publicar ? (h.id === atual ? 'agora' : 'fila') : null,
           podeCancelar: !!falta,
           podeDescartar: status === 'para-conferir',
           ...arq,
           // Tela de Mudanças (03/12/2026): título curto (o do plano, ou tirado do texto), de onde veio, quanto falta e quando ficou pronto.
           titulo: umaLinha(h.titulo, 60) || tituloDoPedido(arq.texto) || umaLinha(h.nome, 40, 'Pedido'),
           origem: origemDoPedido(h, arq.texto),
-          ...(esperaTeste ? { andamento: 'teste' } : {}),
+          ...(publicar ? { andamento: 'publicar' } : esperaTeste ? { andamento: 'teste' } : {}),
           ...(andando && h.id === atual ? (() => {
             const pct = pctEmAndamento(pasta, h, agora().getTime())
             // Proposta 4 (04/12/2026): mudança que trava não fica muda. Linha parada no meio (depois deste pedido) = 'parada' ou
@@ -1249,10 +1276,11 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     },
 
     /** Devolve a obra ao ponto de antes do "Publicar agora" (se ficou pendente: o Atlas fechou no meio) e religa a linha. */
-    async recuperar(pasta) {
+    async recuperar(pasta, { sozinho = false } = {}) {
       pasta = String(pasta)
       const reg = lerJson(arquivoPausa(pasta))
       if (!reg) return { ok: true, nada: true }
+      if (sozinho && emUso.has(pasta)) return { ok: false, publicando: true } // o vigia nunca atravessa uma publicação
       try { const f = noAr && noAr.estado(pasta).fase; if (f === 'rodando') return { ok: false, publicando: true } } catch { /* sem estado: segue */ }
       await voltarParaBranch(pasta, reg)
       fs.rmSync(arquivoPausa(pasta), { force: true })

@@ -78,7 +78,7 @@ export interface AntesDoNoAr {
 
 export const PASSOS_NO_AR: { id: IdPassoNoAr; titulo: string; sub: string }[] = [
   { id: 'vistoria', titulo: 'Vistoria final', sub: 'Segurança, privacidade (LGPD) e cada pessoa vendo só o que é dela.' },
-  { id: 'banco', titulo: 'Banco de dados na sua conta Supabase', sub: 'Criado em São Paulo, vazio, com as tabelas do sistema.' },
+  { id: 'banco', titulo: 'Banco de dados na sua conta Supabase', sub: 'Na primeira vez, cria o banco em São Paulo. Depois, usa sempre o mesmo, com os seus dados.' },
   { id: 'publicar', titulo: 'Publicando na sua conta Vercel', sub: 'Montando o sistema e ligando ao banco.' },
   // Só aparece na obra que tem robô (Luiz, 29/11/2026, quadro FlyNoAr); nas outras, o passo é pulado e some da tela.
   { id: 'robo', titulo: 'O robô na sua conta do Fly.io', sub: 'O funcionário dos fundos: trabalha sozinho, sem ninguém clicar.' },

@@ -321,3 +321,22 @@ test('receita: a conta de pagamento já ligada em "Contas" (mesmo gateway e modo
   await o.resolver('obra', 1)
   assert.equal(vercel[0][2], CHAVE_TESTE)
 })
+
+// Luiz (FIO, 26/12/2026 18h12): "como o usuário do Atlas saberia disso sem você avisar?" Com a obra seguindo com outra parte, o que
+// espera o dono sumia da tela.
+test('paraVoce: tudo o que espera o dono, com os passos; a que se resolve publicando e a técnica ficam de fora', async () => {
+  const { raiz, o } = montar()
+  assert.deepEqual(await o.paraVoce('obra'), [])
+  fs.mkdirSync(path.join(raiz, 'obra', 'docs'), { recursive: true })
+  const base = { status: 'aberta', servico: 'Z-API', motivo: 'x', criada_em: '2026-12-26T17:44:33Z' }
+  fs.writeFileSync(livro(raiz), JSON.stringify({ ocorrencias: [
+    { ...base, id: 7, servico: 'Serviço', pessoa: null }, { ...base, id: 8, status: 'resolvida', pessoa: 'Feito.' },
+    { ...base, id: 9, destino: 'sistema', pessoa: 'Mande uma mensagem no WhatsApp para o número do FIO. Depois abra o Cadastro e veja o selo.' },
+    { ...base, id: 10, servico: 'Atlas', destino: 'atlas', motivo: 'a versão nova não está no ar', pessoa: 'Toque em Publicar a versão nova.' },
+    { ...base, id: 11, pessoa: 'Cole o token da Z-API.', campo: { rotulo: 'Token' } },
+  ] }))
+  assert.deepEqual(await o.paraVoce('obra'), [
+    { id: 9, passos: ['Mande uma mensagem no WhatsApp para o número do FIO.', 'Depois abra o Cadastro e veja o selo.'], comChave: false },
+    { id: 11, passos: ['Cole o token da Z-API.'], comChave: true },
+  ])
+})
