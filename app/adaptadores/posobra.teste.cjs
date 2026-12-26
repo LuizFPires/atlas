@@ -449,8 +449,9 @@ test('prévia real: print do sistema no ar como está e como vai ficar (trocas d
   const { p, nav, perguntas, raiz } = montarReal()
   const pv = await p.previa('obra', PEDIDO, PLANO)
   assert.equal(pv.real.resumo, TROCAS.resumo)
-  assert.equal(pv.real.antes, 'data:image/png;base64,' + Buffer.from('ANTES').toString('base64'))
-  assert.equal(pv.real.depois, 'data:image/png;base64,' + Buffer.from('DEPOIS').toString('base64'))
+  assert.equal(pv.real.telas.length, 1)
+  assert.equal(pv.real.telas[0].antes, 'data:image/png;base64,' + Buffer.from('ANTES').toString('base64'))
+  assert.equal(pv.real.telas[0].depois, 'data:image/png;base64,' + Buffer.from('DEPOIS').toString('base64'))
   assert.equal(pv.real.endereco, 'https://barbearia.vercel.app/fotos')
   assert.deepEqual(pv.telas, [])
   // 1ª ida ao navegador: como está (sem trocas); 2ª: mesmos passos + as trocas.
@@ -463,8 +464,8 @@ test('prévia real: print do sistema no ar como está e como vai ficar (trocas d
   assert.ok(perguntas[0].includes('INÍCIO conteúdo do cliente') && perguntas[0].includes('Bloquear feriados'))
   assert.ok(perguntas[1].includes('<div class="grade">') && perguntas[1].includes('Criar lista'))
   const dir = path.join(raiz, 'obra', pv.real.pasta)
-  assert.equal(fs.readFileSync(path.join(dir, 'antes.png'), 'utf8'), 'ANTES')
-  assert.equal(fs.readFileSync(path.join(dir, 'depois.png'), 'utf8'), 'DEPOIS')
+  assert.equal(fs.readFileSync(path.join(dir, 't1-antes.png'), 'utf8'), 'ANTES')
+  assert.equal(fs.readFileSync(path.join(dir, 't1-depois.png'), 'utf8'), 'DEPOIS')
   assert.deepEqual(await p.previaPendente('obra'), pv)
 })
 
@@ -474,10 +475,10 @@ test('prévia real: "ajustar" refaz só as trocas (o mesmo caminho) e apaga o pr
   const pv2 = await p.previa('obra', PEDIDO, PLANO, 'fotos maiores')
   assert.equal(perguntas.length, 3)
   assert.ok(perguntas[2].includes('fotos maiores'))
-  assert.equal(nav.ev.length, 3) // como está não é refeito
+  assert.equal(nav.ev.length, 4) // a foto de hoje é tirada de novo (Luiz, 26/12/2026: tem de ser de fato a de hoje)
   assert.equal(pv2.versao, pv.versao + 1)
   assert.equal(pv2.real.resumo, 'Fotos maiores.')
-  assert.equal(pv2.real.antes, pv.real.antes)
+  assert.equal(pv2.real.telas[0].antes, pv.real.telas[0].antes)
   assert.ok(!fs.existsSync(path.join(raiz, 'obra', pv.real.pasta)))
   await p.descartarPrevia('obra')
   assert.ok(!fs.existsSync(path.join(raiz, 'obra', pv2.real.pasta)))
@@ -489,9 +490,9 @@ test('prévia real aprovada: o pedido manda construir igual ao print de como vai
   const pv = await p.previa('obra', PEDIDO, PLANO)
   const r = await p.executar('obra', PEDIDO, { ...PLANO, previa: { versao: pv.versao } })
   const arq = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', `${r.id}.md`), 'utf8')
-  assert.ok(arq.includes(`${pv.real.pasta}/depois.png`) && arq.includes(`${pv.real.pasta}/antes.png`))
+  assert.ok(arq.includes(`${pv.real.pasta}/t1-depois.png`) && arq.includes(`${pv.real.pasta}/t1-antes.png`))
   assert.ok(arq.includes(TROCAS.resumo))
-  assert.ok(fs.existsSync(path.join(raiz, 'obra', pv.real.pasta, 'depois.png'))) // fica para a obra conferir
+  assert.ok(fs.existsSync(path.join(raiz, 'obra', pv.real.pasta, 't1-depois.png'))) // fica para a obra conferir
   assert.match(plan(raiz), /^tela: $/m)
   assert.equal(await p.previaPendente('obra'), null)
 })
@@ -918,14 +919,14 @@ test('lista com o sistema no ar: dois pedidos, cada um com o seu print; o ajuste
   const antesDoAjuste = nav.ev.length
   await p.ajustarPedido('obra', a.id, 'foto ainda maior', { semDesenhar: true })
   await p.desenharLista('obra')
-  assert.equal(nav.ev.length, antesDoAjuste + 1, 'o ajuste reaproveita o "antes" do pedido e só tira o print novo')
+  assert.equal(nav.ev.length, antesDoAjuste + 2, 'o ajuste usa o mesmo caminho do pedido: foto de hoje e como vai ficar')
   const va2 = await p.verPedido('obra', a.id)
   assert.notEqual(va2.previa.real.pasta, va.previa.real.pasta)
   assert.ok(!fs.existsSync(path.join(raiz, 'obra', va.previa.real.pasta)), 'o print velho do mesmo pedido sai')
   assert.ok(fs.existsSync(path.join(raiz, 'obra', vb.previa.real.pasta)), 'o print do outro pedido fica')
   await p.aprovarPedido('obra', a.id)
   await p.implementarAprovados('obra')
-  assert.match(fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8'), new RegExp(`${va2.previa.real.pasta}/depois\\.png`))
+  assert.match(fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8'), new RegExp(va2.previa.real.pasta))
 })
 
 // Luiz (25/12/2026 08h18, FIO): "Pode corrigir" com a obra terminando um passo na nuvem dava erro (obra-na-nuvem) e o pedido se

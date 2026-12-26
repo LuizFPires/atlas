@@ -874,6 +874,31 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.momentos.at(-1)!.m.mudanca!.lista).toEqual([])
   })
 
+  // Luiz (26/12/2026 09h00): aprovar tela por tela também pelo celular; as decisões chegam juntas.
+  test('tela por tela pelo celular: as telas vão com o visor; as decisões aprovam ou mandam redesenhar', async () => {
+    const fila = [[ped(1, 'mudanca', { etapa: 'entender', texto: 'Logo no Entrar' })]]
+    const t = await completo(fila, { lista: true })
+    t.pontes.painel.simular.concluirObra()
+    await t.ex.batida(); await t.ex.ocioso()
+    const id = t.momentos.at(-1)!.m.mudanca!.lista![0].id
+    await t.posobra.listaPedidos!(t.pasta); await t.posobra.listaPedidos!(t.pasta)
+    t.posobra.listaPedidos = vi.fn(t.posobra.listaPedidos!)
+    fila.push([ped(2, 'mudanca', { etapa: 'lista_ver', id })])
+    await t.ex.batida(); await t.ex.ocioso()
+    const m = t.momentos.at(-1)!.m.mudanca!
+    expect(m.visor!.telas.map((x) => [x.id, x.tipo])).toEqual([['fotos', 'desenho']])
+    expect(t.projetos.at(-1)!.documento).toMatch(/tela-fotos-hoje[\s\S]*tela-fotos-depois/)
+    fila.push([ped(3, 'mudanca', { etapa: 'lista_decidir', id, telas: [{ tela: 'fotos', d: 'ajustar', quer: 'logo menor' }] })])
+    const ajustar = vi.spyOn(t.posobra, 'ajustarPedido')
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(ajustar).toHaveBeenCalledWith(t.pasta, id, '')
+    expect(t.momentos.at(-1)!.m.mudanca!.visor).toBeUndefined()
+    for (let i = 0; i < 3; i++) await t.posobra.listaPedidos!(t.pasta)
+    fila.push([ped(4, 'mudanca', { etapa: 'lista_decidir', id, telas: [{ tela: 'fotos', d: 'aprovada' }] })])
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.momentos.at(-1)!.m.mudanca!.lista![0].estado).toBe('aprovado')
+  })
+
   // Luiz (25/12/2026 22h01, FIO): o documento .md mandado pelo celular no pedido de mudança. O notebook baixa, destranca, guarda
   // em arquivos-do-cliente e o pedido entra na lista com o arquivo junto.
   test('pedido de mudança com arquivo pelo celular: o notebook guarda o arquivo e o pedido entra na lista com ele', async () => {
@@ -939,7 +964,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     t.pontes.painel.simular.concluirObra()
     const previa = vi.spyOn(t.posobra, 'previa')
     await t.ex.batida(); await t.ex.ocioso()
-    expect(t.momentos.at(-1)!.m.mudanca!.previa).toEqual({ desenho: 1, telas: ['Fotos do serviço'] })
+    expect(t.momentos.at(-1)!.m.mudanca!.previa).toEqual({ desenho: 1, telas: ['Fotos do serviço'], visor: { telas: [{ id: 'fotos', nome: 'Fotos do serviço', tipo: 'desenho', muda: '', quando: '' }], amostra: false, faltaram: [] } })
     expect(t.projetos.at(-1)).toEqual(expect.objectContaining({ p: expect.objectContaining({ fase: 'construindo' }), documento: expect.stringContaining('Foto 3 de 12') }))
     await t.ex.batida(); await t.ex.ocioso()
     expect(previa).toHaveBeenLastCalledWith(t.pasta, expect.anything(), expect.anything(), 'setas maiores')
@@ -955,13 +980,14 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Abrir as fotos grandes, igual o Google Imagens' })]])
     t.pontes.painel.simular.concluirObra()
     const png = (x: string) => 'data:image/png;base64,' + btoa(x)
-    vi.spyOn(t.posobra, 'previa').mockResolvedValue({ base: 0, versao: 1, telas: [], real: { antes: png('A'), depois: png('D'), resumo: 'As fotos abrem grandes.', endereco: 'https://x.app/', celular: true, pasta: 'posobra/previas/r1' } })
+    vi.spyOn(t.posobra, 'previa').mockResolvedValue({ base: 0, versao: 1, telas: [], real: { telas: [{ id: 't1', nome: 'Fotos', tipo: 'existe', aparelho: 'celular', muda: 'Abrem grandes.', tiradaEm: '2026-12-26T11:52:00Z', antes: png('A'), depois: png('D') }], faltaram: [], amostra: true, resumo: 'As fotos abrem grandes.', endereco: 'https://x.app/', pasta: 'posobra/previas/r1' } })
     await t.ex.batida(); await t.ex.ocioso()
-    expect(t.momentos.at(-1)!.m.mudanca!.previa).toEqual({ desenho: 1, telas: ['Como está hoje', 'Como vai ficar'], real: true, resumo: 'As fotos abrem grandes.' })
+    expect(t.momentos.at(-1)!.m.mudanca!.previa).toEqual({ desenho: 1, telas: ['Fotos'], real: true, resumo: 'As fotos abrem grandes.', visor: { telas: [{ id: 't1', nome: 'Fotos', tipo: 'existe', muda: 'Abrem grandes.', quando: '26/12 às 08h52' }], amostra: true, faltaram: [] } })
     const doc = t.projetos.at(-1)!.documento!
-    expect(doc).toContain(`<img src="${png('A')}"`)
-    expect(doc).toContain(`<img src="${png('D')}"`)
-    expect(doc).toContain('#tela-como-esta')
+    expect(doc).toMatch(/id="tela-t1-hoje"/)
+    expect(doc).toContain(`src="${png('A')}"`)
+    expect(doc).toMatch(/id="tela-t1-depois"/)
+    expect(doc).toContain(`src="${png('D')}"`)
   })
 
   test('"Não ficou assim" pelo celular ajusta a mesma mudança pronta para conferir', async () => {

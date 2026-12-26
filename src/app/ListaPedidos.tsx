@@ -1,14 +1,15 @@
 // Lista de pedidos de mudança (Luiz, 10/12/2026 20h45): "vamos acumular a lista. O Atlas vai preparando as telas de como
 // ficarão… O usuário clica na lista, o Atlas mostra como vai ficar. O usuário aprova ou pede mais algum ajuste. E aí, a hora que
 // ele gostar, ele dispara para implementação."
-// Cada pedido mostra o andamento (na fila, desenhando com barra, pronto para ver, aprovado). Tocar abre a prévia (antes e
-// depois) com Aprovar, Pedir ajuste e Tirar da lista. "Implementar N aprovados" manda para a obra. Nada muda antes disso.
+// Cada pedido mostra o andamento (na fila, desenhando com barra, pronto para ver, aprovado). Tocar abre o carrossel (Hoje × Como
+// vai ficar), com a decisão tela por tela (26/12/2026). "Implementar N aprovados" manda para a obra. Nada muda antes disso.
 import { pctDoDesenho } from './andamento-desenho'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { textoDaObra } from './ponte-cota'
 import { recadoLicenca, type EstadoItemLista, type ItemLista, type ItemListaComPrevia, type PontePosObra } from './ponte-posobra'
-import { ParPrevia, ParReal, telasQueMudam } from './PreviaMudanca'
+import { CarrosselTelas } from './CarrosselTelas'
+import { telasParaVer } from './telas-para-ver'
 import './lista-pedidos.css'
 
 const ROTULO: Record<EstadoItemLista, string> = {
@@ -39,11 +40,13 @@ interface Props {
   dados?: readonly ItemLista[]
 }
 
-const semTela = (it: ItemListaComPrevia) => !!it.previa && !it.previa.real && telasQueMudam(it.previa.telas).length === 0
+const semTela = (it: ItemListaComPrevia) => !!it.previa && telasParaVer(it.previa).length === 0
 
 export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, onImplementou, so, onMudou, onItens, dados }: Props) {
   const [itensProprios, setItens] = useState<ItemLista[]>([])
   const [aberto, setAberto] = useState<ItemListaComPrevia | null>(null)
+  /** O carrossel (tela cheia) do pedido aberto: ver e aprovar tela por tela. */
+  const [vendo, setVendo] = useState(false)
   const [ajustando, setAjustando] = useState(false)
   const [ajuste, setAjuste] = useState('')
   const [faltaAjuste, setFaltaAjuste] = useState(false)
@@ -79,9 +82,9 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
 
   const abrir = async (it: ItemLista) => {
     setErro(''); setRecado(''); setAjustando(false); setAjuste(''); setConfirmarTirar(false)
-    if (aberto?.id === it.id) { setAberto(null); return }
+    if (aberto?.id === it.id) { setAberto(null); setVendo(false); return }
     if (!posobra.verPedido) return
-    try { const v = await posobra.verPedido(pasta, it.id); if (vivo.current) setAberto(v) } catch (e) { setErro(textoDaTrava(e, 'Não consegui abrir este pedido.')) }
+    try { const v = await posobra.verPedido(pasta, it.id); if (vivo.current) { setAberto(v); setVendo(it.estado === 'pronto' && telasParaVer(v.previa).length > 0) } } catch (e) { setErro(textoDaTrava(e, 'Não consegui abrir este pedido.')) }
   }
   const agir = async (fn: () => Promise<unknown>, depois?: () => void) => {
     setFazendo(true); setErro('')
@@ -120,7 +123,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
       {itens.length > 0 && (
         <ul className="at-lp__lista" aria-label="Seus pedidos">
           {itens.map((it, i) => {
-            const pct = it.estado === 'desenhando' ? pctDoDesenho(it.desde, agora) : 0
+            const pct = it.estado === 'desenhando' ? (it.andamento?.pct ?? pctDoDesenho(it.desde, agora)) : 0
             const aberta = aberto?.id === it.id
             return (
               <li key={it.id} className={`at-lp__item at-lp__item--${it.estado}${aberta ? ' at-lp__item--aberto' : ''}`}>
@@ -130,6 +133,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                   <span className={`at-lp__chip at-lp__chip--${it.estado}`}>{ROTULO[it.estado]}{it.estado === 'desenhando' ? ` · ${pct}%` : ''}</span>
                 </button>
                 {it.estado === 'desenhando' && <span className="at-lp__barra" role="progressbar" aria-label={`Desenhando ${textoDaObra(it.titulo, 60)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
+                {it.estado === 'desenhando' && it.andamento && <span className="at-lp__andamento">{textoDaObra(it.andamento.txt, 120)}</span>}
                 {aberta && aberto && (
                   <div className="at-lp__det" role="region" aria-label={it.estado === 'fila' || it.estado === 'desenhando' ? `O que você pediu: ${textoDaObra(it.titulo, 60)}` : `Como vai ficar: ${textoDaObra(it.titulo, 60)}`}>
                     {aberto.texto && <p className="at-lp__pediu">Você pediu: “{textoDaObra(aberto.texto, 2000)}”</p>}
@@ -137,8 +141,20 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                     {aberto.ajustes.length > 0 && <p className="at-lp__pediu">Ajustes: {aberto.ajustes.map((a) => `“${textoDaObra(a, 120)}”`).join(', ')}</p>}
                     {it.estado === 'bloqueado' && <p className="at-lp__aviso">Este pedido o Atlas não faz (vai contra as regras de uso). Tire da lista.</p>}
                     {it.estado === 'erro' && <p className="at-lp__aviso">Não consegui desenhar como vai ficar. Peça um ajuste contando de outro jeito, ou tire da lista.</p>}
-                    {aberto.previa?.real && <ParReal key={`r-${aberto.previa.versao}`} real={aberto.previa.real} acoes={it.estado === 'pronto' ? acoesDecisao(aberto) : undefined} />}
-                    {aberto.previa && !aberto.previa.real && telasQueMudam(aberto.previa.telas).map((t, j) => <ParPrevia key={`${t.id}-${aberto.previa!.versao}`} tela={t} abrirSozinha={j === 0 && it.estado === 'pronto'} acoes={it.estado === 'pronto' ? acoesDecisao(aberto) : undefined} />)}
+                    {telasParaVer(aberto.previa).length > 0 && (it.estado === 'pronto' || it.estado === 'aprovado') && (
+                      <div className="at-lp__telas">
+                        <ul aria-label="Telas que mudam">
+                          {telasParaVer(aberto.previa).map((t) => { const d = aberto.decisoes?.[t.id]?.d; return <li key={t.id}><span>{textoDaObra(t.nome, 60)}</span><small>{it.estado === 'aprovado' || d === 'aprovada' ? 'aprovada' : d === 'ajustar' ? 'quero diferente' : 'para ver'}</small></li> })}
+                        </ul>
+                        <button type="button" className="at-lp__ok" onClick={() => setVendo(true)}>{it.estado === 'aprovado' ? 'Ver as telas' : 'Ver e aprovar tela por tela'}</button>
+                      </div>
+                    )}
+                    {vendo && aberto.previa && (
+                      <CarrosselTelas key={`${aberto.id}-${aberto.previa.versao}`} pedido={it.titulo} previa={aberto.previa} decisoes={aberto.decisoes ?? {}} soVer={it.estado !== 'pronto'}
+                        onDecidir={async (tela, d, quer) => { const r = await posobra.decidirTela!(pasta, aberto.id, tela, d, quer); if (vivo.current) setAberto((x) => (x && x.id === aberto.id ? { ...x, decisoes: r.decisoes } : x)) }}
+                        onConcluir={async (acao) => { if (acao === 'construir') await posobra.aprovarPedido!(pasta, aberto.id); else await posobra.ajustarPedido!(pasta, aberto.id, ''); setVendo(false); setAberto(null); await ler(); onMudou?.() }}
+                        onFechar={() => setVendo(false)} />
+                    )}
                     {semTela(aberto) && <p className="at-lp__pediu">Este pedido não muda nenhuma tela: é só por dentro do sistema. Por isso não tem “como está × como vai ficar”.</p>}
                     {aberto.entendi && <p className="at-lp__pediu">{aberto.entendi} {(aberto.passos ?? []).join(' · ')}</p>}
                     {ajustando ? (
@@ -151,10 +167,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                           <button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(false)}>Voltar</button>
                         </div>
                       </div>
-                    ) : it.estado === 'pronto' && semTela(aberto) ? acoesDecisao(aberto) : it.estado === 'pronto' ? (
-                      // Protótipo B (Luiz, 25/12/2026): aprovar só na tela cheia, depois de ver como está × como vai ficar.
-                      <div className="at-lp__acoes"><span className="at-lp__pediu">Toque na tela para ver em tela cheia e aprovar.</span><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => { setAjustando(true); setFaltaAjuste(false) }}>Pedir ajuste</button></div>
-                    ) : it.estado === 'aprovado' ? (
+                    ) : it.estado === 'pronto' && semTela(aberto) ? acoesDecisao(aberto) : it.estado === 'aprovado' ? (
                       <div className="at-lp__acoes"><span className="at-lp__pediu">Aprovado. Vai junto quando você tocar em “Implementar”.</span><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(true)}>Pedir ajuste</button></div>
                     ) : it.estado === 'erro' ? (
                       <div className="at-lp__acoes"><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(true)}>Pedir ajuste</button></div>

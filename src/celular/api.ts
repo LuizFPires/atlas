@@ -6,7 +6,7 @@ import { criarPrototipoFixture, montarNavegavel } from '../app/ponte-prototipo'
 import { ESTILOS_EXEMPLO } from '../app/ponte-estilo'
 import { criarTestarFixture, type PonteTestar } from '../app/ponte-testar'
 import type { EstadoRevisao } from '../app/ponte-revisao'
-import { ID_NOTEBOOK, type JeitosDaObra, type MomentoCelular, type NotebookCelular, type TipoPedido } from '../app/celular-remoto'
+import { ID_NOTEBOOK, type JeitosDaObra, type MomentoCelular, type NotebookCelular, type TipoPedido, type VisorTelas } from '../app/celular-remoto'
 import { lerChavePublica } from '../app/cifra-celular'
 import { criarAppsProntosFixture, type PonteAppsProntos, type SegmentoApp, type SituacaoApps } from '../app/apps-prontos'
 import { configCompra, iniciarCompra } from '../web/compra'
@@ -431,14 +431,15 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
     const ESTADOS_LISTA = ['fila', 'desenhando', 'pronto', 'aprovado', 'bloqueado', 'erro']
     m.mudanca = {
       plano: pl && txt(pl.entendi, 600) ? { entendi: txt(pl.entendi, 600), passos: (Array.isArray(pl.passos) ? pl.passos : []).filter((q): q is string => typeof q === 'string').slice(0, 6).map((q) => q.slice(0, 200)), minutos: typeof pl.minutos === 'number' ? pl.minutos : 0, bloqueado: txt(pl.bloqueado, 300) || null } : null,
-      previa: (() => { const pv = mu.previa && typeof mu.previa === 'object' ? mu.previa as Record<string, unknown> : null; return pv && typeof pv.desenho === 'number' ? { desenho: pv.desenho, telas: (Array.isArray(pv.telas) ? pv.telas : []).filter((t): t is string => typeof t === 'string').slice(0, 8).map((t) => t.slice(0, 60)), ...(pv.real === true ? { real: true, resumo: txt(pv.resumo, 300) } : {}) } : null })(),
+      previa: (() => { const pv = mu.previa && typeof mu.previa === 'object' ? mu.previa as Record<string, unknown> : null; return pv && typeof pv.desenho === 'number' ? { desenho: pv.desenho, telas: (Array.isArray(pv.telas) ? pv.telas : []).filter((t): t is string => typeof t === 'string').slice(0, 8).map((t) => t.slice(0, 60)), ...(pv.real === true ? { real: true, resumo: txt(pv.resumo, 300) } : {}), ...(lerVisor(pv.visor) ? { visor: lerVisor(pv.visor)! } : {}) } : null })(),
       // Luiz (09/12/2026): pedido guardado que o Claude não terminou de ler.
       ...((() => { const g = mu.guardado && typeof mu.guardado === 'object' ? mu.guardado as Record<string, unknown> : null; return g && txt(g.texto, 600) ? { guardado: { texto: txt(g.texto, 600), criadoEm: txt(g.criadoEm, 40) } } : {} })()),
       pedidos: lista(mu.pedidos).slice(0, 8).filter((q) => typeof q.id === 'string' && /^[\w.-]{1,64}$/.test(q.id) && STATUS.includes(q.status as string)).map((q) => ({ id: q.id as string, nome: txt(q.nome, 120), status: q.status as 'no-ar', fila: q.fila === 'agora' || q.fila === 'fila' ? q.fila : null, podeCancelar: q.podeCancelar === true, podeDescartar: q.podeDescartar === true, ...(txt(q.texto, 600) ? { texto: txt(q.texto, 600) } : {}), ...(txt(q.titulo, 80) ? { titulo: txt(q.titulo, 80) } : {}), ...(q.origem === 'pedido' || q.origem === 'ajuda' || q.origem === 'print' ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' && Number.isFinite(q.pct) ? { pct: Math.max(0, Math.min(100, Math.round(q.pct))) } : {}), ...(typeof q.prontoEm === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(q.prontoEm) ? { prontoEm: q.prontoEm } : {}), ...(Array.isArray(q.combinado) ? { combinado: (q.combinado as unknown[]).filter((c): c is string => typeof c === 'string').slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(typeof q.terminaEm === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(q.terminaEm) ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint === true ? { temPrint: true } : {}), ...(q.prova === 'vista' || q.prova === 'com-erro' || q.prova === 'sem-prova' ? { prova: q.prova } : {}), ...(q.andamento === 'demorando' || q.andamento === 'parada' || q.andamento === 'cota' || q.andamento === 'teste' ? { andamento: q.andamento } : {}), ...(Number.isInteger(q.posicao) && (q.posicao as number) >= 1 && (q.posicao as number) <= 9 ? { posicao: q.posicao as number } : {}), ...(typeof q.comecaEm === 'string' && Number.isFinite(Date.parse(q.comecaEm)) ? { comecaEm: new Date(q.comecaEm).toISOString() } : {}) })),
       ...(typeof mu.comoFicou === 'string' && /^[\w.-]{1,64}$/.test(mu.comoFicou) ? { comoFicou: mu.comoFicou } : {}),
       // Luiz (25/12/2026 16h33): a lista de pedidos vinha do notebook e era jogada fora aqui ("o pedido sumiu da tela").
-      ...(Array.isArray(mu.lista) ? { lista: lista(mu.lista).slice(0, 30).filter((x) => typeof x.id === 'string' && /^[\w.-]{1,64}$/.test(x.id) && ESTADOS_LISTA.includes(x.estado as string) && txt(x.titulo, 80)).map((x) => ({ id: x.id as string, titulo: txt(x.titulo, 80), texto: txt(x.texto, 2000), ...(Array.isArray(x.arquivos) ? { arquivos: (x.arquivos as unknown[]).filter((n): n is string => typeof n === 'string' && !!n.trim()).slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado as 'erro', desde: txt(x.desde, 40), ajustes: Number.isInteger(x.ajustes) ? Math.max(0, Math.min(99, x.ajustes as number)) : 0 })) } : {}),
+      ...(Array.isArray(mu.lista) ? { lista: lista(mu.lista).slice(0, 30).filter((x) => typeof x.id === 'string' && /^[\w.-]{1,64}$/.test(x.id) && ESTADOS_LISTA.includes(x.estado as string) && txt(x.titulo, 80)).map((x) => ({ id: x.id as string, titulo: txt(x.titulo, 80), texto: txt(x.texto, 2000), ...(Array.isArray(x.arquivos) ? { arquivos: (x.arquivos as unknown[]).filter((n): n is string => typeof n === 'string' && !!n.trim()).slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado as 'erro', desde: txt(x.desde, 40), ajustes: Number.isInteger(x.ajustes) ? Math.max(0, Math.min(99, x.ajustes as number)) : 0, ...(lerAndamento(x.andamento) ? { andamento: lerAndamento(x.andamento)! } : {}) })) } : {}),
       ...(typeof mu.listaNoVisor === 'string' && /^[\w.-]{1,64}$/.test(mu.listaNoVisor) ? { listaNoVisor: mu.listaNoVisor } : {}),
+      ...(lerVisor(mu.visor) ? { visor: lerVisor(mu.visor)! } : {}),
     }
   }
   const ml = o.melhoriaLogin && typeof o.melhoriaLogin === 'object' ? o.melhoriaLogin as Record<string, unknown> : null
@@ -448,6 +449,22 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
   return [o.obra_id, m]
 }
 
+const curto = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : '')
+/** O que o Atlas está fazendo no desenho, com o % de verdade. */
+function lerAndamento(x: unknown): { txt: string; pct: number } | null {
+  const o = x && typeof x === 'object' ? x as Record<string, unknown> : null
+  return o && typeof o.pct === 'number' && Number.isFinite(o.pct) && curto(o.txt, 120) ? { txt: curto(o.txt, 120), pct: Math.max(0, Math.min(99, Math.round(o.pct))) } : null
+}
+/** As telas para aprovar uma por uma (Luiz, 26/12/2026): só o que confere passa. */
+function lerVisor(x: unknown): VisorTelas | null {
+  const o = x && typeof x === 'object' ? x as Record<string, unknown> : null
+  if (!o || !Array.isArray(o.telas)) return null
+  const telas = (o.telas as Record<string, unknown>[]).filter((t) => t && typeof t === 'object' && typeof t.id === 'string' && /^[a-z0-9][a-z0-9-]{0,60}$/.test(t.id) && ['existe', 'nova', 'conversa', 'desenho'].includes(t.tipo as string)).slice(0, 40).map((t) => {
+    const d = t.decisao && typeof t.decisao === 'object' ? t.decisao as Record<string, unknown> : null
+    return { id: t.id as string, nome: curto(t.nome, 60) || 'Tela', tipo: t.tipo as 'existe', muda: curto(t.muda, 300), quando: curto(t.quando, 30), ...(d?.d === 'aprovada' ? { decisao: { d: 'aprovada' as const } } : d?.d === 'ajustar' ? { decisao: { d: 'ajustar' as const, quer: curto(d.quer, 1000) } } : {}), ...(t.naoSaiu === true ? { naoSaiu: true } : {}) }
+  })
+  return telas.length ? { telas, amostra: o.amostra === true, faltaram: (Array.isArray(o.faltaram) ? o.faltaram : []).filter((f): f is string => typeof f === 'string').slice(0, 8).map((f) => f.slice(0, 40)) } : null
+}
 /** Revisão geral vinda do servidor: só o que confere passa. */
 function lerRevisao(x: unknown): EstadoRevisao | null {
   if (!x || typeof x !== 'object') return null

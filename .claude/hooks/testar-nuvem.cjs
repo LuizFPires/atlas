@@ -3077,7 +3077,9 @@ async abrir(pasta) {
 	module.exports = {
 		criarVersaoDeTeste,
 		ambienteDeTeste,
-		configuracaoDoKit
+		configuracaoDoKit,
+		temAmostra,
+		rodarBuildPadrao
 	};
 }));
 // app/adaptadores/painel.cjs
@@ -5785,7 +5787,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				gravarAtomico(arq(pasta), JSON.stringify(v) + "\n");
 			} catch {}
 			if (v.situacao === "precisa-voce") try {
-				aoPrecisar(pasta, v.motivo);
+				aoPrecisar(pasta, v.motivo, v.fala);
 			} catch {}
 			if (v.situacao === "precisa-voce" && Number(v.tentativa) > 0) {
 				anotar(pasta, "defeito", `O Atlas tentou ${v.tentativa} vezes e não conseguiu continuar sozinho. ${v.motivo || ""}`);

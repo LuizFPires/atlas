@@ -28,17 +28,13 @@ test('mostra cada pedido com o andamento: na fila, desenhando e pronto para ver'
 test('abrir um pedido pronto mostra como vai ficar; aprovar e implementar os aprovados', async () => {
   const { posobra, user, onImplementou } = await montarComPedidos(['Logo no Entrar'])
   await user.click(await screen.findByRole('button', { name: /Logo no Entrar.*Pronto para você ver/ }))
-  const detalhe = await screen.findByRole('region', { name: 'Como vai ficar: Logo no Entrar' })
-  // Protótipo B (Luiz, 25/12/2026): aprovar só depois de ver em tela cheia, como está × como vai ficar lado a lado.
-  expect(within(detalhe).queryByRole('button', { name: 'Aprovar' })).not.toBeInTheDocument()
-  const cheia = await screen.findByRole('dialog', { name: /em tela cheia/ })
-  expect(within(cheia).getByRole('tab', { name: 'Lado a lado' })).toHaveAttribute('aria-selected', 'true')
-  expect(within(cheia).getAllByText('Desenho anterior')).toHaveLength(2) // a aba e o título da metade da esquerda
-  // Luiz (26/12/2026 09h00): desenho nunca se passa pela tela de hoje.
-  expect(within(cheia).queryByText('Como está')).toBeNull()
-  expect(screen.getAllByText(/não é foto do seu sistema/).length).toBeGreaterThan(0)
-  expect(within(cheia).getAllByText('Como vai ficar')).toHaveLength(2)
-  await user.click(within(cheia).getByRole('button', { name: 'Aprovar' }))
+  // Luiz (26/12/2026 09h00): aprovar tela por tela, no carrossel em tela cheia.
+  const cheia = await screen.findByRole('dialog', { name: 'Logo no Entrar: ver tela por tela' })
+  // Desenho nunca se passa pela tela de hoje.
+  expect(within(cheia).queryByText('Hoje')).toBeNull()
+  expect(within(cheia).getByText('Não é foto do seu sistema')).toBeInTheDocument()
+  await user.click(within(cheia).getByRole('button', { name: 'Aprovar esta tela' }))
+  await user.click(await within(cheia).findByRole('button', { name: 'Pode construir' }))
   await waitFor(() => expect(screen.getByRole('button', { name: /Logo no Entrar.*Aprovado/ })).toBeInTheDocument())
   await user.click(screen.getByRole('button', { name: 'Implementar 1 aprovado →' }))
   await waitFor(() => expect(onImplementou).toHaveBeenCalledWith(1))
@@ -49,12 +45,12 @@ test('abrir um pedido pronto mostra como vai ficar; aprovar e implementar os apr
 test('pedir ajuste: escreve o que mudar e o pedido volta para a fila', async () => {
   const { user, posobra } = await montarComPedidos(['Logo no Entrar'])
   await user.click(await screen.findByRole('button', { name: /Logo no Entrar.*Pronto para você ver/ }))
-  const detalhe = await screen.findByRole('region', { name: 'Como vai ficar: Logo no Entrar' })
-  await user.click(within(detalhe).getAllByRole('button', { name: 'Pedir ajuste' })[0])
-  await user.click(screen.getByRole('button', { name: 'Redesenhar →' }))
-  expect(screen.getByRole('alert')).toHaveTextContent('Conte o que mudar no desenho.')
-  await user.type(screen.getByLabelText('O que mudar no desenho'), 'logo menor')
-  await user.click(screen.getByRole('button', { name: 'Redesenhar →' }))
+  await user.click(await screen.findByRole('button', { name: 'Quero diferente' }))
+  await user.click(screen.getByRole('button', { name: 'Guardar' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Conte o que você quer diferente nesta tela.')
+  await user.type(screen.getByLabelText('O que você quer diferente nesta tela?'), 'logo menor')
+  await user.click(screen.getByRole('button', { name: 'Guardar' }))
+  await user.click(await screen.findByRole('button', { name: 'Redesenhar' }))
   // A lista anda sozinha (fila → desenhando → pronto) a cada leitura; o que importa é o ajuste gravado e a prévia nova.
   await waitFor(async () => expect((await posobra.listaPedidos!('obra'))[0].ajustes).toEqual(['logo menor']))
   expect(screen.queryByRole('region', { name: 'Como vai ficar: Logo no Entrar' })).toBeNull()
@@ -88,7 +84,7 @@ test('pedido que não muda nenhuma tela: sem antes e depois, diz que é por dent
   const detalhe = await screen.findByRole('region', { name: 'Como vai ficar: Conferir o webhook' })
   expect(within(detalhe).getByText(/não muda nenhuma tela/)).toBeInTheDocument()
   expect(within(detalhe).queryByText('Como está')).toBeNull()
-  expect(screen.queryByRole('dialog', { name: /em tela cheia/ })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: /ver tela por tela/ })).toBeNull()
   await user.click(within(detalhe).getByRole('button', { name: 'Aprovar' }))
   await waitFor(() => expect(screen.getByRole('button', { name: /Conferir o webhook.*Aprovado/ })).toBeInTheDocument())
 })

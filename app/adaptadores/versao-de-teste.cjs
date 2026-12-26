@@ -75,4 +75,4 @@ function criarVersaoDeTeste({ raiz, kitDir = null, token = async () => null, ser
   }
 }
 
-module.exports = { criarVersaoDeTeste, ambienteDeTeste, configuracaoDoKit }
+module.exports = { criarVersaoDeTeste, ambienteDeTeste, configuracaoDoKit, temAmostra, rodarBuildPadrao }

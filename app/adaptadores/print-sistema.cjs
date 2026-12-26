@@ -131,7 +131,7 @@ async function abrir(navegador, { celular }) {
  * Print da página inteira (até `alturaMax` px) depois dos passos e das trocas.
  * @returns {Promise<{ png: Buffer, html: string, titulo: string, endereco: string, passos: boolean[], trocasFeitas: number }>}
  */
-async function capturarTela({ url, passos = [], trocas = [], celular = false, alturaMax = 2400, maxHtml = 120_000, navegador = acharNavegador() }) {
+async function capturarTela({ url, guardar = null, passos = [], trocas = [], celular = false, alturaMax = 2400, maxHtml = 120_000, navegador = acharNavegador() }) {
   if (!enderecoValido(url)) throw new Error('endereco-invalido')
   if (!navegador) throw new Error('sem-navegador')
   const { cdp, fechar } = await abrir(navegador, { celular })
@@ -150,6 +150,8 @@ async function capturarTela({ url, passos = [], trocas = [], celular = false, al
       await esperar(1800)
       await avaliar(AJUDANTES)
     }
+    // Fotos das telas de hoje (26/12/2026): a sessão de exemplo entra antes de a página abrir, só na memória deste navegador.
+    if (guardar) await cdp.mandar('Page.addScriptToEvaluateOnNewDocument', { source: `try { for (const [k, v] of Object.entries(${JSON.stringify(guardar)})) if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, v) } catch {}` })
     await carregar(url)
     const feitos = []
     for (const p of passos.slice(0, 12)) {

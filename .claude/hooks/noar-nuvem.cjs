@@ -3102,7 +3102,9 @@ async abrir(pasta) {
 	module.exports = {
 		criarVersaoDeTeste,
 		ambienteDeTeste,
-		configuracaoDoKit
+		configuracaoDoKit,
+		temAmostra,
+		rodarBuildPadrao
 	};
 }));
 // app/adaptadores/painel.cjs
@@ -5810,7 +5812,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				gravarAtomico(arq(pasta), JSON.stringify(v) + "\n");
 			} catch {}
 			if (v.situacao === "precisa-voce") try {
-				aoPrecisar(pasta, v.motivo);
+				aoPrecisar(pasta, v.motivo, v.fala);
 			} catch {}
 			if (v.situacao === "precisa-voce" && Number(v.tentativa) > 0) {
 				anotar(pasta, "defeito", `O Atlas tentou ${v.tentativa} vezes e não conseguiu continuar sozinho. ${v.motivo || ""}`);
@@ -14326,6 +14328,14 @@ var init_explicar_trava = __esmMin((() => {
 			houve: "Nenhum pedido da lista foi aprovado ainda.",
 			fazer: "Abra um pedido pronto, confira como vai ficar e toque em Aprovar."
 		},
+		"fotos-nao-montou": {
+			houve: "Não consegui montar a cópia do sistema para fotografar as telas.",
+			fazer: "O Atlas usa o endereço no ar ou o desenho, e avisa na tela. Você não precisa fazer nada."
+		},
+		"falta-decidir": {
+			houve: "Você pediu uma tela diferente neste pedido.",
+			fazer: "Toque em \"Redesenhar\" para o Atlas refazer essa tela, ou aprove a tela como está."
+		},
 		"nao-esta-pronto": {
 			houve: "Este pedido ainda está sendo desenhado.",
 			fazer: "Espere ficar \"Pronto para você ver\" e tente de novo."
@@ -14850,7 +14860,7 @@ var require_print_sistema = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 	* Print da página inteira (até `alturaMax` px) depois dos passos e das trocas.
 	* @returns {Promise<{ png: Buffer, html: string, titulo: string, endereco: string, passos: boolean[], trocasFeitas: number }>}
 	*/
-	async function capturarTela({ url, passos = [], trocas = [], celular = false, alturaMax = 2400, maxHtml = 12e4, navegador = acharNavegador() }) {
+	async function capturarTela({ url, guardar = null, passos = [], trocas = [], celular = false, alturaMax = 2400, maxHtml = 12e4, navegador = acharNavegador() }) {
 		if (!enderecoValido(url)) throw new Error("endereco-invalido");
 		if (!navegador) throw new Error("sem-navegador");
 		const { cdp, fechar } = await abrir(navegador, { celular });
@@ -14886,6 +14896,7 @@ var require_print_sistema = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 				await esperar(1800);
 				await avaliar(AJUDANTES);
 			};
+			if (guardar) await cdp.mandar("Page.addScriptToEvaluateOnNewDocument", { source: `try { for (const [k, v] of Object.entries(${JSON.stringify(guardar)})) if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, v) } catch {}` });
 			await carregar(url);
 			const feitos = [];
 			for (const p of passos.slice(0, 12)) {

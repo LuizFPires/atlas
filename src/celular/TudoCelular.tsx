@@ -10,6 +10,7 @@ import { fraseDoResultado, resumoRevisao, type EstadoRevisao, type ResultadoRevi
 import { useEffect, useId, useRef, useState } from 'react'
 import { Icone } from '../ui/Icone'
 import { useVoz } from '../ui'
+import { TelasCelular } from './TelasCelular'
 import type { MudancaCelular, NoArCelular, NotebookCelular, OcorrenciaCelular } from '../app/celular-remoto'
 import { cifrarBytesParaNotebook, cifrarParaNotebook, type Cifra } from '../app/cifra-celular'
 import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
@@ -492,6 +493,22 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
   const ignorarToque = useRef(false)
   const [ajusteItem, setAjusteItem] = useState('')
   const [visorItem, setVisorItem] = useState<string | null>(null)
+  // Aprovar tela por tela (26/12/2026): pede as telas ao computador e abre sozinho quando elas chegam.
+  const [esperandoTelas, setEsperandoTelas] = useState<string | null>(null)
+  const visorPronto = mudanca?.visor ? mudanca.listaNoVisor ?? null : null
+  useEffect(() => {
+    if (!esperandoTelas || visorPronto !== esperandoTelas || !abrirDesenho) return
+    let vivo = true
+    abrirDesenho().then((d) => { if (vivo) { setVisorItem(d); setEsperandoTelas(null) } }, () => { if (vivo) setEsperandoTelas(null) })
+    return () => { vivo = false }
+  }, [esperandoTelas, visorPronto, abrirDesenho])
+  // Atlas antigo no computador: manda o desenho sem as telas separadas (vale o botão de antes).
+  const semTelas = (id: string) => mudanca?.listaNoVisor === id && !mudanca.visor
+  const verTelas = (id: string) => {
+    if (visorPronto === id && abrirDesenho) { abrirDesenho().then(setVisorItem, () => setVisorItem(null)); return }
+    setEsperandoTelas(id)
+    void fazer('mudanca', { etapa: 'lista_ver', id }, 'Pedido enviado: as telas abrem aqui.').then((foi) => { if (!foi) setEsperandoTelas(null) })
+  }
   const idAjusteItem = useId()
   const lista = mudanca?.lista ?? null
   const aprovadosLista = (lista ?? []).filter((x) => x.estado === 'aprovado').length
@@ -531,8 +548,15 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
           <span className="cel-momento__txt">{mudanca.previa.real
             ? <>Print do seu sistema de verdade, com a mudança{mudanca.previa.resumo ? <>: {mudanca.previa.resumo}</> : null}. O Atlas só constrói depois do seu OK.</>
             : <>Desenho {mudanca.previa.desenho} · {mudanca.previa.telas.join(', ') || 'nenhuma tela mudou'}. O Atlas só constrói depois do seu OK.</>}</span>
-          {abrirDesenho && !desenhoDoc && <button type="button" className="cel-botao cel-botao--sec" onClick={() => { setDesenhoErro(''); abrirDesenho().then(setDesenhoDoc, (e: Error) => setDesenhoErro(e.message || 'O desenho não abriu.')) }}>{mudanca.previa.real ? 'Ver como está e como vai ficar' : 'Ver o desenho'}</button>}
-          {desenhoDoc && <iframe className="cel-proto__quadro" title="Como vai ficar" sandbox="" srcDoc={desenhoDoc} referrerPolicy="no-referrer" />}
+          {abrirDesenho && (!desenhoDoc || mudanca.previa.visor) && <button type="button" className="cel-botao cel-botao--sec" onClick={() => { setDesenhoErro(''); abrirDesenho().then(setDesenhoDoc, (e: Error) => setDesenhoErro(e.message || 'O desenho não abriu.')) }}>{mudanca.previa.visor ? 'Ver e aprovar tela por tela' : 'Ver o desenho'}</button>}
+          {desenhoDoc && !mudanca.previa.visor && <iframe className="cel-proto__quadro" title="Como vai ficar" sandbox="" srcDoc={desenhoDoc} referrerPolicy="no-referrer" />}
+          {desenhoDoc && mudanca.previa.visor && <TelasCelular key={mudanca.previa.desenho} pedido={pl.entendi} doc={desenhoDoc} visor={mudanca.previa.visor} ocupado={indo} soVer={!!pl.bloqueado || jaAutorizado} onFechar={() => setDesenhoDoc(null)}
+            onConcluir={(ds) => {
+              setDesenhoDoc(null)
+              const nome = (id: string) => mudanca.previa!.visor!.telas.find((t) => t.id === id)?.nome ?? ''
+              if (ds.every((d) => d.d === 'aprovada')) autorizar('Combinado: o Atlas constrói igual ao desenho.')
+              else void fazer('mudanca', { etapa: 'desenho_ajustar', texto: ds.map((d) => (d.d === 'ajustar' ? `Na tela "${nome(d.tela)}": ${d.quer}` : `A tela "${nome(d.tela)}" está aprovada: não mude nada nela.`)).join('\n').slice(0, 2000) }, 'Pedido enviado: o Atlas redesenha e mostra aqui.')
+            }} />}
           {desenhoErro && <span className="cel-sub cel-erro" role="alert">{desenhoErro}</span>}
           <div className="cel-campo">
             <label htmlFor={idAjuste} className="cel-rotulo">{mudanca.previa.real ? 'O que mudar em como vai ficar' : 'O que mudar no desenho'}</label>
@@ -599,7 +623,7 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
                   onPointerUp={() => { if (arrasto.current?.moveu) ignorarToque.current = true; arrasto.current = null }}
                   onPointerCancel={() => { arrasto.current = null }}
                   onClick={() => { if (ignorarToque.current) { ignorarToque.current = false; return } if (deslizado === it.id) { setDeslizado(null); return } setItemAberto(itemAberto === it.id ? null : it.id); setAjusteItem(''); setVisorItem(null); setConfirmarTirar(null) }}>
-                  <span className="cel-mud__item-txt"><b>{it.titulo}</b><span className="cel-mud__meta"><small className={`cel-lp__chip cel-lp__chip--${it.estado}`}>{tirados.includes(it.id) ? 'Saindo da lista' : !ligado && (it.estado === 'desenhando' || it.estado === 'fila') ? 'Espera o notebook ligar' : ROTULO_LISTA[it.estado]}</small></span></span>
+                  <span className="cel-mud__item-txt"><b>{it.titulo}</b><span className="cel-mud__meta"><small className={`cel-lp__chip cel-lp__chip--${it.estado}`}>{tirados.includes(it.id) ? 'Saindo da lista' : !ligado && (it.estado === 'desenhando' || it.estado === 'fila') ? 'Espera o notebook ligar' : ROTULO_LISTA[it.estado]}{ligado && it.estado === 'desenhando' && it.andamento ? ` · ${it.andamento.pct}%` : ''}</small>{ligado && it.estado === 'desenhando' && it.andamento && <small>{it.andamento.txt}</small>}</span></span>
                 </button>
                 </div>
                 {confirmarTirar === it.id && (
@@ -618,12 +642,15 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
                       {!!it.arquivos?.length && <span className="cel-sub"><b>{it.arquivos.length === 1 ? 'Arquivo junto:' : 'Arquivos juntos:'}</b> {it.arquivos.join(', ')}</span>}
                     </section>
                     {(it.estado === 'pronto' || it.estado === 'aprovado') && <>
-                      <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'lista_ver', id: it.id }, 'O desenho deste pedido vai aparecer aqui em instantes.')}>Ver como vai ficar</button>
-                      {mudanca?.listaNoVisor === it.id && abrirDesenho && !visorItem && <button type="button" className="cel-botao cel-botao--sec" onClick={() => { abrirDesenho().then(setVisorItem, () => setVisorItem(null)) }}>Abrir o desenho</button>}
-                      {visorItem && <iframe className="cel-proto__quadro" title={`Como vai ficar: ${it.titulo}`} sandbox="" srcDoc={visorItem} referrerPolicy="no-referrer" />}
+                      <button type="button" className="cel-botao" disabled={indo || (esperandoTelas === it.id && !semTelas(it.id))} onClick={() => verTelas(it.id)}>{it.estado === 'pronto' ? 'Ver e aprovar tela por tela' : 'Ver as telas'}</button>
+                      {esperandoTelas === it.id && !semTelas(it.id) && <p role="status" className="cel-sub">{ligado ? 'O computador está mandando as telas. Elas abrem aqui sozinhas em alguns segundos.' : 'As telas estão no computador, e ele está desligado. Elas abrem aqui quando ele ligar.'}</p>}
+                      {mudanca?.listaNoVisor === it.id && !mudanca.visor && abrirDesenho && !visorItem && <button type="button" className="cel-botao cel-botao--sec" onClick={() => { abrirDesenho().then(setVisorItem, () => setVisorItem(null)) }}>Abrir o desenho</button>}
+                      {visorItem && mudanca?.visor && mudanca.listaNoVisor === it.id && <TelasCelular pedido={it.titulo} doc={visorItem} visor={mudanca.visor} ocupado={indo} soVer={it.estado !== 'pronto'} onFechar={() => setVisorItem(null)}
+                        onConcluir={(telas) => { void fazer('mudanca', { etapa: 'lista_decidir', id: it.id, telas }, telas.every((x) => x.d === 'aprovada') ? 'Aprovado. Vai junto quando você tocar em Implementar.' : 'Pedido enviado: o Atlas redesenha só as telas que você pediu diferente.').then((foi) => { if (foi) { setVisorItem(null); setItemAberto(null) } }) }} />}
+                      {visorItem && !mudanca?.visor && <iframe className="cel-proto__quadro" title={`Como vai ficar: ${it.titulo}`} sandbox="" srcDoc={visorItem} referrerPolicy="no-referrer" />}
                     </>}
-                    {it.estado === 'pronto' && <button type="button" className="cel-botao" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'lista_aprovar', id: it.id }, 'Aprovado. Vai junto quando você tocar em Implementar.'); setItemAberto(null) }}>Aprovar</button>}
-                    {['pronto', 'aprovado', 'erro'].includes(it.estado) && <>
+                    {it.estado === 'pronto' && mudanca?.listaNoVisor === it.id && !mudanca.visor && <button type="button" className="cel-botao" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'lista_aprovar', id: it.id }, 'Aprovado. Vai junto quando você tocar em Implementar.'); setItemAberto(null) }}>Aprovar</button>}
+                    {['aprovado', 'erro'].includes(it.estado) && <>
                       <label htmlFor={idAjusteItem} className="cel-rotulo">O que mudar no desenho</label>
                       <textarea id={idAjusteItem} className="cel-campo" rows={2} value={ajusteItem} onChange={(e) => setAjusteItem(e.target.value)} />
                       <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !ajusteItem.trim()} onClick={() => { void fazer('mudanca', { etapa: 'lista_ajustar', id: it.id, texto: ajusteItem.trim() }, 'Pedido enviado: o Atlas desenha de novo.'); setItemAberto(null); setAjusteItem('') }}>Redesenhar</button>
