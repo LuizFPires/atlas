@@ -613,3 +613,37 @@ test('o aviso recebe também o que a obra pede (não só "falta uma coisa")', as
   await v.rodada()
   assert.equal(avisos[0][0], 'obra'); assert.match(avisos[0][2], /Ligue o GitHub/)
 })
+
+// Luiz (FIO, 26/12/2026 14h46): o M16 esperava uma mensagem de WhatsApp dele e segurou o pedido novo (M17), que não dependia disso.
+function esperandoVoce({ bloqueia = ['M1:Testar'], fala = 'Falta uma mensagem real de WhatsApp. Só você pode enviar.', modo = 'automatico' } = {}) {
+  const m = montar()
+  const pedidos = []
+  m.construcao.linha.religar = (p, o) => { pedidos.push([p, o]) }
+  fs.writeFileSync(path.join(m.raiz, 'obra', 'PLAN.md'), '## Milestone 1 — Base\npeso: 1\n- [x] a\n- [ ] Testar\n\n## Milestone 2 — Pedido novo\npeso: 1\n- [ ] Construir\n')
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'modo.json'), JSON.stringify({ modo }))
+  ocorrencias(m.raiz, [OC({ bloqueia, pessoa: 'Mande uma mensagem no WhatsApp.' })])
+  m.parou('precisa-voce', fala)
+  return { ...m, pedidos }
+}
+test('uma etapa espera você, mas outra não depende dela: a obra segue com a outra, uma vez só', async () => {
+  const m = esperandoVoce()
+  await m.vigia.rodada()
+  assert.deepEqual(m.pedidos, [['obra', { seguir: 2 }]])
+  m.passar(MIN); m.parou('precisa-voce', 'Só você pode enviar.'); await m.vigia.rodada()
+  assert.equal(m.pedidos.length, 1, 'não insiste gastando cota')
+  assert.equal(m.ler().situacao, 'precisa-voce')
+})
+test('obra que já estava parada esperando você (versão antiga) também destrava', async () => {
+  const m = esperandoVoce()
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'vigia.json'), JSON.stringify({ situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', fimVisto: 'y' }))
+  await m.vigia.rodada()
+  assert.deepEqual(m.pedidos, [['obra', { seguir: 2 }]])
+})
+test('não segue sozinha: tudo depende de você, é uma pergunta, passo a passo ou obra pausada', async () => {
+  for (const o of [{ bloqueia: ['M1:Testar', 'M2:Construir'] }, { fala: 'Qual cor você prefere?' }, { modo: 'passo-a-passo' }]) {
+    const m = esperandoVoce(o); await m.vigia.rodada()
+    assert.equal(m.pedidos.length, 0, JSON.stringify(o)); assert.equal(m.ler().situacao, 'precisa-voce')
+  }
+  const p = esperandoVoce(); fs.writeFileSync(path.join(p.raiz, 'obra', '.atlas', 'estado.json'), JSON.stringify({ pausada: true })); await p.vigia.rodada()
+  assert.equal(p.pedidos.length, 0)
+})
