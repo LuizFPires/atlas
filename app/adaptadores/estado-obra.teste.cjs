@@ -101,10 +101,11 @@ test('puxar: a main do computador anda até a da nuvem quando dá (sem mexer em 
   assert.deepEqual(await e.puxar(pc), { ok: true, andou: true })
   assert.equal(fs.readFileSync(path.join(pc, 'tela.html'), 'utf8'), '<p>nova</p>\n')
   assert.deepEqual(await e.puxar(pc), { ok: true, andou: false })
-  // Arquivo do git mexido aqui: não puxa por cima (a linha resolve com o git dela).
+  // Arquivo do git mexido aqui: guarda num ramo e fica em dia (Luiz, 26/12/2026).
   escrever(nuvem, 'tela.html', '<p>outra</p>\n'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'de novo'); git(nuvem, 'push', '-q', 'origin', 'main')
   escrever(pc, 'README.md', 'mexido\n')
-  assert.deepEqual(await e.puxar(pc), { ok: false, andou: false, motivo: 'mexido', atrasada: true })
+  const r = await e.puxar(pc)
+  assert.equal(r.ok, true); assert.equal(git(pc, 'show', `${r.guardou}:README.md`), 'mexido\n')
 })
 
 // TALKIN (15/12/2026): a nuvem fez os andares 6 a 10, mas a main do computador ficou no 5 e a linha refez o andar 6. O "puxar"
@@ -132,11 +133,13 @@ test('puxar: em outro ramo, a main daqui anda sozinha; quando não dá para anda
   const r = await e.puxar(pc)
   assert.equal(r.ok, true, 'ramo sem nada novo e a nuvem andou: volta para a main em dia')
   assert.equal(git(pc, 'rev-parse', 'main').trim(), git(nuvem, 'rev-parse', 'HEAD').trim())
-  // Na main, com arquivo mexido e a nuvem à frente: não puxa por cima e diz que a main ficou para trás.
+  // Na main, com arquivo mexido e a nuvem à frente: guarda o mexido e fica em dia (Luiz, 26/12/2026).
   git(pc, 'checkout', '-q', 'main')
   escrever(nuvem, 'tela.html', '<p>andar 7</p>\n'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'andar 7'); git(nuvem, 'push', '-q', 'origin', 'main')
   escrever(pc, 'README.md', 'mexido\n')
-  assert.deepEqual(await e.puxar(pc), { ok: false, andou: false, motivo: 'mexido', atrasada: true })
+  const r2 = await e.puxar(pc)
+  assert.equal(r2.ok, true)
+  assert.equal(git(pc, 'show', `${r2.guardou}:README.md`), 'mexido\n')
 })
 
 // Auditoria (15/12/2026), mesma família do TALKIN: o computador parou no meio de um andar (num ramo feat/…, sem mandar), a nuvem
@@ -230,13 +233,55 @@ test('puxar: main do computador separada da do GitHub é guardada de lado e a ma
   assert.equal(git(pc, 'log', '-1', '--format=%s', r.guardou).trim(), 'docs: projeto da obra')
 })
 
-test('puxar: main separada com arquivo mexido não é tocada', async () => {
+// Luiz (26/12/2026 07h45): o usuário nunca pode precisar do PowerShell. O que travava o "trazer" para sempre agora se resolve
+// sozinho, e o que era daqui fica guardado num ramo (nada se perde).
+const AGORA = () => new Date('2026-12-26T12:00:00Z')
+const nuvemAnda = (nuvem, arq = 'README.md', txt = 'da nuvem\n') => { escrever(nuvem, arq, txt); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'nuvem'); git(nuvem, 'push', '-q', 'origin', 'main') }
+const guardados = (pc) => git(pc, 'branch', '--list', 'atlas-guardado/*', '--format=%(refname:short)').trim().split('\n').filter(Boolean)
+const emDia = (pc) => assert.equal(git(pc, 'rev-parse', 'HEAD').trim(), git(pc, 'rev-parse', 'refs/remotes/origin/main').trim())
+
+test('puxar: main atrasada com arquivo mexido aqui: guarda o mexido num ramo e fica em dia', async () => {
+  const { pc, nuvem } = montar(); nuvemAnda(nuvem); escrever(pc, 'README.md', 'mexido aqui\n')
+  const r = await criarEstadoDaObra({ rodarGit, agora: AGORA }).puxar(pc)
+  assert.equal(r.ok, true); assert.ok(!r.atrasada); emDia(pc)
+  assert.equal(git(pc, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'main')
+  assert.equal(fs.readFileSync(path.join(pc, 'README.md'), 'utf8'), 'da nuvem\n')
+  assert.ok(guardados(pc).some((b) => git(pc, 'show', `${b}:README.md`) === 'mexido aqui\n'))
+})
+
+test('puxar: main separada, com commit daqui e arquivo mexido: guarda os dois', async () => {
+  const { pc, nuvem } = montar(); nuvemAnda(nuvem)
+  escrever(pc, 'daqui.txt', 'commit daqui\n'); git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'daqui'); escrever(pc, 'README.md', 'mexido\n')
+  const r = await criarEstadoDaObra({ rodarGit, agora: AGORA }).puxar(pc)
+  assert.equal(r.ok, true); emDia(pc)
+  assert.ok(guardados(pc).some((b) => git(pc, 'show', `${b}:README.md`) === 'mexido\n'))
+  assert.ok(guardados(pc).some((b) => git(pc, 'ls-tree', '--name-only', b).includes('daqui.txt')))
+})
+
+test('puxar: arquivo solto daqui no lugar de um que a nuvem criou: guarda uma cópia e fica em dia', async () => {
+  const { pc, nuvem } = montar(); nuvemAnda(nuvem, 'src/novo.ts', 'da nuvem\n'); escrever(pc, 'src/novo.ts', 'solto daqui\n')
+  const r = await criarEstadoDaObra({ rodarGit, agora: AGORA }).puxar(pc)
+  assert.equal(r.ok, true); emDia(pc)
+  assert.equal(fs.readFileSync(path.join(pc, 'src', 'novo.ts'), 'utf8'), 'da nuvem\n')
+  const base = path.join(pc, '.atlas', 'guardado'); const [pasta] = fs.readdirSync(base)
+  assert.equal(fs.readFileSync(path.join(base, pasta, 'src', 'novo.ts'), 'utf8'), 'solto daqui\n')
+})
+
+test('puxar: trava antiga do git (o computador desligou no meio) sai sozinha; trava de agora é respeitada', async () => {
+  const { pc, nuvem } = montar(); nuvemAnda(nuvem)
+  const trava = path.join(pc, '.git', 'index.lock'); fs.writeFileSync(trava, '')
+  const e = criarEstadoDaObra({ rodarGit, agora: () => new Date() })
+  const r1 = await e.puxar(pc)
+  assert.equal(r1.atrasada, true); assert.ok(fs.existsSync(trava))
+  const velha = new Date(Date.now() - 11 * 60_000); fs.utimesSync(trava, velha, velha)
+  const r2 = await e.puxar(pc)
+  assert.equal(r2.ok, true); assert.ok(!fs.existsSync(trava)); emDia(pc)
+})
+
+test('puxar: o protótipo escolhido aqui continua como está quando a nuvem não mexeu nele', async () => {
   const { pc, nuvem } = montar()
-  const e = criarEstadoDaObra({ rodarGit })
-  escrever(pc, 'a.txt', 'pc\n'); git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'pc')
-  escrever(nuvem, 'b.txt', 'nuvem\n'); git(nuvem, 'add', '-A'); git(nuvem, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'nuvem'); git(nuvem, 'push', '-q', 'origin', 'main')
-  escrever(pc, 'a.txt', 'mexido\n')
-  const antes = git(pc, 'rev-parse', 'main').trim()
-  assert.deepEqual(await e.puxar(pc), { ok: false, andou: false, motivo: 'mexido', atrasada: true })
-  assert.equal(git(pc, 'rev-parse', 'main').trim(), antes)
+  escrever(pc, 'prototipo/tela.html', 'v1\n'); git(pc, 'add', '-A'); git(pc, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'proto'); git(pc, 'push', '-q', 'origin', 'main'); git(nuvem, 'pull', '-q')
+  nuvemAnda(nuvem); escrever(pc, 'prototipo/tela.html', 'escolhida\n'); escrever(pc, 'README.md', 'mexido\n')
+  assert.equal((await criarEstadoDaObra({ rodarGit, agora: AGORA }).puxar(pc)).ok, true)
+  emDia(pc); assert.equal(fs.readFileSync(path.join(pc, 'prototipo', 'tela.html'), 'utf8'), 'escolhida\n')
 })

@@ -72,6 +72,8 @@ export interface PonteLigarContas {
   situacaoPagamento?(): Promise<SituacaoPagamento>
   /** Abre ao lado a página das chaves do gateway. */
   abrirPagamento?(gateway: Gateway, onde: Retangulo): Promise<void>
+  /** Luiz (26/12/2026): o nome da conta do GitHub onde a obra está guardada (a tela diz qual é, sem deixar dúvida). */
+  contaDaObra?(pasta: string): Promise<string | null>
   /** Depois de ligar: fecha os avisos "conta saiu" das contas que voltaram e a obra parada por elas continua sozinha. */
   aposLigar?(pasta: string): Promise<{ servicos: string[]; continuou: boolean }>
 }

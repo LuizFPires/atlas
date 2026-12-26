@@ -1123,3 +1123,12 @@ test('vez da obra: com a vez mas trazendo do GitHub sem conseguir, avisa main-at
   assert.throws(() => c.linha.religar('obra'), /main-atrasada/)
   assert.ok(fs.existsSync(path.join(raiz, 'obra', '.atlas', 'esperando-vez.json')), 'o vigia continua tentando sozinho')
 })
+
+test('vez da obra: não conseguiu trazer porque o GitHub saiu do computador: o erro diz isso (não "main-atrasada")', async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez5-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez5-h-'))
+  fs.mkdirSync(path.join(raiz, 'obra'))
+  const vez = { podeLigar: () => false, situacao: () => ({ pega: false, trazendo: true, motivo: 'trazer-falhou', causa: 'trazer-sem-github' }), pedir: async () => ({ pega: false, trazendo: true }), soltar: async () => {} }
+  const c = criarConstrucao({ raiz, home, dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-vez5-d-')), modos: criarModo({ raiz }), claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }), iniciarFluxo: () => ({ parar: () => {}, fim: new Promise(() => {}) }), vez })
+  fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('B', ETAPAS))
+  assert.throws(() => c.linha.religar('obra'), /trazer-sem-github/)
+})

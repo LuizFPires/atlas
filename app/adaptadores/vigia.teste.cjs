@@ -565,3 +565,14 @@ test('internet caindo de novo logo depois de religar: na 4ª vez volta ao ritmo 
   for (let i = 0; i < 4; i++) { m.parou('erro', SEM_REDE); m.passar(10_000); await m.vigia.rodada() }
   assert.equal(m.religadas.length, 3)
 })
+
+test('GitHub saiu do computador com a obra esperando a nuvem: o painel recebe a causa e o motivo certos', async () => {
+  const m = montar()
+  m.construcao.linha.esperandoVez = () => true
+  m.construcao.linha.garantirVez = async () => ({ pega: false, com: 'computador', trazendo: true, motivo: 'trazer-falhou', causa: 'trazer-sem-github', erro: 'fatal: could not read Username' })
+  m.parou('erro')
+  await m.vigia.rodada()
+  const e = m.vigia.estado('obra')
+  assert.equal(e.codigo, 'trazer-sem-github')
+  assert.match(e.motivo, /GitHub saiu deste computador/)
+})

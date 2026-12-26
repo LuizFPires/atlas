@@ -169,3 +169,29 @@ test('pedido curto: não cria arquivo', async () => {
   assert.equal(it.pedido.arquivos, undefined)
   assert.equal(fs.existsSync(path.join(raiz, 'obra', 'arquivos-do-cliente')), false)
 })
+
+// Luiz (26/12/2026 06h23, FIO): "Desenhando" desde a véspera e sem como tirar. Agora dá para tirar o pedido mesmo enquanto o Atlas
+// desenha: ele sai da lista na hora e, quando o desenho acaba, nada volta.
+test('tirar um pedido que está sendo desenhado: sai na hora e não volta quando o desenho termina', async () => {
+  let soltar = () => {}
+  const segurar = new Promise((r) => { soltar = r })
+  const { p, raiz } = montar({ perguntar: async () => { await segurar; return JSON.stringify(PLANO) } })
+  const { id } = await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'Logo no Entrar' })
+  await new Promise((r) => setTimeout(r, 30))
+  assert.equal((await p.listaPedidos('obra')).find((x) => x.id === id).estado, 'desenhando')
+  await p.tirarPedido('obra', id)
+  assert.equal((await p.listaPedidos('obra')).length, 0)
+  soltar()
+  await new Promise((r) => setTimeout(r, 80))
+  assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'lista.json'), 'utf8')).length, 0)
+})
+
+// Luiz (26/12/2026, FIO): dois pedidos só com arquivo apareciam os dois como "Mudança".
+test('pedido só com arquivo: o título é o nome do arquivo, e a tela recebe o nome dele', async () => {
+  const { p, raiz } = montar()
+  fs.mkdirSync(path.join(raiz, 'obra', 'arquivos-do-cliente'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'arquivos-do-cliente', 'fio-correcoes-conversa.md'), '# x')
+  const it = await p.adicionarPedido('obra', { tipo: 'mudar', texto: '', arquivos: ['fio-correcoes-conversa.md'] }, { semDesenhar: true })
+  assert.equal(it.titulo, 'Fio correcoes conversa')
+  assert.deepEqual(it.arquivos, ['fio-correcoes-conversa.md'])
+})

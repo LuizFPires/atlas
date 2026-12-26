@@ -696,6 +696,55 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_implementar' } })
   })
 
+  // Luiz (26/12/2026 06h23, FIO): "Quando a gente clica no pedido, não aparece nada" (só "Você pediu: “”" de lado) e não dava para
+  // tirar o pedido "Desenhando". Agora o toque mostra o pedido inteiro (texto e arquivos) embaixo do cartão, e dá para tirar o pedido
+  // em qualquer estado: deslizando o cartão para a esquerda ou pelo botão, sempre com confirmação.
+  test('pedido da lista: toque mostra tudo o que foi pedido; deslizar para a esquerda mostra Tirar; tirar pede confirmação', async () => {
+    const longo = 'Revisão de UX do FIO: um botão principal por tela. ' + 'Detalhe. '.repeat(120) + 'FIM DO PEDIDO'
+    const lista = [{ id: 'l-000000000b', titulo: 'Mudança', texto: longo, arquivos: ['FIO-REVISAO-UX.md'], estado: 'desenhando' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = await screen.findByRole('region', { name: 'Mudanças' })
+    const cartao = within(mud).getByRole('button', { name: /^Mudança/ })
+    // Deslizar para a esquerda revela o Tirar.
+    fireEvent.pointerDown(cartao, { clientX: 300, pointerId: 1 })
+    fireEvent.pointerMove(cartao, { clientX: 180, pointerId: 1 })
+    fireEvent.pointerUp(cartao, { clientX: 180, pointerId: 1 })
+    expect(within(mud).getByRole('button', { name: 'Tirar o pedido Mudança da lista' })).toBeVisible()
+    // Tocar no cartão deslizado só o fecha (como no iPhone); tocar de novo abre o pedido inteiro, embaixo.
+    await userEvent.click(cartao)
+    expect(within(mud).queryByRole('region', { name: 'O que você pediu' })).toBeNull()
+    await userEvent.click(cartao)
+    const det = within(mud).getByRole('region', { name: 'O que você pediu' })
+    expect(det).toHaveTextContent('FIM DO PEDIDO')
+    expect(det).toHaveTextContent('FIO-REVISAO-UX.md')
+    await userEvent.click(within(mud).getByRole('button', { name: 'Tirar da lista' }))
+    const conf = within(mud).getByRole('alertdialog', { name: 'Tirar este pedido?' })
+    await userEvent.click(within(conf).getByRole('button', { name: 'Sim, tirar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_tirar', id: 'l-000000000b' } })
+  })
+
+  // Luiz (26/12/2026 06h00, FIO): "Está assim desde ontem 'desenhando' e nada aconteceu". O notebook estava desligado desde as
+  // 21h42: quem desenha e constrói é ele. Com o notebook desligado, o celular diz isso em vez de "Desenhando" e de hora de começar.
+  test('notebook desligado: a lista e a fila dizem que esperam o notebook ligar, sem "Desenhando" nem hora velha', async () => {
+    const lista = [{ id: 'l-000000000b', titulo: 'Mudança', texto: 'Revisão de UX', estado: 'desenhando' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }]
+    const pedidos = [{ id: 'p011', nome: 'FIO volta a responder', status: 'em-andamento' as const, fila: 'fila' as const, posicao: 5, comecaEm: '2026-12-26T02:30:00.000Z', podeCancelar: true, podeDescartar: false }]
+    const api = criarApiCelularFixture({ ligado: false, notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos, lista } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = await screen.findByRole('region', { name: 'Mudanças' })
+    expect(within(mud).queryByText('Desenhando')).toBeNull()
+    expect(within(within(mud).getByRole('list', { name: 'Seus pedidos' })).getByText('Espera o notebook ligar')).toBeInTheDocument()
+    expect(within(mud).getByText(/O notebook está desligado: quem desenha e constrói é ele/)).toBeInTheDocument()
+    expect(within(mud).getByText(/5ª da fila: começa quando o notebook ligar/)).toBeInTheDocument()
+    expect(within(mud).queryByText(/por volta das/)).toBeNull()
+  })
+
   // Luiz (01/12/2026): o desenho de como vai ficar e o "Não ficou assim" também pelo celular.
   test('mudança com desenho: ajustar o desenho, desistir, pode construir; e "Não ficou assim" na que está para conferir', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
@@ -974,6 +1023,15 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.some((p) => p.tipo === 'trava')).toBe(false)
     await userEvent.click(within(cartao).getByRole('button', { name: 'Deixar público' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'trava', obra_id: 'o1', dados: { id: 7, acao: 'publico' } })
+  })
+
+  // Luiz (26/12/2026 06h56): projeto já público não é mais aviso.
+  test('trava do GitHub com o projeto público: nenhum cartão de aviso no celular', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o1: { nivel: 'trabalhando', selo: 'Trabalhando', rotulo: 'AGORA', titulo: 'Construindo', texto: '', acoes: ['diario'], ajuda: [], trava: { id: 7, tipo: 'github-minutos', servico: 'GitHub', liberaEm: null, publico: true } } } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
+    expect(await screen.findByText('Construindo agora no notebook')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Aviso de uma conta' })).toBeNull()
   })
 
   test('conta que saiu no meio da obra: o cartão abre as contas no celular', async () => {
