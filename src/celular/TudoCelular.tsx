@@ -274,6 +274,8 @@ export function CartaoTrava({ trava, ligado, pedir, onContas }: { trava: TravaOb
 // "Enviar arquivo" do computador, menos o zip (é grande); até 5 MB e 3 arquivos. Vai trancado: só o notebook abre.
 const TIPOS_ARQUIVO = ['pdf', 'xlsx', 'xlsm', 'xls', 'csv', 'txt', 'json', 'xml', 'docx', 'doc', 'odt', 'ods', 'md', 'png', 'jpg', 'jpeg', 'webp']
 const MAX_ARQUIVO = 5 * 1024 * 1024
+/** Acima disto o pedido vai como arquivo trancado (o servidor aceita até 4000 letras de texto aberto). */
+const LIMITE_TEXTO_PEDIDO = 3500
 
 export function CartaoOcorrencia({ oc, notebook, ligado, pedir, subirArquivo }: { oc: OcorrenciaCelular; notebook: NotebookCelular | null | undefined; ligado: boolean; pedir: Pedir; /** Sobe o arquivo já trancado e devolve o id dele. */ subirArquivo?: (c: Cifra) => Promise<string> }) {
   const { indo, fazer, avisos, setErro } = useEnviar(pedir, ligado)
@@ -409,7 +411,7 @@ const SetaVoltar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="n
  */
 const ROTULO_LISTA: Record<EstadoItemLista, string> = { fila: 'Na fila', desenhando: 'Desenhando', pronto: 'Pronto para você ver', aprovado: 'Aprovado', bloqueado: 'O Atlas não faz este', erro: 'Não deu para desenhar' }
 
-export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false }: { /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
+export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false, notebook, subirArquivo }: { /** Arquivo junto do pedido (Luiz, 25/12/2026): sobe trancado para o notebook. */ notebook?: NotebookCelular | null; subirArquivo?: (c: Cifra) => Promise<string>; /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState(false)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
@@ -431,6 +433,40 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
   // Print junto do pedido e "Ver como ficou" (03/12/2026).
   const [fotos, setFotos] = useState<string[]>([])
   const [fotoAviso, setFotoAviso] = useState('')
+  // Luiz (25/12/2026 22h01, FIO): um documento .md colado deu "Pedido inválido" (o servidor aceita até 4000 letras). Agora dá para
+  // mandar o arquivo junto (trancado: só o notebook abre) e o texto colado longo vira arquivo trancado sozinho.
+  const idDoc = useId()
+  const [docs, setDocs] = useState<{ ref: string; nome: string }[]>([])
+  const [docAviso, setDocAviso] = useState('')
+  const [subindoDoc, setSubindoDoc] = useState(false)
+  const trancar = async (bytes: Uint8Array) => {
+    if (!subirArquivo) throw new Error('Atualize o Atlas no notebook para mandar arquivos pelo celular.')
+    if (!notebook?.chave) throw new Error('O notebook ainda não mandou o cadeado para trancar o arquivo. Tente de novo daqui a um minuto.')
+    return subirArquivo(await cifrarBytesParaNotebook(notebook.chave, bytes))
+  }
+  const subirDoc = async (f: File | undefined) => {
+    if (!f) return
+    const ext = f.name.includes('.') ? f.name.slice(f.name.lastIndexOf('.') + 1).toLowerCase() : ''
+    if (!TIPOS_ARQUIVO.includes(ext)) { setDocAviso('O Atlas não aceita esse tipo de arquivo. Mande texto (.md, .txt), PDF, Word, planilha ou foto.'); return }
+    if (f.size > MAX_ARQUIVO) { setDocAviso('Esse arquivo passou de 5 MB, que é o máximo pelo celular. Mande um menor.'); return }
+    setSubindoDoc(true); setDocAviso('Trancando e mandando o arquivo…')
+    try {
+      const ref = await trancar(new Uint8Array(await f.arrayBuffer()))
+      setDocs((x) => [...x, { ref, nome: f.name.slice(0, 120) }].slice(0, 3)); setDocAviso('')
+    } catch (e) { setDocAviso(e instanceof Error && e.message ? e.message : 'O arquivo não foi. Tente de novo.') } finally { setSubindoDoc(false) }
+  }
+  const textoLongo = texto.trim().length > LIMITE_TEXTO_PEDIDO
+  const mandarPedido = async () => {
+    let arquivos = docs
+    let t = texto.trim()
+    if (t.length > LIMITE_TEXTO_PEDIDO) {
+      if (docs.length >= 3) { setDocAviso('Já há 3 arquivos neste pedido. Tire um ou encurte o texto.'); return }
+      setSubindoDoc(true); setDocAviso('Trancando o texto longo e mandando como arquivo…')
+      try { arquivos = [...docs, { ref: await trancar(new TextEncoder().encode(t)), nome: 'pedido.md' }]; t = ''; setDocAviso('') } catch (e) { setDocAviso(e instanceof Error && e.message ? e.message : 'O texto não foi. Tente de novo.'); return } finally { setSubindoDoc(false) }
+    }
+    void fazer('mudanca', { etapa: 'entender', texto: t, ...(fotos.length ? { referencias: fotos } : {}), ...(arquivos.length ? { arquivos } : {}) }, lista ? 'Pedido na lista: o Atlas já prepara como vai ficar. Pode pedir o próximo.' : 'Pedido enviado: o Atlas explica o que entendeu aqui.')
+    setTexto(''); setFotos([]); setDocs([]); setPedindo(false)
+  }
   const [printDoc, setPrintDoc] = useState<string | null>(null)
   const [esperandoPrint, setEsperandoPrint] = useState<string | null>(null)
   const printPronto = mudanca?.comoFicou ?? null
@@ -666,17 +702,24 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
             )}
             <div className="cel-campo">
               <label htmlFor={id} className="cel-rotulo">O que você quer mudar</label>
-              <textarea id={id} rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: bloquear a agenda nos feriados" />
+              <textarea id={id} rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} />
+              {textoLongo && <span className="cel-sub" role="status">Texto longo: ele vai como arquivo, trancado, inteiro. Só o seu notebook abre.</span>}
             </div>
             {fotos.length > 0 && <span className="cel-sub" role="status">{fotos.length === 1 ? '1 print vai junto' : `${fotos.length} prints vão junto`}</span>}
             {fotoAviso && <span className="cel-sub" role="status">{fotoAviso}</span>}
+            {docs.length > 0 && <span className="cel-sub" role="status"><b>{docs.length === 1 ? 'Arquivo pronto para ir:' : 'Arquivos prontos para ir:'}</b> {docs.map((d) => d.nome).join(', ')}</span>}
+            {docAviso && <span className="cel-sub" role="status">{docAviso}</span>}
+            {subirArquivo && docs.length < 3 && <>
+              <input id={idDoc} className="cel-mud__arquivo" type="file" accept={TIPOS_ARQUIVO.map((t) => `.${t}`).join(',')} disabled={subindoDoc} onChange={(e) => { void subirDoc(e.target.files?.[0]); e.target.value = '' }} />
+              <label htmlFor={idDoc} className="cel-botao cel-botao--sec cel-mud__foto">Mandar um arquivo (.md, PDF, Word…)</label>
+            </>}
           </div>
           <footer className="cel-mud__rodape">
             {mandarFoto && fotos.length < 3 && <>
               <label htmlFor={idFoto} className="cel-botao cel-botao--sec cel-mud__foto">Mandar um print</label>
               <input id={idFoto} className="cel-mud__arquivo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { void subirFoto(e.target.files?.[0]); e.target.value = '' }} />
             </>}
-            <button type="button" className="cel-botao" disabled={indo || (texto.trim().length < 3 && fotos.length === 0)} onClick={() => { void fazer('mudanca', { etapa: 'entender', texto: texto.trim(), ...(fotos.length ? { referencias: fotos } : {}) }, lista ? 'Pedido na lista: o Atlas já prepara como vai ficar. Pode pedir o próximo.' : 'Pedido enviado: o Atlas explica o que entendeu aqui.'); setTexto(''); setFotos([]); setPedindo(false) }}>{lista ? 'Mandar para a lista' : 'Mandar o pedido'}</button>
+            <button type="button" className="cel-botao" disabled={indo || subindoDoc || (texto.trim().length < 3 && fotos.length === 0 && docs.length === 0)} onClick={() => { void mandarPedido() }}>{lista ? 'Mandar para a lista' : 'Mandar o pedido'}</button>
           </footer>
         </div>
       )}

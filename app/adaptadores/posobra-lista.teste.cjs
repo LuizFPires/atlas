@@ -144,3 +144,28 @@ test('Atlas fechado no meio de um desenho: ao abrir, o pedido volta para a fila'
   const j = JSON.parse(fs.readFileSync(arq, 'utf8')); j[0].estado = 'desenhando'; fs.writeFileSync(arq, JSON.stringify(j))
   assert.equal((await p.listaPedidos('obra'))[0].estado, 'fila')
 })
+
+// Luiz (25/12/2026 22h01, FIO): colou pelo celular um documento .md inteiro (11 mil letras) como pedido. O texto era cortado em 2000
+// letras em silêncio. Agora o pedido longo vira arquivo na pasta da obra (arquivos-do-cliente/pedido-....md), inteiro, e vai junto.
+test('pedido longo: o texto inteiro vira arquivo do cliente e vai junto ao pedido, nada se perde', async () => {
+  const { p, raiz } = montar()
+  const longo = Array.from({ length: 300 }, (_, i) => `- Item ${i + 1}: o botão principal fica azul-marinho e cheio.`).join('\n')
+  assert.ok(longo.length > 9000)
+  const { id } = await p.adicionarPedido('obra', { tipo: 'mudar', texto: `# Revisão de UX\n${longo}\nFIM-DO-DOCUMENTO` }, { semDesenhar: true })
+  const it = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'lista.json'), 'utf8')).find((x) => x.id === id)
+  assert.equal(it.pedido.arquivos.length, 1)
+  assert.match(it.pedido.arquivos[0], /^pedido-[0-9a-f]{8}\.md$/)
+  const inteiro = fs.readFileSync(path.join(raiz, 'obra', 'arquivos-do-cliente', it.pedido.arquivos[0]), 'utf8')
+  assert.match(inteiro, /FIM-DO-DOCUMENTO/)
+  assert.ok(inteiro.includes('Item 300'))
+  assert.match(it.pedido.texto, /O pedido completo está no arquivo/)
+  assert.ok(it.pedido.texto.length <= 2300)
+})
+
+test('pedido curto: não cria arquivo', async () => {
+  const { p, raiz } = montar()
+  const { id } = await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'Logo no Entrar' }, { semDesenhar: true })
+  const it = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'lista.json'), 'utf8')).find((x) => x.id === id)
+  assert.equal(it.pedido.arquivos, undefined)
+  assert.equal(fs.existsSync(path.join(raiz, 'obra', 'arquivos-do-cliente')), false)
+})

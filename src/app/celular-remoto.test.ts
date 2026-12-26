@@ -16,7 +16,7 @@ import { criarLigarContasFixture } from './ponte-ligar-contas'
 import { criarOcorrenciasFixture, OCORRENCIA_EXEMPLO } from './ponte-ocorrencia'
 import { criarTravasFixture } from './ponte-travas'
 import { criarNoArFixture } from './ponte-no-ar'
-import { criarLicencaFixture, criarPosObraFixture } from './ponte-posobra'
+import { criarLicencaFixture, criarPosObraFixture, type PedidoPosObra } from './ponte-posobra'
 import { cifrarBytesParaNotebook, cifrarParaNotebook, criarChaveDoNotebook } from './cifra-celular'
 
 const JPG = 'data:image/jpeg;base64,/9j/4AAQ'
@@ -872,6 +872,26 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     await t.ex.batida(); await t.ex.ocioso()
     expect(t.posobra.executados).toHaveLength(1)
     expect(t.momentos.at(-1)!.m.mudanca!.lista).toEqual([])
+  })
+
+  // Luiz (25/12/2026 22h01, FIO): o documento .md mandado pelo celular no pedido de mudança. O notebook baixa, destranca, guarda
+  // em arquivos-do-cliente e o pedido entra na lista com o arquivo junto.
+  test('pedido de mudança com arquivo pelo celular: o notebook guarda o arquivo e o pedido entra na lista com ele', async () => {
+    const t = await completo([], { lista: true })
+    t.pontes.painel.simular.concluirObra()
+    const cifra = await cifrarBytesParaNotebook(t.par.publica, new TextEncoder().encode('# Revisão de UX\n- botão azul\n'))
+    const guardados: Array<[string, string, string]> = []
+    const adicionados: PedidoPosObra[] = []
+    const adicionar = t.posobra.adicionarPedido!.bind(t.posobra)
+    const ex = criarExecutorRemoto({
+      ...t.pontes, chave: async () => t.par, posobra: { ...t.posobra, adicionarPedido: async (pp, pd) => { adicionados.push(pd); return adicionar(pp, pd) } }, licenca: t.licenca,
+      arquivos: { ...t.pontes.arquivos, guardarDocumento: async (pasta, nome, b) => { guardados.push([pasta, nome, b]); return { nome: 'fio-revisao-ux.md', caminho: 'x' } } },
+    }, { ...t.canal, arquivo: async () => cifra, sinal: (() => { let v = true; return async () => (v ? (v = false, [ped(1, 'mudanca', { etapa: 'entender', texto: '', arquivos: [{ ref: 'e'.repeat(32), nome: 'FIO-REVISAO-UX.md' }] })]) : []) })() }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(guardados.map((g) => g[1])).toEqual(['FIO-REVISAO-UX.md'])
+    expect(adicionados).toEqual([expect.objectContaining({ arquivos: ['fio-revisao-ux.md'] })])
+    expect(adicionados[0].texto).toMatch(/arquivo/)
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'feito' }))
   })
 
   test('lista pelo celular: pedir ajuste volta para a fila e tirar some com o pedido', async () => {
