@@ -2285,9 +2285,39 @@ var require_travas = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			liberaEm: d && Number.isFinite(d.getTime()) ? d.toISOString() : null
 		};
 	}
+	/**
+	* Até quando o projeto fica público (Luiz, 26/12/2026): a data que o dono aceitou ao deixar público ou, em registro antigo, a da
+	* última ocorrência de minutos do GitHub (aberta ou não). null = sem data conhecida: vale a ocorrência estar aberta.
+	*/
+	function publicoAte(registro, livro) {
+		const data = (x) => {
+			const d = x ? new Date(x) : null;
+			return d && Number.isFinite(d.getTime()) ? d.toISOString() : null;
+		};
+		if (registro && data(registro.ate)) return data(registro.ate);
+		const datas = (livro && Array.isArray(livro.ocorrencias) ? livro.ocorrencias : []).filter((o) => o && tipoDaTrava({
+			...o,
+			status: "aberta"
+		}) === "github-minutos").map((o) => data(o.liberar_em)).filter(Boolean).sort();
+		return datas[datas.length - 1] || null;
+	}
+	/** Com o projeto público, os minutos deixaram de ser problema: a trava vira só a situação (selo calmo), aberta ou não a ocorrência. */
+	function comPublico(trava, registro, livro) {
+		if (!registro || registro.publico !== true) return trava;
+		if (trava && trava.tipo !== "github-minutos") return trava;
+		return {
+			id: trava ? trava.id : 0,
+			tipo: "github-minutos",
+			servico: "GitHub",
+			liberaEm: publicoAte(registro, livro),
+			publico: true
+		};
+	}
 	module.exports = {
 		tipoDaTrava,
 		travaDaObra,
+		publicoAte,
+		comPublico,
 		PRECISA_DE_VOCE
 	};
 }));
@@ -2919,9 +2949,140 @@ var require_servir_dist = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	}
 	module.exports = { criarServirDist };
 }));
+// app/adaptadores/versao-de-teste.cjs
+var require_versao_de_teste = /* @__PURE__ */ __commonJSMin(((exports, module) => {
+	const childProcess = require("node:child_process");
+	const fs = require("node:fs");
+	const path = require("node:path");
+	const { caminhoSeguro } = require_seguro();
+	/** "npm run build" sem travar o app. Devolve o código de saída (null = passou do tempo ou não começou). */
+	function rodarBuildPadrao(dir, configuracoes, { plataforma = process.platform, limiteMs = 3e5 } = {}) {
+		const win = plataforma === "win32";
+		return new Promise((ok) => {
+			let p;
+			try {
+				p = childProcess.spawn(win ? "npm.cmd" : "npm", ["run", "build"], {
+					cwd: dir,
+					env: {
+						...process.env,
+						...configuracoes
+					},
+					windowsHide: true,
+					shell: win,
+					detached: !win,
+					stdio: "ignore"
+				});
+			} catch {
+				ok(null);
+				return;
+			}
+			const t = setTimeout(() => {
+				try {
+					if (win) childProcess.spawnSync("taskkill", [
+						"/pid",
+						String(p.pid),
+						"/T",
+						"/F"
+					], { windowsHide: true });
+					else process.kill(-p.pid, "SIGKILL");
+				} catch {}
+				ok(null);
+			}, limiteMs);
+			p.once("error", () => {
+				clearTimeout(t);
+				ok(null);
+			});
+			p.once("exit", (c) => {
+				clearTimeout(t);
+				ok(c);
+			});
+		});
+	}
+	const temBuild = (dir) => {
+		try {
+			return typeof JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).scripts.build === "string";
+		} catch {
+			return false;
+		}
+	};
+	const temAmostra = (dir) => {
+		try {
+			return fs.existsSync(path.join(dir, "src", "lib", "amostra.ts")) && /VITE_ATLAS_AMOSTRA/.test(fs.readFileSync(path.join(dir, "src", "lib", "supabase.ts"), "utf8"));
+		} catch {
+			return false;
+		}
+	};
+	const estadoDoDist = (dir) => {
+		try {
+			const st = fs.statSync(path.join(dir, "dist", "index.html"));
+			return `${st.size}:${st.mtimeMs}`;
+		} catch {
+			return null;
+		}
+	};
+	/** As configurações públicas para montar a obra neste computador: { env, motivo } (motivo null = pode montar). */
+	async function ambienteDeTeste(dir, { token, lerConfiguracao }) {
+		const cfg = await lerConfiguracao(dir, { token: await Promise.resolve().then(token).catch(() => null) });
+		if (cfg.motivo === "sem-banco") return {
+			env: temAmostra(dir) ? { VITE_ATLAS_AMOSTRA: "1" } : {},
+			motivo: null
+		};
+		return cfg;
+	}
+	const configuracaoDoKit = (kitDir) => (dir, o) => require(path.join(kitDir, "hooks", "contas-teste.cjs")).configuracoesPublicas(dir, o);
+	function criarVersaoDeTeste({ raiz, kitDir = null, token = async () => null, servir, configurar = null, impressao = null, rodarBuild = rodarBuildPadrao }) {
+		const doKit = (arquivo) => require(path.join(kitDir, "hooks", arquivo));
+		const lerConfiguracao = configurar || configuracaoDoKit(kitDir);
+		const impressaoDe = impressao || ((dir, env) => {
+			try {
+				return doKit("ao-vivo.cjs").impressaoDaObra(dir, env);
+			} catch {
+				return null;
+			}
+		});
+		const prontas = /* @__PURE__ */ new Map();
+		const montando = /* @__PURE__ */ new Map();
+		async function preparar(pasta) {
+			const dir = caminhoSeguro(raiz, pasta);
+			if (!temBuild(dir)) return;
+			if (!estadoDoDist(dir) && !fs.existsSync(path.join(dir, "node_modules"))) return;
+			const { env, motivo } = await ambienteDeTeste(dir, {
+				token,
+				lerConfiguracao
+			});
+			if (motivo) throw new Error(motivo === "sem-conta" ? "teste-sem-conta" : "teste-sem-banco");
+			const agora = impressaoDe(dir, env);
+			const ja = prontas.get(pasta);
+			if (agora && ja && ja.impressao === agora && ja.dist && ja.dist === estadoDoDist(dir)) return;
+			prontas.delete(pasta);
+			if (await rodarBuild(dir, env) !== 0) throw new Error("teste-nao-montou");
+			if (agora && impressaoDe(dir, env) === agora) prontas.set(pasta, {
+				impressao: agora,
+				dist: estadoDoDist(dir)
+			});
+		}
+		return { 
+		/** Monta (se precisar) e devolve o endereço local. Lança 'teste-sem-conta' | 'teste-sem-banco' | 'teste-nao-montou' | 'sem-teste'. */
+async abrir(pasta) {
+			pasta = String(pasta);
+			let p = montando.get(pasta);
+			if (!p) {
+				p = preparar(pasta).finally(() => montando.delete(pasta));
+				montando.set(pasta, p);
+			}
+			await p;
+			return servir.abrir(pasta);
+		} };
+	}
+	module.exports = {
+		criarVersaoDeTeste,
+		ambienteDeTeste,
+		configuracaoDoKit
+	};
+}));
 // app/adaptadores/painel.cjs
 var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	const { tipoDaTrava, travaDaObra } = require_travas();
+	const { tipoDaTrava, travaDaObra, comPublico } = require_travas();
 	const fs = require("node:fs");
 	const http = require("node:http");
 	const path = require("node:path");
@@ -3275,8 +3436,14 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 		return medidas;
 	}
-	function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, "..", "..", ".claude"), porta = null, home, agora = () => /* @__PURE__ */ new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null, servirDist = null }) {
+	function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, "..", "..", ".claude"), porta = null, home, agora = () => /* @__PURE__ */ new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null, servirDist = null, chaveSupabase = async () => null, versaoDeTeste = null }) {
 		const servir = servirDist || require_servir_dist().criarServirDist({ raiz });
+		const teste = versaoDeTeste || (servirDist ? { abrir: (p) => servir.abrir(p) } : require_versao_de_teste().criarVersaoDeTeste({
+			raiz,
+			kitDir,
+			token: chaveSupabase,
+			servir
+		}));
 		const contadorPadrao = criarContadorDeCommits();
 		const hooks = path.join(kitDir, "hooks");
 		const canteiroDir = path.join(kitDir, "canteiro");
@@ -3422,6 +3589,7 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					parada = paradaDeOcorrencias(livro);
 					if (!parada && !rodando && fim && fim.estado === "parou" && fim.motivo === "cota") parada = "cota";
 				}
+				trava = comPublico(trava, lerJson(caminhoSeguro(raiz, pasta, ".atlas", "visibilidade.json")), lerJson(caminhoSeguro(raiz, pasta, "docs", "ocorrencias.json")));
 				let etapaPronta = null;
 				if (modo === "passo-a-passo" && !acabou) {
 					const prontas = p.milestones.filter((m) => m.status === "concluido" && m.n > local.aprovadaAte);
@@ -3762,7 +3930,7 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					await shell.openExternal(t.url);
 					return;
 				}
-				const url = await servir.abrir(pasta);
+				const url = await teste.abrir(pasta);
 				await shell.openExternal(url);
 			},
 			/** Chamado ao fechar o app: para a linha e o canteiro que o Atlas subiu. */
@@ -5478,6 +5646,10 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const RE_SEM_INTERNET = /Can't reach the API server|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|getaddrinfo|network (is )?unreachable|check your internet/i;
 	const MAX_RELIGAR_REDE = 3;
 	const MOTIVO_REDE = "A internet deste computador caiu. Não é problema da obra: quando a conexão voltar, ela continua sozinha, sem gastar tentativa.";
+	const MOTIVO_TRAZER = {
+		"trazer-sem-github": "O GitHub saiu deste computador. O que a nuvem fez está guardado lá: ligue o GitHub de novo e a obra continua sozinha.",
+		"trazer-sem-internet": "Este computador está sem internet para buscar no GitHub o que a nuvem fez. Quando a conexão voltar, a obra continua sozinha."
+	};
 	const MOTIVO_TRAZENDO = "O Atlas está trazendo do GitHub o que a nuvem já fez nesta obra. A obra só continua neste computador depois que isso chegar, para não refazer nada. Ele tenta de novo a cada minuto. Se passar de 10 minutos, toque em Chamar o Claude.";
 	const MOTIVO_NUVEM = "A nuvem do seu GitHub está terminando um passo desta obra. Assim que ela entregar (no máximo 10 minutos), a obra continua neste computador sozinha. Você não precisa fazer nada.";
 	const MOTIVO_LOGIN = "O Claude deste computador saiu da conta. Entre de novo no Claude (à esquerda, em Plano Claude): assim que entrar, a obra volta sozinha, sem gastar tentativa.";
@@ -5681,14 +5853,14 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					if (e && e.message === "ja-rodando") return;
 				}
 				const trazendo = !!(r && (r.motivo === "main-atrasada" || r.motivo === "trazer-falhou"));
-				const codigo = trazendo ? "main-atrasada" : "obra-na-nuvem";
+				const codigo = trazendo ? r.causa || "main-atrasada" : "obra-na-nuvem";
 				const erro = r && r.motivo === "trazer-falhou" && typeof r.erro === "string" ? r.erro.slice(0, 300) : "";
 				if (!v || v.codigo !== codigo || erro && v.erro !== erro) {
 					gravar(pasta, {
 						situacao: "tentando",
 						tentativa: 0,
 						de: MAX_TENTATIVAS,
-						motivo: trazendo ? MOTIVO_TRAZENDO : MOTIVO_NUVEM,
+						motivo: trazendo ? MOTIVO_TRAZER[codigo] || MOTIVO_TRAZENDO : MOTIVO_NUVEM,
 						codigo,
 						fimVisto: "nuvem",
 						...erro ? { erro } : {}
@@ -6072,7 +6244,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					tentativa: Number(v.tentativa) || 0,
 					de: MAX_TENTATIVAS,
 					motivo: String(v.motivo || ""),
-					...v.codigo === "claude-nao-logado" || v.codigo === "obra-na-nuvem" || v.codigo === "main-atrasada" || v.codigo === "sem-internet" ? { codigo: v.codigo } : {},
+					...v.codigo === "claude-nao-logado" || v.codigo === "obra-na-nuvem" || v.codigo === "main-atrasada" || v.codigo === "sem-internet" || /^trazer-(sem-github|sem-internet|falhou)$/.test(String(v.codigo)) ? { codigo: v.codigo } : {},
 					...v.proximaEm ? { proximaEm: v.proximaEm } : {},
 					...typeof v.fala === "string" && v.fala ? { fala: v.fala } : {},
 					...v.conta ? { conta: v.conta } : {},
@@ -7102,7 +7274,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				} catch {
 					sit = null;
 				}
-				throw new Error(sit && sit.trazendo ? "main-atrasada" : "obra-na-nuvem");
+				throw new Error(sit && sit.trazendo ? sit.causa || "main-atrasada" : "obra-na-nuvem");
 			}
 			try {
 				fs.unlinkSync(caminhoSeguro(raiz, pasta, ".atlas", "esperando-vez.json"));
