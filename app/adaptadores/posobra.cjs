@@ -201,15 +201,26 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
 
   function pedidoValido(pasta, pedido) {
     if (!pedido || typeof pedido !== 'object' || !TIPOS.includes(pedido.tipo)) throw new Error('pedido-invalido')
-    const texto = comoDado(String(pedido.texto ?? ''), 2000).join('\n')
+    // Luiz (25/12/2026, FIO): um documento inteiro colado como pedido era cortado em 2000 letras em silêncio. O pedido longo vira
+    // arquivo do cliente (arquivos-do-cliente/pedido-<8>.md), inteiro, e o texto do pedido aponta para ele.
+    const bruto = String(pedido.texto ?? '').normalize('NFC').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '').slice(0, 200_000)
+    let longo = null
+    if (bruto.trim().length > 2000) {
+      longo = `pedido-${require('node:crypto').createHash('sha256').update(bruto).digest('hex').slice(0, 8)}.md`
+      const dir = garantirSubpasta(raiz, pasta, 'arquivos-do-cliente')
+      fs.writeFileSync(path.join(dir, longo), bruto.replace(/\r\n/g, '\n'))
+    }
+    const texto = longo
+      ? [...comoDado(bruto, 1800), `O pedido completo está no arquivo arquivos-do-cliente/${longo} (leia inteiro: o resumo acima é só o começo).`].join('\n')
+      : comoDado(bruto, 2000).join('\n')
     const prints = []
     for (const n of (Array.isArray(pedido.prints) ? pedido.prints : []).slice(0, 10).map(String)) {
       if (!NOME_PRINT.test(n) || n.includes('..')) continue
       try { const st = fs.lstatSync(caminhoSeguro(raiz, pasta, 'posobra', 'prints', n)); if (st.isFile() && !st.isSymbolicLink()) prints.push(n) } catch { /* não existe: ignora */ }
     }
-    const arquivos = []
+    const arquivos = longo ? [longo] : []
     for (const n of (Array.isArray(pedido.arquivos) ? pedido.arquivos : []).slice(0, 10).map(String)) {
-      if (!NOME_PRINT.test(n) || n.includes('..')) continue
+      if (!NOME_PRINT.test(n) || n.includes('..') || arquivos.includes(n)) continue
       try { const st = fs.lstatSync(caminhoSeguro(raiz, pasta, 'arquivos-do-cliente', n)); if (st.isFile() && !st.isSymbolicLink()) arquivos.push(n) } catch { /* não existe: ignora */ }
     }
     if (!texto && prints.length === 0 && arquivos.length === 0) throw new Error('pedido-vazio')

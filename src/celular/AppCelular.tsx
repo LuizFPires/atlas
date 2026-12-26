@@ -895,7 +895,7 @@ function ObraTela({ abasLembradas, atividade = null, vistoEm = null, esperando =
         {pronta && usarSimples && <button type="button" className="cel-cartao cel-item" onClick={() => setAba('usar')}><span className="cel-bolinha"><Icone nome="celular" /></span><span className="cel-item__txt"><span className="cel-forte">{`Usar o ${nome}`}</span><span className="cel-sub">Abrir, instalar no celular e mandar o link</span></span><Icone nome="seta" /></button>}
       </>)}
       {painel('mudancas', temMudancas && pedir
-        ? <CartaoMudanca esperando={esperando} mudanca={mud} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} paradaPorVoce={!!momento?.ocorrencia || precisaAgir(momento)} />
+        ? <CartaoMudanca esperando={esperando} mudanca={mud} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} paradaPorVoce={!!momento?.ocorrencia || precisaAgir(momento)} notebook={notebook} subirArquivo={subirArquivo} />
         : nadaAqui('As mudanças aparecem aqui depois que o sistema estiver no ar. Para pedir uma, toque no microfone aqui embaixo.'))}
       {painel('usar', (usarSimples && pedir) || (momento?.noar && pedir) || onVerPrototipo || onTestar ? usarConteudo : nadaAqui('Quando a obra terminar, é aqui que você abre e usa o sistema.'))}
       {painel('ajustes', <>

@@ -306,6 +306,22 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   // Tudo pelo celular (Luiz, 28/11/2026). O par de chaves fica só na memória (Atlas reaberto = par novo).
   let par: { publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string>; abrirBytes(c: Cifra): Promise<Uint8Array> } | null = null
   const minhaChave = async () => (par ??= await (p.chave ?? criarChaveDoNotebook)())
+  /** Arquivos mandados trancados pelo celular (parada ou pedido de mudança): baixa, destranca aqui e guarda na pasta da obra.
+   *  Devolve os nomes guardados. Se um não abrir, nada segue e o celular manda de novo. */
+  const baixarArquivos = async (pasta: string, bruto: unknown): Promise<string[]> => {
+    const nomes: string[] = []
+    const lista = Array.isArray(bruto) ? (bruto as { ref?: unknown; nome?: unknown }[]).slice(0, 3) : []
+    if (lista.length && (!canal.arquivo || !p.arquivos.guardarDocumento)) throw new ErroLeigo(ATUALIZE)
+    for (const a of lista) {
+      let bytes: Uint8Array
+      try { bytes = await (await minhaChave()).abrirBytes(await canal.arquivo!(String(a.ref))) } catch { throw new ErroLeigo('O arquivo não abriu no notebook (o Atlas foi reaberto depois que você mandou). Mande o arquivo de novo, por favor.') }
+      try { nomes.push((await p.arquivos.guardarDocumento!(pasta, String(a.nome ?? 'arquivo'), b64(bytes))).nome) } catch (e) {
+        const m = e instanceof Error ? e.message : ''
+        throw new ErroLeigo(/tipo-nao-aceito/.test(m) ? 'O Atlas não aceita esse tipo de arquivo. Mande planilha, PDF, texto, Word ou foto.' : /grande-demais/.test(m) ? 'Esse arquivo passou de 5 MB. Mande um menor, por favor.' : 'O notebook não conseguiu guardar o arquivo. Mande o arquivo de novo, por favor.')
+      }
+    }
+    return nomes
+  }
   const abrirCifra = async (v: unknown): Promise<string> => {
     const c = v as Cifra
     try { return await (await minhaChave()).abrir(c) } catch { throw new ErroLeigo('A chave não abriu neste notebook (o Atlas foi reaberto depois que você mandou). Mande de novo, por favor.') }
@@ -705,17 +721,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         else {
           // Arquivos que a obra pediu, mandados pelo celular (04/12/2026): baixa o embrulho, destranca aqui e guarda na pasta
           // da obra ANTES de fechar a parada. Se um não abrir, a parada fica aberta e o celular manda de novo.
-          const nomes: string[] = []
-          const lista = Array.isArray(ped.dados.arquivos) ? (ped.dados.arquivos as { ref?: unknown; nome?: unknown }[]).slice(0, 3) : []
-          if (lista.length && (!canal.arquivo || !p.arquivos.guardarDocumento)) throw new ErroLeigo(ATUALIZE)
-          for (const a of lista) {
-            let bytes: Uint8Array
-            try { bytes = await (await minhaChave()).abrirBytes(await canal.arquivo!(String(a.ref))) } catch { throw new ErroLeigo('O arquivo não abriu no notebook (o Atlas foi reaberto depois que você mandou). Mande o arquivo de novo, por favor.') }
-            try { nomes.push((await p.arquivos.guardarDocumento!(o.pasta, String(a.nome ?? 'arquivo'), b64(bytes))).nome) } catch (e) {
-              const m = e instanceof Error ? e.message : ''
-              throw new ErroLeigo(/tipo-nao-aceito/.test(m) ? 'O Atlas não aceita esse tipo de arquivo. Mande planilha, PDF, texto, Word ou foto.' : /grande-demais/.test(m) ? 'Esse arquivo passou de 5 MB. Mande um menor, por favor.' : 'O notebook não conseguiu guardar o arquivo. Mande o arquivo de novo, por favor.')
-            }
-          }
+          const nomes = await baixarArquivos(o.pasta, ped.dados.arquivos)
           await p.ocorrencias.resolver(o.pasta, id, ped.dados.cifra ? await abrirCifra(ped.dados.cifra) : undefined, nomes.length ? nomes : undefined)
         }
         return publicarStatus(true)
@@ -750,7 +756,10 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
             if (typeof ref !== 'string' || !p.arquivos.guardarImagem) break
             prints.push((await p.arquivos.guardarImagem(o.pasta, `celular-${i + 1}`, await canal.referencia(ref), 'posobra/prints')).nome)
           }
-          const pedido: PedidoPosObra = { tipo: 'mudar', texto: String(ped.dados.texto ?? ''), prints }
+          // Arquivo do pedido (Luiz, 25/12/2026: um documento .md mandado pelo celular): baixa, destranca e guarda em arquivos-do-cliente.
+          const docs = await baixarArquivos(o.pasta, ped.dados.arquivos)
+          const textoPedido = String(ped.dados.texto ?? '').trim() || (docs.length ? `Siga o que está no ${docs.length === 1 ? 'arquivo que mandei' : 'arquivos que mandei'}: ${docs.join(', ')}.` : '')
+          const pedido: PedidoPosObra = { tipo: 'mudar', texto: textoPedido, prints, ...(docs.length ? { arquivos: docs } : {}) }
           // Lista de pedidos (Luiz, 10/12/2026): o pedido entra na lista e o Atlas desenha; o celular acompanha pela lista.
           // Luiz (24/12/2026 20h44): o pedido novo substitui o plano que ainda esperava "Pode fazer" (senão o celular segue mostrando o antigo e o toque refaz o antigo).
           if (p.posobra.adicionarPedido) {

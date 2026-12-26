@@ -1,5 +1,5 @@
 // M33 — o app do Atlas no celular: o projeto inteiro e o acompanhamento da obra, com o notebook do escritório trabalhando.
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AppCelular } from './AppCelular'
 import { lerMomento, lerNotebook, criarApiCelularFixture } from './api'
@@ -893,6 +893,43 @@ describe('tudo pelo celular', () => {
     expect(JSON.stringify(api.pedidos.at(-1))).not.toContain('EAAsegredo')
     await userEvent.click(within(cartao).getByRole('button', { name: 'Fazer depois' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'ocorrencia', obra_id: 'o1', dados: { id: 2, acao: 'adiar' } })
+  })
+
+  // Luiz (25/12/2026 22h01, FIO): colou um documento .md inteiro (11 mil letras) e o celular respondeu "Pedido inválido.". Agora dá
+  // para mandar o arquivo junto do pedido (vai trancado) e o texto longo colado vira um arquivo trancado sozinho, sem erro.
+  test('pedir mudança: manda um arquivo .md junto, trancado; o campo abre vazio, sem texto de exemplo', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: noarParado, mudanca: { plano: null, pedidos: [] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    await userEvent.click(within(screen.getByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Pedir mudança/ }))
+    const pedir = screen.getByRole('dialog', { name: 'Pedir mudança' })
+    expect(within(pedir).getByLabelText('O que você quer mudar')).not.toHaveAttribute('placeholder')
+    await userEvent.upload(within(pedir).getByLabelText('Mandar um arquivo (.md, PDF, Word…)'), new File(['# Revisão de UX\n- botão azul\n'], 'FIO-REVISAO-UX.md', { type: 'text/markdown' }))
+    expect(await within(pedir).findByText(/FIO-REVISAO-UX\.md/)).toBeInTheDocument()
+    expect(api.arquivosEnviados).toHaveLength(1)
+    expect(JSON.stringify(api.arquivosEnviados)).not.toContain(btoa('# Revis'))
+    await userEvent.click(within(pedir).getByRole('button', { name: 'Mandar o pedido' }))
+    await waitFor(() => expect(api.pedidos.at(-1)!.tipo).toBe('mudanca'))
+    expect(api.pedidos.at(-1)!.dados).toEqual({ etapa: 'entender', texto: '', arquivos: [{ ref: expect.stringMatching(/^[0-9a-f]{32}$/), nome: 'FIO-REVISAO-UX.md' }] })
+  })
+
+  test('pedir mudança: texto colado muito longo vira arquivo trancado e vai sem "Pedido inválido"', async () => {
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: noarParado, mudanca: { plano: null, pedidos: [] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    await userEvent.click(within(screen.getByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Pedir mudança/ }))
+    const pedir = screen.getByRole('dialog', { name: 'Pedir mudança' })
+    const longo = 'Revisão de UX do FIO. '.repeat(500)
+    fireEvent.change(within(pedir).getByLabelText('O que você quer mudar'), { target: { value: longo } })
+    expect(within(pedir).getByText(/vai como arquivo/)).toBeInTheDocument()
+    await userEvent.click(within(pedir).getByRole('button', { name: 'Mandar o pedido' }))
+    await waitFor(() => expect(api.pedidos.at(-1)!.tipo).toBe('mudanca'))
+    expect(api.arquivosEnviados).toHaveLength(1)
+    expect(api.pedidos.at(-1)!.dados).toEqual({ etapa: 'entender', texto: '', arquivos: [{ ref: expect.stringMatching(/^[0-9a-f]{32}$/), nome: 'pedido.md' }] })
   })
 
   // Pendência (Luiz, 04/12/2026): planilha e PDF pelo celular numa parada. O arquivo sobe trancado; o pedido leva só id e nome.

@@ -244,6 +244,21 @@ describe('fotos de referência', () => {
     expect((await pedir([{ ref: id, nome: '' }])).status).toBe(400)
     expect((await pedir(Array.from({ length: 4 }, () => ({ ref: id, nome: 'a.pdf' })))).status).toBe(400)
   })
+  // Luiz (25/12/2026 22h01): um documento .md pedido pelo celular. O pedido de mudança leva até 3 arquivos trancados do próprio
+  // dono; com arquivo, o texto pode ficar vazio.
+  it('pedido de mudança com arquivo: até 3 arquivos do próprio dono, com o nome, e o texto pode ficar vazio', async () => {
+    const { cel } = await preparar()
+    const arquivo = { k: 'A'.repeat(344), iv: 'A'.repeat(16), c: 'B'.repeat(400) }
+    const { id } = await (await cel('/portal/celular/referencia', { arquivo })).json()
+    const { id: deOutro } = await (await cel('/portal/celular/referencia', { arquivo }, JWT_BETO)).json()
+    const pedir = (dados: unknown) => cel('/portal/celular/pedido', { tipo: 'mudanca', obra_id: 'c0123456789abcdef', dados })
+    expect((await pedir({ etapa: 'entender', texto: '', arquivos: [{ ref: id, nome: 'FIO-REVISAO-UX.md' }] })).status).toBe(200)
+    expect((await pedir({ etapa: 'entender', texto: 'Siga o documento', arquivos: [{ ref: id, nome: 'FIO-REVISAO-UX.md' }] })).status).toBe(200)
+    expect((await pedir({ etapa: 'entender', texto: '', arquivos: [{ ref: deOutro, nome: 'x.md' }] })).status).toBe(400)
+    expect((await pedir({ etapa: 'entender', texto: '', arquivos: [{ ref: id, nome: '' }] })).status).toBe(400)
+    expect((await pedir({ etapa: 'entender', texto: '', arquivos: Array.from({ length: 4 }, () => ({ ref: id, nome: 'a.md' })) })).status).toBe(400)
+    expect((await pedir({ etapa: 'entender', texto: '' })).status).toBe(400)
+  })
   it('a foto de um dono não é baixada pelo computador de outro', async () => {
     const { pc, cel } = await preparar()
     const { id } = await (await cel('/portal/celular/referencia', { imagem: PNG }, JWT_BETO)).json()

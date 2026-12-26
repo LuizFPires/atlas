@@ -267,7 +267,19 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
         const refs = dados.referencias ?? []
         if (!Array.isArray(refs) || refs.length > 3 || !refs.every((r) => typeof r === 'string' && ID_RE.test(r))) throw invalido()
         for (const r of refs) if (!(await canal.referenciaExiste(licencaId, r as string))) throw invalido()
-        return { etapa: 'entender', texto: textoLivre(dados.texto, 3, 4000), ...(refs.length ? { referencias: refs } : {}) }
+        // Arquivo do pedido (Luiz, 25/12/2026: um documento .md): sobe trancado; aqui só o id e o nome. Com arquivo, o texto é opcional.
+        const arquivos: { ref: string; nome: string }[] = []
+        if (dados.arquivos !== undefined) {
+          const a = dados.arquivos
+          if (!Array.isArray(a) || a.length < 1 || a.length > MAX_ARQUIVOS_PARADA) throw invalido()
+          for (const x of a as Record<string, unknown>[]) {
+            const nome = x && typeof x === 'object' ? limparTexto(x.nome, 120) : ''
+            if (!x || typeof x.ref !== 'string' || !ID_RE.test(x.ref) || !nome || !(await canal.referenciaExiste(licencaId, x.ref))) throw invalido()
+            arquivos.push({ ref: x.ref, nome })
+          }
+        }
+        const texto = arquivos.length && (typeof dados.texto !== 'string' || !dados.texto.trim()) ? '' : textoLivre(dados.texto, 3, 4000)
+        return { etapa: 'entender', texto, ...(refs.length ? { referencias: refs } : {}), ...(arquivos.length ? { arquivos } : {}) }
       }
       // Etapas sem dado (Luiz, 10/12/2026: o celular já mandava estas e eram recusadas aqui).
       if (['fazer', 'desistir', 'continuar_guardado', 'descartar_guardado', 'lista_implementar'].includes(dados.etapa as string)) return { etapa: dados.etapa }
