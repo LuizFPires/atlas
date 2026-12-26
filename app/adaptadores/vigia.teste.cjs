@@ -659,3 +659,15 @@ test('obra presa depois de publicar: o vigia devolve sozinho, antes de qualquer 
   await vigia.rodada()
   assert.deepEqual(devolvidas, ['obra'])
 })
+
+test('não conseguiu devolver a obra: o vigia continua cuidando dela (não fica preso)', async () => {
+  const m = montar()
+  const religadas = []
+  const construcao = { linha: { rodando: () => false, religar: (p) => religadas.push(p) } }
+  const vigia = criarVigia({ raiz: m.raiz, construcao, garantirKit: async () => {}, listar: async () => ['obra'], devolver: async () => { throw new Error('git-falhou') } })
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'pausa-publicar.json'), '{}')
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'decisao-pendente.json'), JSON.stringify({ decisao: 'sim' }))
+  m.parou('precisa-voce', 'x')
+  await vigia.rodada()
+  assert.deepEqual(religadas, ['obra'])
+})

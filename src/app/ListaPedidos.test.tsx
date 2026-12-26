@@ -88,3 +88,14 @@ test('pedido que não muda nenhuma tela: sem antes e depois, diz que é por dent
   await user.click(within(detalhe).getByRole('button', { name: 'Aprovar' }))
   await waitFor(() => expect(screen.getByRole('button', { name: /Conferir o webhook.*Aprovado/ })).toBeInTheDocument())
 })
+
+// Luiz (26/12/2026 19h42, FIO): sem tela para ver, o cartão não promete desenho.
+test('pedido só por dentro na coluna "Com você": diz Aprovar, sem falar em desenho', async () => {
+  const posobra = criarPosObraFixture()
+  await posobra.adicionarPedido!('obra', { tipo: 'mudar', texto: 'Conferir o webhook', prints: [] })
+  const listar = posobra.listaPedidos!
+  posobra.listaPedidos = async (p) => (await listar(p)).map((x) => ({ ...x, semTela: true }))
+  render(<ListaPedidos pasta="obra" posobra={posobra} intervaloMs={20} so={['pronto']} />)
+  expect(await screen.findByRole('button', { name: /Aprovar: Conferir o webhook.*Ver e aprovar/ })).toBeInTheDocument()
+  expect(screen.queryByText(/desenho/)).toBeNull()
+})

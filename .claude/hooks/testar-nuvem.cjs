@@ -5826,13 +5826,11 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const v = ler(pasta);
 			const t = agora().getTime();
 			if (!l || typeof l !== "object") return;
-			if (devolver && require("node:fs").existsSync(path.join(dir, ".atlas", "pausa-publicar.json"))) {
-				try {
-					const r = await devolver(pasta);
-					if (r && r.ok && !r.nada) anotar(pasta, "retomada", "Depois de publicar, a obra voltou para onde estava.");
-				} catch {}
-				return;
-			}
+			if (devolver && require("node:fs").existsSync(path.join(dir, ".atlas", "pausa-publicar.json"))) try {
+				const r = await devolver(pasta);
+				if (r && r.ok && !r.nada) anotar(pasta, "retomada", "Depois de publicar, a obra voltou para onde estava.");
+				if (!r || !r.nada) return;
+			} catch {}
 			const arqDecisao = path.join(dir, ".atlas", "decisao-pendente.json");
 			const pendente = lerJson(arqDecisao);
 			if (pendente && typeof pendente.decisao === "string" && pendente.decisao && l.estado !== "rodando" && !construcao.linha.rodando(pasta)) {

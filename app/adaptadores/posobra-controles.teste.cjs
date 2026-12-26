@@ -253,3 +253,27 @@ test('recuperar não mexe enquanto a publicação está em andamento', async () 
   assert.deepEqual(await p.recuperar('obra', { sozinho: true }), { ok: false, publicando: true })
   assert.equal(branch(cwd), 'main')
 })
+
+// FIO (26/12/2026 19h17): a obra voltou sozinha para a branch pela própria linha e o registro da pausa ficou para trás. Um registro velho
+// nunca pode trocar a branch com a linha trabalhando, nem prender o vigia para sempre.
+test('registro de pausa velho: com a linha trabalhando não troca de branch, só apaga o registro', async () => {
+  const m = montar(); const { cwd, ev, mk } = m
+  fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })
+  const arq = path.join(cwd, '.atlas', 'pausa-publicar.json')
+  sh(cwd, 'add', '-A'); sh(cwd, 'commit', '-q', '-m', 'M2 pronto'); sh(cwd, 'checkout', '-q', '-b', 'feat/m3-outro')
+  fs.writeFileSync(arq, JSON.stringify({ branch: 'feat/m2-filtro', base: 'main', wip: true, religar: true }))
+  assert.deepEqual(await mk({ noAr: { estado: () => ({ fase: 'noar' }) } }).recuperar('obra', { sozinho: true }), { ok: true, nada: true })
+  assert.equal(branch(cwd), 'feat/m3-outro'); assert.ok(!fs.existsSync(arq)); assert.equal(ev.religar, 0)
+})
+test('registro de pausa velho: a branch já foi juntada ou apagada: não volta para ela', async () => {
+  for (const apagar of [false, true]) {
+    const m = montar({ rodando: false }); const { cwd, mk } = m
+    fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })
+    const arq = path.join(cwd, '.atlas', 'pausa-publicar.json')
+    sh(cwd, 'add', '-A'); sh(cwd, 'commit', '-q', '-m', 'M2 pronto'); sh(cwd, 'checkout', '-q', 'main'); sh(cwd, 'merge', '-q', '--no-ff', '-m', 'junta', 'feat/m2-filtro')
+    if (apagar) sh(cwd, 'branch', '-D', 'feat/m2-filtro')
+    fs.writeFileSync(arq, JSON.stringify({ branch: 'feat/m2-filtro', base: 'main', wip: true, religar: true }))
+    const r = await mk({ noAr: { estado: () => ({ fase: 'noar' }) } }).recuperar('obra')
+    assert.equal(r.ok, true); assert.equal(branch(cwd), 'main'); assert.ok(!fs.existsSync(arq))
+  }
+})
