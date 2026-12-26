@@ -214,7 +214,7 @@ function respostaDoTeste(fala) {
   return { resposta: cortarNaPalavra(linhas.join(' ').replace(/[*_`#]+/g, '').replace(/\s+/g, ' ').trim(), 700), veredito }
 }
 
-const REGRA_FOTO = 2 // muda quando as fotos melhoram: o Atlas refaz, uma vez, o que tinha saído como desenho
+const REGRA_FOTO = 3 // muda quando as fotos melhoram: o Atlas refaz, uma vez, o que tinha saído como desenho
 function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, rodarBuild = null, ritmoMs = 10_000, prototipo = null, navegador = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), abrirSistema = null, telasDeHoje = null }) {
   const emUso = new Set()
   const escolha = git ? require('./versao-escolhida.cjs').criarVersaoEscolhida({ git, autor: () => autorGit(autor()), rodarBuild }) : null
@@ -306,7 +306,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const naPorta = (u) => { try { const v = new URL(u); return new URL(v.pathname + v.search + v.hash, lugar.url).href } catch { return lugar.url } }
       const anterior = m ? { telas: m.telas.map((t) => { const r = t.roteiro; return { ...t, roteiro: { ...r, url: naPorta(r.url), passos: (r.passos || []).map((x) => (x.ir ? { ir: naPorta(x.ir) } : x)) } } }), ler: (id, n) => { try { const b = fs.readFileSync(arquivoDaTela(pasta, ant, id, n)); return n.endsWith('.png') ? b : b.toString('utf8') } catch { return null } } } : null
       const r = await desenharTelas({
-        perguntar: (instr, o) => disparo.perguntar(pasta, instr, o), navegador, lugar, pedido: montarPedidoPosObra(p),
+        perguntar: (instr, o) => disparo.perguntar(pasta, instr, { permitirGit: true, ...o }), navegador, lugar, pedido: montarPedidoPosObra(p),
         combinado: blocoDoCliente(plano && typeof plano === 'object' ? [umaLinha(plano.entendi, 400), ...(Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((x) => umaLinha(x, 200))].filter(Boolean).join('\n') : '', '(sem plano)'),
         anterior, ajustes: refazer ? ajustes : null, ajusteGeral: geral, agora, aoAndar, ferramentas: { extrairJson, roteiroDoTexto, trocasDoTexto, htmlComoDado, blocoDoCliente, umaLinha },
       })

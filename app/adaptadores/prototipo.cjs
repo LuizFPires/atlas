@@ -906,7 +906,7 @@ function criarPrototipo({ raiz, disparo, plano = () => null, testeGratis = () =>
       if (!alvo) return null
       let j = null
       try {
-        j = extrairJson(await disparo.perguntar(pasta, pedidoRapido(pedido, alvo, atual.telas.map((t) => `${t.id} (${t.nome})`)), { modelo: ECONOMICO, ferramentas: false, timeoutMs: 120_000, maxSaida: 400_000, tipo: 'protótipo · mudança rápida' }), 'objeto')
+        j = extrairJson(await disparo.perguntar(pasta, pedidoRapido(pedido, alvo, atual.telas.map((t) => `${t.id} (${t.nome})`)), { modelo: ECONOMICO, ferramentas: false, permitirGit: true, timeoutMs: 120_000, maxSaida: 400_000, tipo: 'protótipo · mudança rápida' }), 'objeto')
       } catch (x) { if (x && /^(claude-nao-logado|claude-cota|obra-excluida)$/.test(x.message)) throw x; return null }
       // Vago: UMA pergunta com opções para tocar; nada muda até a pessoa responder.
       if (j && typeof j.pergunta === 'string' && j.pergunta.trim()) {
@@ -1185,7 +1185,7 @@ function criarPrototipo({ raiz, disparo, plano = () => null, testeGratis = () =>
       const doMapa = new Map((lerMapa(pasta) ?? []).map((t) => [t.id, t.descricao]))
       const telas = atual.telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho, descricao: doMapa.get(t.id) ?? '' }))
       let j = null
-      try { j = extrairJson(await disparo.perguntar(pasta, pedidoConferir(relato, telas), { modelo: ECONOMICO, ferramentas: false, timeoutMs: 180_000, maxSaida: 400_000, tipo: 'protótipo · conferência' }), 'objeto') } catch (x) {
+      try { j = extrairJson(await disparo.perguntar(pasta, pedidoConferir(relato, telas), { modelo: ECONOMICO, ferramentas: false, permitirGit: true, timeoutMs: 180_000, maxSaida: 400_000, tipo: 'protótipo · conferência' }), 'objeto') } catch (x) {
         if (x && /^(claude-nao-logado|claude-cota|obra-excluida)$/.test(x.message)) throw x
         return { faltam: [], estados: [] }
       }

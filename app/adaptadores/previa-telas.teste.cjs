@@ -5,6 +5,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { garantirSemConfigDeProjeto } = require('./obra-fs.cjs')
 const { criarPosObra } = require('./posobra.cjs')
 const { montarPlanMd } = require('./plan-md.cjs')
 
@@ -21,7 +22,8 @@ function montar({ responder, cru = () => null, demora = null, ritmoMs, navegador
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-telas-'))
   fs.mkdirSync(path.join(raiz, 'obra')); fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('Fio', [{ nome: 'Base', desc: 'x' }]))
   const ev = { perguntas: [], fotos: [], abriu: 0, fechou: 0 }
-  const disparo = { claudePronto: async () => {}, perguntar: async (_p, t) => { ev.perguntas.push(t); if (demora) await demora(t); return cru(t) ?? JSON.stringify(responder(t, ev)) } }
+  fs.mkdirSync(path.join(raiz, 'obra', '.git')) // toda obra pronta tem .git; o disparo de verdade recusa quem não avisa (FIO, 26/12/2026)
+  const disparo = { claudePronto: async () => {}, perguntar: async (_p, t, op) => { garantirSemConfigDeProjeto(path.join(raiz, 'obra'), op); ev.perguntas.push(t); if (demora) await demora(t); return cru(t) ?? JSON.stringify(responder(t, ev)) } }
   const nav = navegador || { capturarTela: async (o) => { ev.fotos.push(o); const d = o.trocas.length ? `DEPOIS ${o.trocas[0].html}` : 'HOJE'; return { png: Buffer.from(d), html: '<main>Tela de hoje do sistema</main>', endereco: o.url, passos: o.passos.map(() => true), trocasFeitas: o.trocas.length } } }
   let porta = 5000
   const telasDeHoje = { abrir: abrir || (async () => { ev.abriu++; return { url: `http://127.0.0.1:${++porta}/`, amostra: true, fechar: () => ev.fechou++ } }) }
@@ -155,7 +157,7 @@ test('não deu para fotografar: o motivo de verdade fica guardado', async () => 
   const o = montar({ responder: padrao, prototipo: protoFalso(), navegador: { capturarTela: async () => { throw new Error('foto-demorou') } } })
   await pronto(o)
   const [it] = JSON.parse(fs.readFileSync(path.join(o.raiz, 'obra', 'posobra', 'lista.json'), 'utf8'))
-  assert.equal(it.previa.semFoto, 'nao-fotografou'); assert.match(it.previa.porque, /foto-demorou/); assert.equal(it.previa.regra, 2)
+  assert.equal(it.previa.semFoto, 'nao-fotografou'); assert.match(it.previa.porque, /foto-demorou/); assert.equal(it.previa.regra, 3)
 })
 test('desenho feito sobre o protótipo pela regra antiga é refeito uma vez, sozinho; o da regra nova não', async () => {
   const o = montar({ responder: padrao, prototipo: protoFalso() })
@@ -163,7 +165,7 @@ test('desenho feito sobre o protótipo pela regra antiga é refeito uma vez, soz
   const arq = path.join(o.raiz, 'obra', 'posobra', 'lista.json')
   const l = JSON.parse(fs.readFileSync(arq, 'utf8'))
   const com = (previa) => fs.writeFileSync(arq, JSON.stringify([{ ...l[0], estado: 'pronto', previa }]))
-  com({ base: 1, versao: 2, telas: [], semFoto: 'nao-fotografou', regra: 2 })
+  com({ base: 1, versao: 2, telas: [], semFoto: 'nao-fotografou', regra: 3 })
   assert.equal((await o.p.listaPedidos('obra'))[0].estado, 'pronto')
   com({ base: 1, versao: 2, telas: [], semFoto: 'nao-fotografou' })
   assert.notEqual((await o.p.listaPedidos('obra'))[0].estado, 'pronto')
