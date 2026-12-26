@@ -186,3 +186,12 @@ test('no desenho sobre o protótipo o número anda (antes parava em 40%)', async
   assert.ok(Math.max(...visto) > 40); assert.ok(Math.max(...visto) <= 95)
   assert.deepEqual([...visto].sort((a, b) => a - b), visto, 'nunca volta para trás')
 })
+
+test('pedido grande no desenho sobre o protótipo: diz quantas telas já ficaram prontas, sem prometer minutos', async () => {
+  const proto = protoFalso(); const original = proto.ajustar; const visto = []
+  const o = montar({ responder: padrao, abrir: async () => null, prototipo: proto })
+  proto.ajustar = async (pasta, t, op) => { for (const feitas of [0, 10, 42]) { op.aoAndar({ feitas, total: 42 }); visto.push(JSON.parse(fs.readFileSync(path.join(o.raiz, 'obra', 'posobra', 'lista.json'), 'utf8'))[0].andamento) } return original.call(proto, pasta, t) }
+  await pronto(o)
+  assert.deepEqual(visto.map((x) => x.txt), ['Desenhando como vai ficar: 0 de 42 telas prontas', 'Desenhando como vai ficar: 10 de 42 telas prontas', 'Desenhando como vai ficar: 42 de 42 telas prontas'])
+  assert.ok(visto[0].pct >= 40 && visto[1].pct > visto[0].pct && visto[2].pct === 95)
+})

@@ -894,11 +894,14 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         ...(pl.length ? ['O que o Atlas combinou fazer:', ...pl] : []),
         ...(aj ? ['Ajuste que ele pediu neste desenho:', aj] : []),
       ].join('\n')
-      // Uma parte só, de 4 a 8 minutos: o número anda devagar até 95% e nunca diz que acabou antes da hora (parava em 40%).
+      // Pedido grande: conta as telas prontas. Pedido pequeno (uma resposta só): o número anda devagar pelo tempo. Nunca passa de 95% nem promete minutos.
       let voltas = 0
-      const relogio = opcoes.aoAndar ? setInterval(() => { voltas++; opcoes.aoAndar({ txt: 'Desenhando como vai ficar. Costuma levar de 4 a 8 minutos', pct: Math.min(95, 40 + Math.round(55 * (1 - Math.exp(-voltas / 20)))) }) }, ritmoMs) : null
+      let ultimo = 40
+      let contando = false
+      const mostrar = (txt, pct) => { ultimo = Math.max(ultimo, Math.min(95, pct)); opcoes.aoAndar({ txt, pct: ultimo }) }
+      const relogio = opcoes.aoAndar ? setInterval(() => { voltas++; if (!contando) mostrar('Desenhando como vai ficar', 40 + Math.round(20 * (1 - Math.exp(-voltas / 20)))) }, ritmoMs) : null
       if (relogio && relogio.unref) relogio.unref()
-      try { await prototipo.ajustar(pasta, texto) } finally { if (relogio) clearInterval(relogio) }
+      try { await prototipo.ajustar(pasta, texto, opcoes.aoAndar ? { aoAndar: ({ feitas, total }) => { contando = true; mostrar(`Desenhando como vai ficar: ${feitas} de ${total} telas prontas`, 40 + Math.round(55 * feitas / Math.max(1, total))) } } : {}) } finally { if (relogio) clearInterval(relogio) }
       const depois = await prototipo.estado(pasta)
       const r = montarPrevia(depois, { base, versao: depois.atual })
       if (!r) throw new Error('sem-prototipo')

@@ -1133,11 +1133,16 @@ function criarPrototipo({ raiz, disparo, plano = () => null, testeGratis = () =>
           const lotes = []
           for (let i = 0; i < plano.length; i += LOTE) lotes.push(plano.slice(i, i + LOTE))
           const feitas = new Map()
+          const andou = () => { try { opcoes?.aoAndar?.({ feitas: feitas.size, total: plano.length }) } catch { /* só mostra */ } }
+          andou()
+          const umLote = async (l) => telasDoJson({ ...extrairJson(await disparo.perguntar(pasta, pedidoLoteAjuste(String(pedido), mapa, l, referencia, anexosDaObra(raiz, pasta)), { permitirGit: true, timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · ajuste' }), 'objeto') })
           const trabalhador = async () => {
             for (let l = lotes.shift(); l; l = lotes.shift()) {
-              const parte = telasDoJson({ ...extrairJson(await disparo.perguntar(pasta, pedidoLoteAjuste(String(pedido), mapa, l, referencia, anexosDaObra(raiz, pasta)), { permitirGit: true, timeoutMs: 900_000, maxSaida: 8_000_000, tipo: 'protótipo · ajuste' }), 'objeto') })
+              // Resposta estragada num lote: tenta de novo uma vez, para não jogar fora os lotes que já ficaram prontos.
+              const parte = await umLote(l).catch((e) => { if (e && (e.message === 'resposta-invalida' || e.message === 'telas-invalidas')) return umLote(l); throw e })
               const pedidos = new Map(l.map((t) => [t.id, t]))
               for (const t of parte.telas) if (pedidos.has(t.id)) feitas.set(t.id, { ...t, nome: pedidos.get(t.id).nome, aparelho: pedidos.get(t.id).aparelho }) // nome e aparelho: os do plano
+              andou()
             }
           }
           await Promise.all(Array.from({ length: Math.min(juntosAgora(), lotes.length) }, trabalhador))

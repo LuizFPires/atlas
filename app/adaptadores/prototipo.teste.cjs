@@ -667,6 +667,21 @@ test('ajuste grande: o Claude devolve o plano e o Atlas desenha as telas em part
   assert.match(chamadas[antes].args.join(' ') + JSON.stringify(chamadas[antes].o || {}), /plano/)
 })
 
+// Luiz (FIO, 26/12/2026 13h12): 42 telas redesenhadas em mais de 20 minutos, com o número parado em 40%.
+test('ajuste grande conta quantas telas já desenhou, e uma resposta estragada tenta de novo sem perder as outras', async () => {
+  const { p, emFila, chamadas } = montar()
+  emFila({ telas: [{ id: 'a', nome: 'A' }] }, { telas: [tela('a')] })
+  await p.desenhar('obra', 'Colore', ESTILO, 'x')
+  const plano = Array.from({ length: 4 }, (_, i) => ({ id: `n${i}`, nome: `Nova ${i}`, descricao: 'faz algo', aparelho: 'celular' }))
+  const antes = chamadas.length
+  emFila({ plano, resumo: 'mais 4', resposta: 'ok' }, { nada: 'resposta sem telas' }, { telas: plano.map((t) => tela(t.id)) })
+  const visto = []
+  const r = await p.ajustar('obra', 'crie mais 4 telas', { aoAndar: (x) => visto.push([x.feitas, x.total]) })
+  assert.equal(chamadas.length - antes, 3)
+  assert.equal(r.estado.versoes.at(-1).telas.length, 5)
+  assert.deepEqual(visto, [[0, 4], [4, 4]])
+})
+
 test('economia: os arquivos da obra (design system, relato, planilha) vão junto no pedido de cada lote; o Claude não gasta passos abrindo um por um', async () => {
   const { raiz, p, chamadas, emFila } = montar()
   fs.writeFileSync(path.join(raiz, 'obra', 'design-system.md'), '# Design system da obra\n\n## Cores\n- destaque: #B5651D\n')
