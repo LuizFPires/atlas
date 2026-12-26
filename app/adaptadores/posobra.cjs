@@ -49,6 +49,11 @@ function nomeDoPedido(texto, vazio) {
   if (!t) return vazio
   return RE_ANTES_DE_ABRIR.test(t) ? cortarNaPalavra(`Antes de abrir: ${t.replace(RE_ANTES_DE_ABRIR, '')}`, 46) : cortarNaPalavra(t, 46)
 }
+/** Pedido só com arquivo: o nome dele vira o título ("fio-correcoes-conversa.md" → "Fio correcoes conversa"), em vez de "Mudança". */
+function nomeDoArquivo(arquivos) {
+  const n = Array.isArray(arquivos) && typeof arquivos[0] === 'string' ? umaLinha(arquivos[0].replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[-_]+/g, ' '), 46) : ''
+  return n ? n[0].toUpperCase() + n.slice(1) : ''
+}
 /** Nome para mostrar, também nos pedidos antigos já gravados cortados ("…falta corrigir: As"). */
 function nomeParaMostrar(h) {
   const n = String((h && h.nome) || '')
@@ -1156,7 +1161,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     return null
   }
   function itemParaTela(it) {
-    return { id: it.id, texto: umaLinha(it.pedido.texto, 2000), ...(Array.isArray(it.pedido.arquivos) && it.pedido.arquivos.length ? { arquivos: it.pedido.arquivos.slice(0, 4).map((n) => String(n).slice(0, 120)) } : {}), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(it.pedido.texto, 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), temPrevia: !!desenhoDoItem(it), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
+    return { id: it.id, texto: umaLinha(it.pedido.texto, 2000), ...(Array.isArray(it.pedido.arquivos) && it.pedido.arquivos.length ? { arquivos: it.pedido.arquivos.slice(0, 4).map((n) => String(n).slice(0, 120)) } : {}), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(it.pedido.texto, nomeDoArquivo(it.pedido.arquivos) || 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), temPrevia: !!desenhoDoItem(it), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
   }
 
   /** Desenha os pedidos da fila, um por vez. Para no Claude fora/sem cota (tenta de novo depois) e com prévia antiga pendente. */

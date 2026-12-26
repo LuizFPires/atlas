@@ -185,3 +185,13 @@ test('tirar um pedido que está sendo desenhado: sai na hora e não volta quando
   await new Promise((r) => setTimeout(r, 80))
   assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'lista.json'), 'utf8')).length, 0)
 })
+
+// Luiz (26/12/2026, FIO): dois pedidos só com arquivo apareciam os dois como "Mudança".
+test('pedido só com arquivo: o título é o nome do arquivo, e a tela recebe o nome dele', async () => {
+  const { p, raiz } = montar()
+  fs.mkdirSync(path.join(raiz, 'obra', 'arquivos-do-cliente'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', 'arquivos-do-cliente', 'fio-correcoes-conversa.md'), '# x')
+  const it = await p.adicionarPedido('obra', { tipo: 'mudar', texto: '', arquivos: ['fio-correcoes-conversa.md'] }, { semDesenhar: true })
+  assert.equal(it.titulo, 'Fio correcoes conversa')
+  assert.deepEqual(it.arquivos, ['fio-correcoes-conversa.md'])
+})

@@ -274,8 +274,10 @@ function etapasMedidas(raiz, exceto) {
   return medidas
 }
 
-function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null, servirDist = null }) {
+function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null, servirDist = null, chaveSupabase = async () => null, versaoDeTeste = null }) {
   const servir = servirDist || require('./servir-dist.cjs').criarServirDist({ raiz })
+  // Luiz, 26/12/2026: a versão de teste é montada COM as configurações públicas do banco (sem elas: "ainda não está ligado ao banco").
+  const teste = versaoDeTeste || (servirDist ? { abrir: (p) => servir.abrir(p) } : require('./versao-de-teste.cjs').criarVersaoDeTeste({ raiz, kitDir, token: chaveSupabase, servir }))
   const contadorPadrao = criarContadorDeCommits()
   const hooks = path.join(kitDir, 'hooks')
   const canteiroDir = path.join(kitDir, 'canteiro')
@@ -591,7 +593,7 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       // O endereço de teste só vale se ainda estiver ligado (o servidor da linha pode ter sido desligado).
       if (t && typeof t.url === 'string' && RE_ENDERECO.test(t.url) && await enderecoLigado(t.url)) { await shell.openExternal(t.url); return }
       // Luiz, 10/12/2026: nunca abrir dist/index.html como arquivo (file://): a tela fica branca. Serve num endereço local.
-      const url = await servir.abrir(pasta) // sem dist: 'sem-teste'
+      const url = await teste.abrir(pasta) // sem dist: 'sem-teste'
       await shell.openExternal(url)
     },
 
