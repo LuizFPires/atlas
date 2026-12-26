@@ -1,4 +1,8 @@
 {
+  "começa sozinha{0}": "starts on its own{0}",
+  "O notebook está desligado: quem desenha e constrói é ele. Os pedidos continuam sozinhos quando ele ligar com o Atlas aberto.": "The laptop is off: it's the one that designs and builds. Your requests continue on their own when it's on with Atlas open.",
+  "Espera o notebook ligar": "Waiting for the laptop to turn on",
+  "começa quando o notebook ligar": "starts when the laptop turns on",
   "Siga o que está no {0}: {1}.": "Follow what is in the {0}: {1}.",
   "arquivo que mandei": "file I sent",
   "arquivos que mandei": "files I sent",
