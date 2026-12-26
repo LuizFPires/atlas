@@ -93,6 +93,9 @@ export interface PedidoAnterior {
   /** O Atlas já tentou testar esta mudança; `motivoTeste`: por que não deu (código). */
   tentouTestar?: boolean
   motivoTeste?: string
+  /** O que o Atlas testou e viu, em palavras simples; `veredito`: 'so-no-ar' = só dá para provar depois de publicar. */
+  respostaTeste?: string
+  veredito?: 'funcionou' | 'quebrado' | 'so-no-ar'
   /** A que está sendo feita agora: em que etapa e se passou pelo desenho aprovado. */
   etapa?: 'construindo' | 'testando'
   desenhou?: boolean
@@ -147,8 +150,9 @@ export interface PontePosObra {
   testarProntas?(pasta: string): Promise<{ testando: number }>
   /** Mudança pronta, ainda não publicada, sai da versão de teste. */
   descartar?(pasta: string, id: string): Promise<{ ok: true }>
-  /** Publica agora o que já está pronto, sem esperar a fila; a obra volta sozinha ao ponto onde estava. */
-  publicarAgora?(pasta: string, nome?: string): Promise<{ ok: true }>
+  /** Publica agora o que já está pronto, sem esperar a fila; a obra volta sozinha ao ponto onde estava. `escolhidas`: só essas
+   *  mudanças vão (as outras prontas continuam esperando). */
+  publicarAgora?(pasta: string, nome?: string, escolhidas?: string[]): Promise<{ ok: true }>
   /** Desenha antes de construir as telas que a mudança mexe (a planta vai para a versão desenhada). `ajuste`: o que mudar no desenho. */
   previa?(pasta: string, pedido: PedidoPosObra, plano: PlanoPosObra, ajuste?: string): Promise<PreviaPosObra>
   /** A prévia esperando decisão (o Atlas foi fechado no meio). Sem: null. */

@@ -70,7 +70,7 @@ export function PublicarAgora({ obra, posobra, endereco, onFechar, onPublicando,
           {nova && <div className="at-pa__li"><span><i aria-hidden="true">✓</i>A versão nova da obra, com tudo o que a equipe terminou desde a última publicação</span><small>ainda não está no ar</small></div>}
           {prontas.map((h) => <div key={h.id} className="at-pa__li"><span><i aria-hidden="true">✓</i>{textoDaObra(h.nome, 60)}</span><small>pronta para conferir</small></div>)}
           {nova === false && prontas.length === 0 && lista !== null && <small className="at-pa__dica">Não há nada novo para publicar: o que está pronto já está no ar.</small>}
-          {prontas.length > 0 && <small className="at-pa__dica">Não quer alguma? Toque em “Descartar” nela, em Pedir mudança.</small>}
+          {prontas.length > 0 && <small className="at-pa__dica">Quer publicar só algumas? Escolha quais em Pedidos.</small>}
         </section>
         {fora.length > 0 && (
           <section className="at-pa__grupo" aria-label="Fica de fora">

@@ -30,18 +30,26 @@ function pedirTelas({ lugar, pedido, combinado }) {
  * @param ferramentas { extrairJson, roteiroDoTexto, trocasDoTexto, htmlComoDado, blocoDoCliente, umaLinha } de posobra.cjs
  * @param anterior   { telas, ler(id, 'antes.png'|'antes.html'|'depois.png'|'trocas.json') } ou null
  * @param ajustes    { idDaTela: o que o dono quer diferente } ou null; `ajusteGeral`: vale para todas
- * @returns { telas: [...], faltaram: [nome], endereco } ou null (nenhuma tela saiu)
+ * @returns { telas: [...], faltaram: [nome], endereco } ou { nenhuma: true, porque } (nenhuma tela saiu)
  */
 async function desenharTelas({ perguntar, navegador, lugar, pedido, combinado, anterior = null, ajustes = null, ajusteGeral = '', ferramentas: f, agora = () => new Date(), aoAndar = () => {} }) {
   const capturar = (r, trocas) => navegador.capturarTela({ url: r.url, passos: r.passos, celular: r.celular, trocas, ...(r.papel ? { guardar: sessaoDaAmostra(r.papel) || undefined } : {}) })
   const faltaram = []
+  const porques = [] // por que cada tela ficou de fora (para o registro; a pessoa vê o texto simples)
+  const paraTudo = (e) => /^(claude-|sem-navegador|navegador-nao-abriu)/.test(String(e && e.message))
+  /** Uma resposta torta (texto no lugar do JSON) não joga o trabalho fora: pergunta mais uma vez (FIO, 26/12/2026 11h21). */
+  const perguntarLendo = async (instr, opcoes, ler) => {
+    try { return ler(await perguntar(instr, opcoes)) } catch (e) {
+      if (paraTudo(e)) throw e
+      return ler(await perguntar(`${instr}\n\nSua resposta anterior não veio no formato. Responda SOMENTE com o objeto JSON pedido, sem nenhum texto antes ou depois.`, opcoes))
+    }
+  }
   let lista
   const redesenho = !!(anterior && (ajustes || ajusteGeral))
   if (redesenho) lista = anterior.telas.map((t) => ({ ...t }))
   else {
     aoAndar({ txt: 'Vendo quais telas mudam', pct: 15 })
-    const resposta = await perguntar(pedirTelas({ lugar, pedido, combinado }), { permitirGit: true })
-    const o = f.extrairJson(resposta, 'objeto')
+    const o = await perguntarLendo(pedirTelas({ lugar, pedido, combinado }), { permitirGit: true }, (t) => f.extrairJson(t, 'objeto'))
     const cru = Array.isArray(o.telas) ? o.telas : [o]
     lista = cru.filter((x) => x && typeof x === 'object').slice(0, MAX_TELAS).map((x, i) => {
       const r = f.roteiroDoTexto(JSON.stringify(x), lugar.url)
@@ -67,12 +75,13 @@ async function desenharTelas({ perguntar, navegador, lugar, pedido, combinado, a
       aoAndar({ txt: `Fotografando ${i + 1} de ${lista.length}: ${t.nome}`, pct: pct(0) })
       antes = await fotografar(t)
       if (antes && antes.endereco && i === 0) endereco = antes.endereco
-    } catch (e) { if (/^(claude-|sem-navegador|navegador-nao-abriu)/.test(String(e && e.message))) throw e; antes = null }
+    } catch (e) { if (paraTudo(e)) throw e; porques.push(`${t.nome}: ${String(e && e.message).slice(0, 80)}`); antes = null }
     const tiradaEm = antes ? agora().toISOString() : t.tiradaEm
     if (!antes && redesenho) antes = { png: anterior.ler(t.id, 'antes.png'), html: String(anterior.ler(t.id, 'antes.html') || '') }
     if (!antes || !antes.png) { faltaram.push(t.nome); continue }
     aoAndar({ txt: `Desenhando ${i + 1} de ${lista.length}: ${t.nome}`, pct: pct(0.4) })
-    const tr = f.trocasDoTexto(await perguntar(pedirTrocas(t, antes.html, ajuste)))
+    let tr = { trocas: [], resumo: '' }
+    try { tr = await perguntarLendo(pedirTrocas(t, antes.html, ajuste), undefined, (x) => f.trocasDoTexto(x)) } catch (e) { if (paraTudo(e)) throw e; porques.push(`${t.nome}: ${String(e && e.message).slice(0, 80)}`) }
     let d = null
     if (tr.trocas.length) { try { d = await capturar(t.roteiro, tr.trocas) } catch (e) { if (/^(sem-navegador|navegador-nao-abriu)/.test(String(e && e.message))) throw e } }
     // O desenho novo não saiu: na rodada de ajuste, a tela continua com o desenho de antes (a decisão não se perde).
@@ -80,7 +89,7 @@ async function desenharTelas({ perguntar, navegador, lugar, pedido, combinado, a
     delete t.naoSaiu
     prontas.push({ ...t, tiradaEm, muda: tr.resumo, antesPng: antes.png, antesHtml: antes.html, depoisPng: d.png, trocas: JSON.stringify(tr.trocas, null, 2) + '\n' })
   }
-  return prontas.length ? { telas: prontas, faltaram, endereco } : null
+  return prontas.length ? { telas: prontas, faltaram, endereco } : { nenhuma: true, porque: porques.join(' | ').slice(0, 400) || `não cheguei em: ${faltaram.join(', ')}`.slice(0, 400) }
 
   /** A foto de hoje, só quando o Atlas chegou mesmo na tela. Errou o caminho: pergunta uma vez de novo, com o que apareceu. */
   async function fotografar(t) {

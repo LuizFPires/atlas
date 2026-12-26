@@ -380,6 +380,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['trava', { id: 7, acao: 'publico' }, { id: 7, acao: 'publico' }],
       ['publicar', { acao: 'colocar', nome: ' Barbearia-do-Ze ' }, { acao: 'colocar', nome: 'barbearia-do-ze' }],
       ['publicar', { acao: 'agora', nome: 'x' }, { acao: 'agora' }],
+      ['publicar', { acao: 'escolhidas', ids: ['p001', 'p012'], x: 1 }, { acao: 'escolhidas', ids: ['p001', 'p012'] }],
       ['mudanca', { etapa: 'entender', texto: 'Bloquear a agenda nos feriados' }, { etapa: 'entender', texto: 'Bloquear a agenda nos feriados' }],
       ['mudanca', { etapa: 'descartar', id: 'p-12' }, { etapa: 'descartar', id: 'p-12' }],
       ['teste_pausa', { teste: 2, pausar: true }, { teste: 2, pausar: true }],

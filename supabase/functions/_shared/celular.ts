@@ -254,7 +254,13 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
     }
     // Colocar no ar / publicar a versão nova / corrigir o que a vistoria achou / publicar já as mudanças prontas.
     case 'publicar': {
-      if (!['colocar', 'corrigir', 'agora'].includes(dados.acao as string)) throw invalido()
+      if (!['colocar', 'corrigir', 'agora', 'escolhidas'].includes(dados.acao as string)) throw invalido()
+      if (dados.acao === 'escolhidas') { // ação própria: um Atlas antigo recusa, em vez de publicar todas
+        // Só as mudanças marcadas (Luiz, 26/12/2026): os ids dos pedidos da obra. Quem publica é o computador (a nuvem leva tudo).
+        const ids = dados.ids
+        if (!Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every((x) => typeof x === 'string' && /^p\d{1,6}$/.test(x))) throw invalido()
+        return { acao: 'escolhidas', ids }
+      }
       if (dados.acao !== 'colocar') return { acao: dados.acao }
       const nome = typeof dados.nome === 'string' ? dados.nome.trim().toLowerCase() : ''
       if (!/^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])?$/.test(nome)) throw invalido()
@@ -617,7 +623,7 @@ export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string
   // Luiz, 11/12/2026 20h08: o "Colocar no ar" com o computador desligado. Vai o e-mail do dono (a conta dele no sistema publicado).
   // Luiz, 19/12/2026 04h24: o colocar no ar vai para a nuvem por padrão, também com o computador ligado (pedido em estado 'nuvem').
   const recentes = await canal.pedidosRecentes(lic, 30)
-  const pub = recentes.filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && (x.estado === 'pendente' || x.estado === 'nuvem')).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
+  const pub = recentes.filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && x.dados.acao !== 'escolhidas' && (x.estado === 'pendente' || x.estado === 'nuvem')).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
   if (pub && (await canal.tomarPedido(lic, pub.id, 'A nuvem do seu GitHub está colocando no ar.', pub.estado === 'nuvem' ? 'nuvem' : 'pendente'))) {
     return { tipo: 'publicar' as const, pedido_id: pub.id, acao: String(pub.dados.acao ?? 'colocar'), ...(typeof pub.dados.nome === 'string' ? { nome: pub.dados.nome } : {}), email_dono: emailDono ?? null }
   }

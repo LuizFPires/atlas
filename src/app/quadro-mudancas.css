@@ -16,6 +16,10 @@
 .at-qm__item:last-child { border-bottom: 0; }
 .at-qm__linha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--aviso-txt); }
 .at-qm__item--testada .at-qm__linha, .at-qm__item--abriu .at-qm__linha { color: var(--lime-txt); }
+.at-qm__marca { width: 24px; height: 24px; margin: 10px 4px 10px 0; accent-color: var(--lime); cursor: pointer; flex: none; }
+.at-qm__resultado { padding-left: 32px; }
+.at-qm__aviso { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--aviso); }
+.at-qm .at-qm__aviso { color: var(--text); }
 .at-qm__nome { flex: 1 1 200px; min-width: 0; font-size: 17px; font-weight: 600; color: var(--text); }
 .at-qm__sit { font-size: 15px; }
 .at-qm__ver { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--mute); font: 15px var(--font-text); text-decoration: underline; cursor: pointer; }

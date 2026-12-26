@@ -655,5 +655,9 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-telas__quer textarea { flex: 1; border-radius: 12px; border: 1px solid var(--cardB); background: var(--input); color: var(--text); padding: 12px; font-size: 16px; }
 .cel-telas__fim { justify-content: center; text-align: center; }
 .cel-mud__lado { margin: 10px 0 0; font-size: 20px; } .cel-mud__lado span { font-size: 14px; font-weight: 400; color: var(--mute); }
+.cel-mud__pronta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cel-mud__pronta .cel-mud__item { flex: 1; width: auto; min-width: 0; }
+.cel-mud__marca { width: 28px; height: 28px; margin: 8px 4px; accent-color: var(--lime); flex: none; }
+.cel-mud__resultado { flex-basis: 100%; padding: 0 6px 6px; }
 .cel-mud__prontas .cel-mud__item { background: var(--card); }
 .cel-mud__item-txt small.cel-lp__chip--pronto { background: var(--lime); color: var(--onLime); font-weight: 600; }

@@ -201,8 +201,25 @@ function semMilestone(plan, n) {
   return (plan.slice(0, b.inicio).replace(/\s*$/, '\n\n') + plan.slice(b.fim).replace(/^\s*/, '')).replace(/\s*$/, '') + '\n'
 }
 
-function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, prototipo = null, navegador = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), abrirSistema = null, telasDeHoje = null }) {
+/** O que o fiscal respondeu no turno de teste: o texto simples (sem as opções nem o código) e o resultado que ele deu. */
+function respostaDoTeste(fala) {
+  const t = String(fala || '')
+  const v = /TESTE:\s*(FUNCIONOU|QUEBRADO|S[OÓ]-NO-AR)/i.exec(t)
+  const linhas = []
+  for (const l of t.split(/\r?\n/)) {
+    if (/^\W*(como quer seguir|op[cç][aã]o\s*\d)/i.test(l)) break
+    if (!/^\W*TESTE:/i.test(l)) linhas.push(l)
+  }
+  const veredito = v ? { F: 'funcionou', Q: 'quebrado', S: 'so-no-ar' }[v[1][0].toUpperCase()] : null
+  return { resposta: cortarNaPalavra(linhas.join(' ').replace(/[*_`#]+/g, '').replace(/\s+/g, ' ').trim(), 700), veredito }
+}
+
+const REGRA_FOTO = 2 // muda quando as fotos melhoram: o Atlas refaz, uma vez, o que tinha saído como desenho
+function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => require('./autor-git.cjs').PADRAO, politica = null, agora = () => new Date(), git = null, noAr = null, rodarBuild = null, prototipo = null, navegador = null, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), abrirSistema = null, telasDeHoje = null }) {
   const emUso = new Set()
+  const escolha = git ? require('./versao-escolhida.cjs').criarVersaoEscolhida({ git, autor: () => autorGit(autor()), rodarBuild }) : null
+  const conferidoNoAr = new Map() // pasta → a última comparação (publicado × prontas) já feita
+  const abrindoTeste = new Set() // pasta: o Atlas está abrindo o sistema para testar (publicar espera)
   const testando = new Set() // pasta: "Testar agora" em andamento
   const bloqueados = new Set() // pasta: o último pedido entendido foi bloqueado pela política (executar recusa)
 
@@ -293,7 +310,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         combinado: blocoDoCliente(plano && typeof plano === 'object' ? [umaLinha(plano.entendi, 400), ...(Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((x) => umaLinha(x, 200))].filter(Boolean).join('\n') : '', '(sem plano)'),
         anterior, ajustes: refazer ? ajustes : null, ajusteGeral: geral, agora, aoAndar, ferramentas: { extrairJson, roteiroDoTexto, trocasDoTexto, htmlComoDado, blocoDoCliente, umaLinha },
       })
-      if (!r) return { semFoto: 'nao-fotografou' }
+      if (!r || r.nenhuma) return { semFoto: 'nao-fotografou', porque: (r && r.porque) || '' }
       const n = (ant ? ant.n : 0) + 1
       const nome = `r${agora().getTime()}`
       garantirSubpasta(raiz, pasta, 'posobra', 'previas', nome)
@@ -416,11 +433,15 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   /** Proposta 3 (04/12/2026): "pronta" diz se o Atlas CONFERIU. Vale a ÚLTIMA vez que o fiscal abriu o sistema rodando neste
    *  computador entre o pedido e o pronto: sem relatório = 'sem-prova'; passo que falhou ou erro na página = 'com-erro'; limpo = 'vista'. */
   function provaDaMudanca(pasta, h) {
+    // O fiscal deu o resultado do teste desta mudança: vale mais que o relatório (um passo que só anda com o sistema no ar não é erro).
+    const c = h.conferencia
+    if (c && c.turno === 'terminou' && c.veredito) return c.veredito === 'quebrado' ? 'com-erro' : c.veredito === 'funcionou' ? 'vista' : 'abriu'
+    const testandoAgora = c && ['rodando', 'abrindo'].includes(c.turno)
     if (h.testar) return 'conferindo' // "Testar agora": na vez, ou esperando a vez
     let pastas = []
     try { pastas = fs.readdirSync(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo')).filter((n) => /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(n)).sort().reverse() } catch { return provaDaConferencia(h) }
     const iso = (n) => `${n.slice(0, 13)}:${n.slice(14, 16)}:${n.slice(17, 19)}.${n.slice(20, 23)}Z`
-    const de = Date.parse(h.criadoEm); const ate = fimDaJanela(h)
+    const de = Date.parse(testandoAgora ? c.em : h.criadoEm); const ate = fimDaJanela(h)
     for (const n of pastas.slice(0, 60)) {
       const t = Date.parse(iso(n))
       if (!(t >= de && t <= ate)) continue
@@ -508,6 +529,28 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     gravarAtomico(arquivoHistorico(pasta), JSON.stringify({ versao: 1, pedidos }) + '\n')
   }
 
+  /** Luiz (26/12/2026 11h27): 3 mudanças estavam no ar desde a véspera e a tela pedia para publicar. A obra só parou depois, e a
+   *  hora enganava. Aqui vale o git: a mudança está dentro da versão que foi publicada? Então está no ar. */
+  async function marcarNoAr(pasta) {
+    if (!escolha) return
+    try {
+      const reg = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'no-ar.json'))
+      if (!reg || typeof reg.commit !== 'string' || typeof reg.endereco !== 'string') return
+      const fora = Array.isArray(reg.fora) ? reg.fora.map(String) : []
+      const espera = atualizar(pasta).filter((h) => h.status === 'para-conferir' && !fora.includes(String(h.id)) && Number.isInteger(h.milestone))
+      const chave = `${reg.commit}|${espera.map((h) => h.id).join()}`
+      if (!espera.length || conferidoNoAr.get(pasta) === chave) return
+      const dir = pastaDaObra(raiz, pasta)
+      const shas = await escolha.juntadas(dir, reg.commit)
+      const publicadas = []
+      for (const h of espera) if (shas[h.milestone]) publicadas.push(h.id)
+      conferidoNoAr.set(pasta, chave)
+      if (!publicadas.length) return
+      const l = lerHistorico(pasta)
+      for (const h of l) if (publicadas.includes(h.id) && h.status === 'para-conferir') { h.status = 'no-ar'; delete h.testar; delete h.testarEm }
+      gravarHistorico(pasta, l)
+    } catch { /* sem git agora: vale a regra da hora */ }
+  }
   /** Lê o histórico e avança os status ('em-andamento' -> 'para-conferir' -> 'no-ar'), gravando se mudou. Do mais antigo ao mais novo. */
   function atualizar(pasta) {
     const lista = lerHistorico(pasta)
@@ -519,16 +562,17 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const c = h.conferencia
       if (c && c.turno === 'abrindo' && !emUso.has(pasta)) { c.turno = 'nao-rodou'; mudou = true } // o Atlas fechou no meio
       if (c && c.turno === 'rodando' && !construcao.linha.rodando(pasta)) {
-        if (fim && fim.estado === 'parou' && String(fim.fimEm) >= String(c.em)) { c.turno = 'terminou'; c.ate = String(fim.fimEm); mudou = true }
+        if (fim && fim.estado === 'parou' && String(fim.fimEm) >= String(c.em)) { c.turno = 'terminou'; c.ate = String(fim.fimEm); Object.assign(c, respostaDoTeste(fim.fala)); mudou = true }
         else if (agora().getTime() - Date.parse(c.em) > 5 * 60_000) { c.turno = 'nao-rodou'; mudou = true }
       }
     }
     // Aprovar antes (Luiz, 27/11/2026): o pedido só vai ao ar quando o cliente clica em "Colocar no ar". Publicação feita depois
     // que o pedido ficou pronto (registro .atlas/no-ar.json) => "No ar".
     let publicadoEm = null
-    try { const r = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'no-ar.json')); if (r && typeof r.quando === 'string' && typeof r.endereco === 'string') publicadoEm = r.quando } catch { publicadoEm = null }
+    let fora = [] // as que ele deixou para depois nesta publicação (Luiz, 26/12/2026)
+    try { const r = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'no-ar.json')); if (r && typeof r.quando === 'string' && typeof r.endereco === 'string') { publicadoEm = r.quando; if (Array.isArray(r.fora)) fora = r.fora.map(String) } } catch { publicadoEm = null }
     for (const h of lista) {
-      if (h.status === 'para-conferir' && publicadoEm && Date.parse(publicadoEm) > Date.parse(h.prontoEm || h.criadoEm)) { h.status = 'no-ar'; mudou = true }
+      if (h.status === 'para-conferir' && !fora.includes(String(h.id)) && publicadoEm && Date.parse(publicadoEm) > Date.parse(h.prontoEm || h.criadoEm)) { h.status = 'no-ar'; mudou = true }
     }
     if (mudou) { try { gravarHistorico(pasta, lista) } catch { /* só não persiste agora */ } }
     return lista
@@ -826,7 +870,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const p = pedidoValido(pasta, pedido)
       // 1º o print do sistema DE VERDADE (Luiz, 02/12/2026). Sem ele (sem endereço no ar, navegador, troca que pegou), o desenho.
       let real = null
-      try { real = await previaReal(pasta, p, plano, ajuste, opcoes) } catch (e) { if (e && /^claude-/.test(String(e.message))) throw e; real = { semFoto: /navegador/.test(String(e && e.message)) ? 'sem-navegador' : 'nao-fotografou' } }
+      try { real = await previaReal(pasta, p, plano, ajuste, opcoes) } catch (e) { if (e && /^claude-/.test(String(e.message))) throw e; real = { semFoto: /navegador/.test(String(e && e.message)) ? 'sem-navegador' : 'nao-fotografou', porque: String((e && e.message) || '').slice(0, 200) } }
       if (real.real) return real
       const semFoto = real.semFoto
       if (opcoes.aoAndar) opcoes.aoAndar({ txt: 'Desenhando como vai ficar', pct: 40 })
@@ -856,7 +900,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (!r) throw new Error('sem-prototipo')
       garantirSubpasta(raiz, pasta, 'posobra')
       gravarAtomico(arquivoPrevia(pasta), JSON.stringify({ versao: 1, base, desenho: depois.atual, telas: r.telas.map((t) => t.id), semFoto }) + '\n')
-      return { ...r, semFoto }
+      return { ...r, semFoto, ...(real.porque ? { porque: real.porque } : {}) }
     },
     /** A prévia esperando a decisão (o Atlas foi fechado no meio, ou o celular pergunta). Sem: null. */
     async previaPendente(pasta) {
@@ -902,6 +946,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     async historico(pasta) {
       pasta = String(pasta)
       pastaDaObra(raiz, pasta)
+      await marcarNoAr(pasta)
       const lista = atualizar(pasta)
       tocarTestes(pasta, lista) // o Atlas fechou no meio dos testes: continua
       const plan = lerPlan(pasta)
@@ -938,7 +983,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
             return andamento ? { pct, andamento } : { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * min)) * 60_000).toISOString() }
           })() : {}),
           ...(status === 'para-conferir' && printDaMudanca(pasta, h) ? { temPrint: true } : {}),
-          ...(status === 'para-conferir' ? { prova: provaDaMudanca(pasta, h), ...(h.conferencia && !['rodando', 'abrindo'].includes(h.conferencia.turno) ? { tentouTestar: true, ...(h.conferencia.motivo ? { motivoTeste: h.conferencia.motivo } : {}) } : {}) } : {}),
+          ...(status === 'para-conferir' ? { prova: provaDaMudanca(pasta, h), ...(h.conferencia && !['rodando', 'abrindo'].includes(h.conferencia.turno) ? { tentouTestar: true, ...(h.conferencia.motivo ? { motivoTeste: h.conferencia.motivo } : {}), ...(h.conferencia.resposta ? { respostaTeste: h.conferencia.resposta } : {}), ...(h.conferencia.veredito ? { veredito: h.conferencia.veredito } : {}) } : {}) } : {}),
           // "Com o Atlas" (Luiz, 26/12/2026 08h33): em que etapa está e se passou pelo desenho aprovado.
           ...(andando && h.id === atual ? { etapa: /^- \[x\] Construir/im.test((blocoDoMilestone(plan, h.milestone) || {}).texto || '') ? 'testando' : 'construindo', desenhou: typeof h.previaReal === 'string' || Number.isInteger(h.desenho) } : {}),
           ...(!andando && typeof h.prontoEm === 'string' ? { prontoEm: h.prontoEm } : {}),
@@ -990,33 +1035,44 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       pasta = String(pasta)
       pastaDaObra(raiz, pasta)
       if (emUso.has(pasta)) return false
-      emUso.add(pasta)
+      if (!mudancaSemConferencia(pasta)) return false
+      emUso.add(pasta); abrindoTeste.add(pasta)
       try {
+        // A obra vem para este computador ANTES do teste: buscar no meio trazia a cópia antiga do GitHub (Luiz, FIO, 26/12/2026).
+        let minha = true
+        if (typeof construcao.linha.garantirVez === 'function') { try { const v = await construcao.linha.garantirVez(pasta); minha = !v || v.pega !== false } catch { minha = false } }
         const achado = mudancaSemConferencia(pasta)
         if (!achado) return false
-        const { lista, h } = achado
-        h.conferencia = { em: agora().toISOString(), abriu: null, turno: 'abrindo' }
-        const pedida = h.testar === true
-        delete h.testar
-        gravarHistorico(pasta, lista) // marca ANTES: se o Atlas fechar no meio, não tenta de novo
+        const { id, milestone } = achado.h
+        const pedida = achado.h.testar === true
+        // Sempre relê antes de gravar: abrir o sistema leva minutos e outra ação pode ter mexido no histórico.
+        const c = { em: agora().toISOString(), abriu: null, turno: 'abrindo' }
+        const guardar = () => {
+          const l = lerHistorico(pasta); const h = l.find((x) => x.id === id)
+          if (!h) return
+          h.conferencia = { ...c }; delete h.testar; delete h.testarEm
+          gravarHistorico(pasta, l)
+        }
+        guardar() // marca ANTES: se o Atlas fechar no meio, não tenta de novo
         if (abrirSistema) {
           let r = null
           try { r = await abrirSistema(pasta) } catch { r = null }
-          h.conferencia.abriu = r && ['abriu', 'com-erro', 'nao-abriu'].includes(r.estado) ? r.estado : 'nao-abriu'
-          if (h.conferencia.abriu !== 'abriu') h.conferencia.motivo = String((r && r.motivo) || 'nao-ligou').slice(0, 30)
+          c.abriu = r && ['abriu', 'com-erro', 'nao-abriu'].includes(r.estado) ? r.estado : 'nao-abriu'
+          if (c.abriu !== 'abriu') c.motivo = String((r && r.motivo) || 'nao-ligou').slice(0, 30)
           if (r && Buffer.isBuffer(r.print) && r.print.length >= 8 && r.print.length <= MAX_PRINT) {
-            try { garantirSubpasta(raiz, pasta, 'posobra', 'conferencia'); gravarAtomico(arquivoConferencia(pasta, h.id), r.print) } catch { /* sem print: fica só o resultado */ }
+            try { garantirSubpasta(raiz, pasta, 'posobra', 'conferencia'); gravarAtomico(arquivoConferencia(pasta, id), r.print) } catch { /* sem print: fica só o resultado */ }
           }
         }
-        h.conferencia.turno = null
+        c.turno = null
         let lic = null
         try { lic = await licenca.verificar() } catch { lic = null }
-        if (lic && lic.ok === true && Number.isInteger(h.milestone) && !construcao.linha.rodando(pasta)) {
-          try { construcao.linha.religar(pasta, { conferir: { milestone: h.milestone, pedido: h.id } }); h.conferencia.turno = 'rodando'; h.conferencia.em = agora().toISOString() } catch (e) { h.conferencia.turno = null; h.conferencia.motivo = h.conferencia.motivo || String((e && e.message) || 'nao-ligou').slice(0, 30) }
-        } else if (pedida && !h.conferencia.motivo) h.conferencia.motivo = lic && lic.ok === true ? 'ocupada' : 'sem-licenca'
-        gravarHistorico(pasta, lista)
+        if (!minha) c.motivo = c.motivo || 'obra-na-nuvem'
+        else if (lic && lic.ok === true && Number.isInteger(milestone) && !construcao.linha.rodando(pasta)) {
+          try { construcao.linha.religar(pasta, { conferir: { milestone, pedido: id } }); c.turno = 'rodando'; c.em = agora().toISOString() } catch (e) { c.turno = null; c.motivo = c.motivo || String((e && e.message) || 'nao-ligou').slice(0, 30) }
+        } else if (pedida && !c.motivo) c.motivo = lic && lic.ok === true ? 'ocupada' : 'sem-licenca'
+        guardar()
         return true
-      } finally { emUso.delete(pasta) }
+      } finally { emUso.delete(pasta); abrindoTeste.delete(pasta) }
     },
 
     /** "Testar as N agora" (Luiz, 26/12/2026 08h33: "E aí? O que o usuário precisa fazer?"). O Atlas testa, uma por vez, as que
@@ -1024,9 +1080,10 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     async testarProntas(pasta) {
       pasta = String(pasta)
       pastaDaObra(raiz, pasta)
+      await marcarNoAr(pasta)
       const lista = atualizar(pasta)
       const falta = lista.filter((h) => h.status === 'para-conferir' && ID_PEDIDO.test(String(h.id)) && !['vista', 'conferindo'].includes(provaDaMudanca(pasta, h)))
-      for (const h of falta) { h.testar = true; delete h.conferencia }
+      for (const h of falta) { h.testar = true; h.testarEm = agora().toISOString(); delete h.conferencia }
       if (falta.length) gravarHistorico(pasta, lista)
       tocarTestes(pasta, lista)
       return { testando: falta.length }
@@ -1106,25 +1163,48 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       } finally { emUso.delete(pasta) }
     },
 
-    /** "Publicar agora": publica a base sem esperar a fila e devolve a obra ao ponto onde estava. Só para obra já publicada. */
-    async publicarAgora(pasta, nome) {
+    /** "Publicar agora": publica a base sem esperar a fila e devolve a obra ao ponto onde estava. Só para obra já publicada.
+     *  `escolhidas` (ids): só estas mudanças vão; as outras prontas ficam de fora e continuam esperando. Sem a lista: todas. */
+    async publicarAgora(pasta, nome, escolhidas) {
       pasta = String(pasta)
       pastaDaObra(raiz, pasta)
       if (!noAr) throw new Error('sem-publicacao')
       let reg = null
       try { reg = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'no-ar.json')) } catch { reg = null }
       if (!reg || typeof reg.endereco !== 'string') throw new Error('sem-publicacao')
-      if (emUso.has(pasta)) throw new Error('ja-rodando')
+      // O Atlas está abrindo o sistema para testar: publicar espera essa parte (até 5 min) em vez de dar erro.
+      for (let i = 0; i < 300 && abrindoTeste.has(pasta); i++) await esperar(1000)
+      if (emUso.has(pasta)) throw new Error('acao-em-andamento')
       emUso.add(pasta)
       let pausa = null
       try {
+        let fora = []; let ramo = null
+        if (Array.isArray(escolhidas)) {
+          await marcarNoAr(pasta)
+          const prontas = atualizar(pasta).filter((h) => h.status === 'para-conferir')
+          const dentro = prontas.filter((h) => escolhidas.map(String).includes(String(h.id)))
+          if (!dentro.length) throw new Error('nada-escolhido')
+          fora = prontas.filter((h) => !dentro.includes(h))
+          if (fora.length) {
+            if (!escolha) throw new Error('escolha-nao-separou')
+            const { base } = await branches(pasta)
+            // A versão pronta mais nova está no GitHub (a obra junta lá). Sem internet: vale a daqui.
+            if ((await g(pasta, ['fetch', '-q', 'origin', base])).codigo === 0) {
+              if ((await branches(pasta)).atual === base) await g(pasta, ['merge', '-q', '--ff-only', `origin/${base}`])
+              else await g(pasta, ['fetch', '-q', 'origin', `${base}:${base}`])
+            }
+            ramo = (await escolha.montar(pastaDaObra(raiz, pasta), { base, fora, dentro })).ramo
+          }
+        }
         const rodava = construcao.linha.rodando(pasta)
         const fila = temFila(pasta) // antes de sair da branch: a fila mora no PLAN dela
         if (rodava) construcao.linha.parar(pasta)
         pausa = git ? await sairDaBranch(pasta) : { branch: null, wip: false }
         pausa = { ...pausa, religar: rodava || fila, em: agora().toISOString() }
+        if (ramo) pausa.branch = pausa.branch || pausa.base
         gravarAtomico(arquivoPausa(pasta), JSON.stringify(pausa) + '\n')
-        await noAr.iniciar(pasta, String(nome || reg.nome || ''))
+        if (ramo) await gOk(pasta, ['checkout', ramo])
+        await noAr.iniciar(pasta, String(nome || reg.nome || ''), { fora: fora.map((h) => h.id) })
       } catch (e) {
         emUso.delete(pasta)
         if (pausa) { try { await voltarParaBranch(pasta, pausa); fs.rmSync(arquivoPausa(pasta), { force: true }) } catch { /* recuperar() tenta de novo */ } }
@@ -1296,7 +1376,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           }
           const previa = pv && pv.real
             ? { real: { n: pv.versao, pasta: pv.real.pasta, resumo: pv.real.resumo, endereco: pv.real.endereco } }
-            : { base: it.previa && !it.previa.real && (ajuste || ajustes) ? it.previa.base : pv.base, versao: pv.versao, telas: pv.telas.map((t) => t.id), semFoto: pv.semFoto || 'nao-fotografou' }
+            : { base: it.previa && !it.previa.real && (ajuste || ajustes) ? it.previa.base : pv.base, versao: pv.versao, telas: pv.telas.map((t) => t.id), semFoto: pv.semFoto || 'nao-fotografou', porque: umaLinha(pv.porque, 400), regra: REGRA_FOTO }
           // Prévia real antiga do mesmo pedido (antes do ajuste): a pasta velha sai.
           if (it.previa && it.previa.real && previa.real && it.previa.real.pasta !== previa.real.pasta) apagarPreviaReal(pasta, it.previa.real)
           // Tirado durante o desenho: o resultado vai fora (e a prévia real nova também).
@@ -1317,6 +1397,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     } finally { desenhandoLista.delete(pasta) }
   }
 
+  /** Desenhado sobre o protótipo por uma regra antiga das fotos: vale tentar a foto real mais uma vez. */
+  const desenhoAntigo = (x) => x.estado === 'pronto' && x.previa && !x.previa.real && x.previa.regra !== REGRA_FOTO
   const metodosLista = {
     /** Os pedidos da lista, para a tela (sem as imagens). Pedido "desenhando" de um Atlas que fechou no meio volta para a fila. */
     async listaPedidos(pasta) {
@@ -1326,8 +1408,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (!desenhandoLista.has(pasta) && l.some((x) => x.estado === 'desenhando')) gravarLista(pasta, l.map((x) => (x.estado === 'desenhando' ? { ...x, estado: 'fila' } : x)))
       // Luiz (26/12/2026 09h00): pedido desenhado sobre o protótipo antes de o Atlas fotografar o sistema. A comparação não valia: o
       // Atlas desenha de novo, sozinho, uma vez (se não der para fotografar, fica marcado e a tela diz o motivo).
-      if (telasDeHoje && !desenhandoLista.has(pasta) && lerLista(pasta).some((x) => x.estado === 'pronto' && x.previa && !x.previa.real && !x.previa.semFoto)) {
-        gravarLista(pasta, lerLista(pasta).map((x) => (x.estado === 'pronto' && x.previa && !x.previa.real && !x.previa.semFoto ? { ...x, estado: 'fila', previa: undefined, decisoes: {} } : x)))
+      if (telasDeHoje && !desenhandoLista.has(pasta) && lerLista(pasta).some(desenhoAntigo)) {
+        gravarLista(pasta, lerLista(pasta).map((x) => (desenhoAntigo(x) ? { ...x, estado: 'fila', previa: undefined, decisoes: {} } : x)))
         desenharLista(pasta).catch(() => {})
       }
       return lerLista(pasta).map(itemParaTela)
@@ -1439,4 +1521,4 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   return this_
 }
 
-module.exports = { criarPosObra, planoDoTexto, montarPedidoPosObra, blocoDoMilestone, semMilestone, tituloDoPedido, origemDoPedido }
+module.exports = { criarPosObra, respostaDoTeste, planoDoTexto, montarPedidoPosObra, blocoDoMilestone, semMilestone, tituloDoPedido, origemDoPedido }

@@ -20,6 +20,7 @@ import { momentoDaObra, type MomentoObra } from './momento-obra'
 import type { VivaObra } from '../celular/ObraViva'
 import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
+import { textoDaEscolha } from './mudancas-prontas'
 import { FRASES } from './jeitos/moldes'
 import { estiloDoJeito, JEITOS, jeitoNovoValido, limparFrases, telasParaGuardar, type DesenhoJeito } from './jeitos/jeitos'
 import { temaValido } from './jeitos/arte'
@@ -182,7 +183,7 @@ async function encolherPrint(src: string, largura: number): Promise<string> {
 export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
   plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
-  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[]; terminaEm?: string; temPrint?: boolean; /** Proposta 3: o Atlas conferiu de verdade? */ prova?: 'vista' | 'com-erro' | 'sem-prova' | 'abriu' | 'conferindo'; /** Já tentou testar; por que não deu (código). */ tentouTestar?: boolean; motivoTeste?: string; etapa?: 'construindo' | 'testando'; desenhou?: boolean; /** Proposta 4: travou? */ andamento?: 'demorando' | 'parada' | 'cota' | 'teste'; /** Proposta 5: fila visível. */ posicao?: number; comecaEm?: string }[]
+  pedidos: { id: string; nome: string; status: StatusPedido; fila: 'agora' | 'fila' | null; podeCancelar: boolean; podeDescartar: boolean; texto?: string; /** Tela de Mudanças (03/12/2026). */ titulo?: string; origem?: 'pedido' | 'ajuda' | 'print'; pct?: number; prontoEm?: string; combinado?: string[]; terminaEm?: string; temPrint?: boolean; /** Proposta 3: o Atlas conferiu de verdade? */ prova?: 'vista' | 'com-erro' | 'sem-prova' | 'abriu' | 'conferindo'; /** Já tentou testar; por que não deu (código). */ tentouTestar?: boolean; motivoTeste?: string; respostaTeste?: string; etapa?: 'construindo' | 'testando'; desenhou?: boolean; /** Proposta 4: travou? */ andamento?: 'demorando' | 'parada' | 'cota' | 'teste'; /** Proposta 5: fila visível. */ posicao?: number; comecaEm?: string }[]
   /** O print de "como ficou" desta mudança (id) já está no visor do celular (03/12/2026). */
   comoFicou?: string
   /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
@@ -759,7 +760,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       case 'publicar': {
         const o = await ligadaOuPasta(ped.obra_id)
         try {
-          if (ped.dados.acao === 'agora') { if (!p.posobra?.publicarAgora) throw new ErroLeigo(ATUALIZE); await p.posobra.publicarAgora(o.pasta, o.nome) }
+          if (ped.dados.acao === 'agora' || ped.dados.acao === 'escolhidas') { if (!p.posobra?.publicarAgora) throw new ErroLeigo(ATUALIZE); 
+            const ids = ped.dados.acao === 'escolhidas' ? (Array.isArray(ped.dados.ids) ? ped.dados.ids.map(String) : []) : undefined
+            try { await (ids ? p.posobra.publicarAgora(o.pasta, o.nome, ids) : p.posobra.publicarAgora(o.pasta, o.nome)) } catch (e) {
+              const t = textoDaEscolha(e, await p.posobra.historico(o.pasta).catch(() => []))
+              throw t ? new ErroLeigo(t) : e
+            }
+          }
           else { if (!p.noAr || p.noAr.indisponivel) throw new ErroLeigo(ATUALIZE); if (ped.dados.acao === 'corrigir') await p.noAr.corrigir(o.pasta); else await p.noAr.iniciar(o.pasta, String(ped.dados.nome ?? '')) }
         } catch (e) {
           if (e instanceof Error && ERRO_NO_AR[e.message]) throw new ErroLeigo(ERRO_NO_AR[e.message])
@@ -1093,7 +1100,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
       previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: telasParaVer(pl.previa).map((t) => t.nome.slice(0, 60)).slice(0, 8), visor: visorTelas(pl.previa), ...(pl.previa.real ? { real: true, resumo: pl.previa.real.resumo.slice(0, 300) } : {}) } : null,
-      pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.tentouTestar ? { tentouTestar: true } : {}), ...(q.motivoTeste ? { motivoTeste: q.motivoTeste } : {}), ...(q.etapa ? { etapa: q.etapa } : {}), ...(q.desenhou ? { desenhou: true } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
+      pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.tentouTestar ? { tentouTestar: true } : {}), ...(q.motivoTeste ? { motivoTeste: q.motivoTeste } : {}), ...(q.respostaTeste ? { respostaTeste: q.respostaTeste.slice(0, 700) } : {}), ...(q.etapa ? { etapa: q.etapa } : {}), ...(q.desenhou ? { desenhou: true } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
       ...(guardado ? { guardado: { texto: guardado.pedido.texto.slice(0, 600), criadoEm: guardado.criadoEm } } : {}),
       ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.andamento ? { andamento: x.andamento } : {}) })) } : {}),

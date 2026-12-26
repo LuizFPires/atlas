@@ -17,11 +17,11 @@ const TELAS = { telas: [
 const trocas = (r) => ({ resumo: r, trocas: [{ seletor: 'main', modo: 'dentro', html: `<p>${r}</p>` }] })
 
 /** Um sistema de mentira: a foto é o texto da tela; as trocas mudam a foto. */
-function montar({ responder, navegador = null, abrir = null, prototipo = null } = {}) {
+function montar({ responder, cru = () => null, navegador = null, abrir = null, prototipo = null } = {}) {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-telas-'))
   fs.mkdirSync(path.join(raiz, 'obra')); fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('Fio', [{ nome: 'Base', desc: 'x' }]))
   const ev = { perguntas: [], fotos: [], abriu: 0, fechou: 0 }
-  const disparo = { claudePronto: async () => {}, perguntar: async (_p, t) => { ev.perguntas.push(t); return JSON.stringify(responder(t, ev)) } }
+  const disparo = { claudePronto: async () => {}, perguntar: async (_p, t) => { ev.perguntas.push(t); return cru(t) ?? JSON.stringify(responder(t, ev)) } }
   const nav = navegador || { capturarTela: async (o) => { ev.fotos.push(o); const d = o.trocas.length ? `DEPOIS ${o.trocas[0].html}` : 'HOJE'; return { png: Buffer.from(d), html: '<main>Tela de hoje do sistema</main>', endereco: o.url, passos: o.passos.map(() => true), trocasFeitas: o.trocas.length } } }
   let porta = 5000
   const telasDeHoje = { abrir: abrir || (async () => { ev.abriu++; return { url: `http://127.0.0.1:${++porta}/`, amostra: true, fechar: () => ev.fechou++ } }) }
@@ -136,4 +136,35 @@ test('enquanto desenha, o pedido diz o que está fazendo e o % de verdade', asyn
   assert.ok(vistos.some((x) => x.txt === 'Desenhando 2 de 3: Editar obra'))
   assert.ok(vistos.every((x, i) => i === 0 || x.pct >= vistos[i - 1].pct))
   assert.equal((await orig('obra')).find((x) => x.id === it.id).andamento, undefined)
+})
+
+// FIO (26/12/2026 11h21): uma resposta torta do Claude jogou fora todas as fotos e o Atlas caiu, calado, no desenho do protótipo.
+test('uma resposta que não é JSON: o Atlas pergunta de novo, em vez de desistir das fotos', async () => {
+  let primeira = true
+  const o = montar({ responder: padrao, cru: (t) => { if (/diga quais telas a mudança mexe/.test(t) && primeira) { primeira = false; return 'Li o código e as telas são o Cadastro.' } return null } })
+  const v = await o.p.verPedido('obra', await pronto(o))
+  assert.equal(v.previa.real.telas.length, 3)
+})
+test('uma tela que não deu para desenhar não derruba as outras: entra em "faltaram"', async () => {
+  const o = montar({ responder: padrao, cru: (t) => (/tela "Cadastro" COMO ESTÁ HOJE/.test(t) ? 'não consegui' : null) })
+  const v = await o.p.verPedido('obra', await pronto(o))
+  assert.deepEqual(v.previa.real.telas.map((t) => t.nome), ['Editar obra', 'Conversa no WhatsApp'])
+  assert.deepEqual(v.previa.real.faltaram, ['Cadastro'])
+})
+test('não deu para fotografar: o motivo de verdade fica guardado', async () => {
+  const o = montar({ responder: padrao, prototipo: protoFalso(), navegador: { capturarTela: async () => { throw new Error('foto-demorou') } } })
+  await pronto(o)
+  const [it] = JSON.parse(fs.readFileSync(path.join(o.raiz, 'obra', 'posobra', 'lista.json'), 'utf8'))
+  assert.equal(it.previa.semFoto, 'nao-fotografou'); assert.match(it.previa.porque, /foto-demorou/); assert.equal(it.previa.regra, 2)
+})
+test('desenho feito sobre o protótipo pela regra antiga é refeito uma vez, sozinho; o da regra nova não', async () => {
+  const o = montar({ responder: padrao, prototipo: protoFalso() })
+  await pronto(o)
+  const arq = path.join(o.raiz, 'obra', 'posobra', 'lista.json')
+  const l = JSON.parse(fs.readFileSync(arq, 'utf8'))
+  const com = (previa) => fs.writeFileSync(arq, JSON.stringify([{ ...l[0], estado: 'pronto', previa }]))
+  com({ base: 1, versao: 2, telas: [], semFoto: 'nao-fotografou', regra: 2 })
+  assert.equal((await o.p.listaPedidos('obra'))[0].estado, 'pronto')
+  com({ base: 1, versao: 2, telas: [], semFoto: 'nao-fotografou' })
+  assert.notEqual((await o.p.listaPedidos('obra'))[0].estado, 'pronto')
 })

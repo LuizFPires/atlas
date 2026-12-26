@@ -4,7 +4,7 @@ import type { ProvaMudanca } from './ponte-posobra'
 
 export type SituacaoTeste = 'testada' | 'abriu' | 'testando' | 'falta' | 'erro' | 'nao-deu'
 export const ROTULO_SITUACAO: Record<SituacaoTeste, string> = { testada: 'Testada', abriu: 'Abriu sem erro', testando: 'Testando…', falta: 'Falta testar', erro: 'Mostrou erro', 'nao-deu': 'Não deu para testar' }
-interface Pronta { id: string; nome: string; titulo?: string; texto?: string; prova?: ProvaMudanca; tentouTestar?: boolean; motivoTeste?: string }
+interface Pronta { id: string; nome: string; titulo?: string; texto?: string; prova?: ProvaMudanca; tentouTestar?: boolean; motivoTeste?: string; respostaTeste?: string; veredito?: string }
 
 export function situacaoDoTeste(h: Pronta): SituacaoTeste {
   if (h.prova === 'vista') return 'testada'
@@ -23,6 +23,26 @@ const MOTIVO: Record<string, string> = {
   'obra-na-nuvem': 'A obra está terminando um passo na nuvem do seu GitHub. Espere alguns minutos e toque em “Testar de novo”.',
 }
 export const motivoDoTeste = (h: Pronta) => MOTIVO[h.motivoTeste ?? ''] ?? 'O teste não terminou. Toque em “Testar de novo”.'
+
+/** O resultado do teste em palavras simples, sempre que há algo a dizer (Luiz, 26/12/2026 11h24: "tem que mostrar"). */
+export function resultadoDoTeste(h: Pronta): string {
+  const s = situacaoDoTeste(h)
+  if (s === 'testando' || s === 'falta') return ''
+  if (h.respostaTeste) return h.respostaTeste
+  if (s === 'nao-deu') return motivoDoTeste(h)
+  if (s === 'erro') return 'O Atlas abriu o sistema e a tela mostrou erro. Toque em “Ver” e depois em “Não ficou assim”: o Atlas conserta.'
+  if (s === 'abriu') return 'O sistema abriu sem erro, mas o Atlas não conseguiu provar esta mudança sozinho. Se quiser ter certeza, olhe antes de publicar.'
+  return ''
+}
+/** Já vem marcada para publicar: só a que passou no teste. */
+export const jaMarcada = (s: SituacaoTeste) => s === 'testada' || s === 'abriu'
+/** Publicar só algumas não deu: o que fazer, com o nome das mudanças. null = outro erro. */
+export function textoDaEscolha(e: unknown, prontas: readonly Pronta[]): string | null {
+  const m = /^escolha-depende-(p\d+)-(p\d+)$/.exec(e instanceof Error ? e.message.trim() : '')
+  if (!m) return null
+  const nome = (id: string) => { const h = prontas.find((x) => x.id === id); return h ? h.titulo || h.nome : 'outra mudança' }
+  return `Nada foi publicado. “${nome(m[2])}” foi feita em cima de “${nome(m[1])}”: uma não funciona sem a outra. Marque as duas e publique de novo.`
+}
 
 const PIOR: SituacaoTeste[] = ['erro', 'nao-deu', 'falta', 'testando', 'abriu', 'testada']
 const chave = (h: Pronta) => (h.titulo || h.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()

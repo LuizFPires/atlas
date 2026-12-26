@@ -287,7 +287,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     cancelar: (pasta, id) => chamar('atlas:posobra:cancelar', String(pasta), String(id)),
     comoFicou: (pasta, id) => chamar('atlas:posobra:comoFicou', String(pasta), String(id)),
     descartar: (pasta, id) => chamar('atlas:posobra:descartar', String(pasta), String(id)),
-    publicarAgora: (pasta, nome) => chamar('atlas:posobra:publicarAgora', String(pasta), String(nome ?? '')),
+    publicarAgora: (pasta, nome, escolhidas) => chamar('atlas:posobra:publicarAgora', String(pasta), String(nome ?? ''), ...(Array.isArray(escolhidas) ? [escolhidas.map(String)] : [])),
     // Lista de pedidos (10/12/2026).
     listaPedidos: (pasta) => chamar('atlas:posobra:listaPedidos', String(pasta)),
     adicionarPedido: (pasta, pedido) => chamar('atlas:posobra:adicionarPedido', String(pasta), JSON.parse(JSON.stringify(pedido ?? {}))),

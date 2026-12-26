@@ -815,6 +815,25 @@ describe('tudo pelo celular', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  // Luiz (26/12/2026 11h24): publicar uma a uma, também pelo celular.
+  test('publicar só as marcadas pelo celular; o resultado do teste aparece embaixo de cada uma', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const x = { status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true }
+    const pedidos = [{ id: 'p012', nome: 'Selo', prova: 'abriu' as const, respostaTeste: 'Só dá para ver no ar.', ...x }, { id: 'p010', nome: 'Z-API', prova: 'vista' as const, ...x }, { id: 'p013', nome: 'Nova', ...x }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = await screen.findByRole('region', { name: 'Mudanças' })
+    expect(within(mud).getByText('Só dá para ver no ar.')).toBeInTheDocument()
+    await userEvent.click(within(mud).getByRole('button', { name: 'Publicar as 2 marcadas' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'escolhidas', ids: ['p012', 'p010'] } })
+    await userEvent.click(within(mud).getByRole('checkbox', { name: 'Publicar: Nova' }))
+    await userEvent.click(within(mud).getByRole('button', { name: 'Publicar as 3' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
+  })
+
   test('hora prevista, "Ver como ficou" e pedido com print (os 3 itens que faltavam do protótipo)', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
     const pedidos = [

@@ -7391,12 +7391,12 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				retrato = "";
 			}
 			const conf = conferir && Number.isInteger(conferir.milestone) && conferir.milestone > 0 && conferir.milestone < 1e3 && /^p\d{3,4}$/.test(String(conferir.pedido)) ? conferir : null;
-			const pedidoConferir = conf ? `/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.` : null;
+			const pedidoConferir = conf ? [`/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.`, "Este turno é só o teste desta mudança: não responda sobre outros passos pendentes da obra e não faça perguntas nem dê opções. Termine com até 4 frases simples, para quem não programa, dizendo o que foi testado e o que aconteceu, e numa linha sozinha o resultado: \"TESTE: FUNCIONOU\", \"TESTE: QUEBRADO\" ou \"TESTE: SO-NO-AR\" (só dá para provar com o sistema no ar ou com uma mensagem de verdade; diga nas frases o que o dono faz para ver)."].join("\n") : null;
 			const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, " ").slice(0, 200)}". Siga com essa escolha.` : "/construir";
 			const r = iniciarFluxo(args, {
 				cwd,
 				env,
-				entrada: retrato ? `${pedido}\n\n${retrato}` : pedido,
+				entrada: retrato && !conf ? `${pedido}\n\n${retrato}` : pedido,
 				onLinha: (l) => {
 					try {
 						const j = JSON.parse(l);
@@ -7502,6 +7502,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						ultimas,
 						...reg.fala ? { fala: reg.fala } : {}
 					} : {},
+					...conf && reg.fala ? { fala: reg.fala } : {},
 					...motivo === "precisa-voce" && opcoesDaFala(reg.fala).length ? { opcoes: opcoesDaFala(reg.fala) } : {},
 					...soParaDepois ? { paraDepois: String(reg.fala).slice(0, 2e3) } : {}
 				});

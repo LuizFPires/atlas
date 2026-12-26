@@ -285,3 +285,17 @@ test('puxar: o protótipo escolhido aqui continua como está quando a nuvem não
   assert.equal((await criarEstadoDaObra({ rodarGit, agora: AGORA }).puxar(pc)).ok, true)
   emDia(pc); assert.equal(fs.readFileSync(path.join(pc, 'prototipo', 'tela.html'), 'utf8'), 'escolhida\n')
 })
+
+test('buscar a obra no GitHub junta o histórico: o teste feito aqui não some, e o pedido só daqui não é apagado (Luiz, FIO, 26/12/2026)', async () => {
+  const { pc, nuvem } = montar()
+  const e = criarEstadoDaObra({ rodarGit, agora: () => new Date('2026-12-26T14:00:00Z') })
+  const h = (x) => JSON.stringify({ versao: 1, pedidos: [{ id: 'p010', status: 'para-conferir', ...x }] })
+  escrever(nuvem, 'posobra/historico.json', h({})); escrever(nuvem, '.atlas/diario.jsonl', '{"em":"1"}\n')
+  await e.guardar(nuvem, 'nuvem')
+  escrever(pc, 'posobra/historico.json', h({ conferencia: { em: '2026-12-26T14:22:00.000Z', abriu: 'abriu', turno: null } }))
+  escrever(pc, '.atlas/diario.jsonl', '{"em":"2"}\n'); escrever(pc, 'posobra/pedidos/p011.md', 'x')
+  await e.trazer(pc)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(pc, 'posobra', 'historico.json'), 'utf8')).pedidos[0].conferencia.abriu, 'abriu')
+  assert.equal(fs.readFileSync(path.join(pc, '.atlas', 'diario.jsonl'), 'utf8'), '{"em":"1"}\n{"em":"2"}\n')
+  assert.ok(fs.existsSync(path.join(pc, 'posobra', 'pedidos', 'p011.md')))
+})

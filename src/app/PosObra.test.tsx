@@ -612,8 +612,43 @@ test('as prontas moram num cartão só, repetidas viram uma, e o passo é um bot
   // Não deu para testar: diz o motivo e o que fazer; nunca trava a publicação.
   expect(await within(lista).findByText(/Instale o Google Chrome/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Testar de novo' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Publicar assim mesmo' })).toBeInTheDocument()
+  // As que passaram vêm marcadas; a que não deu para testar, não.
+  expect(screen.getByRole('checkbox', { name: 'Publicar: Antiga' })).not.toBeChecked()
+  expect(screen.getByRole('button', { name: 'Publicar as 2 marcadas' })).toBeInTheDocument()
   expect(screen.queryByText(/Olhe com calma/)).toBeNull()
+})
+
+// Luiz (26/12/2026 11h24): "Seria importante poder publicar uma a uma. As que já foram testadas e validadas, a gente podia clicar para liberar."
+test('publicar só as marcadas: vão os ids delas (com os repetidos juntos); sem nenhuma marcada não publica', async () => {
+  const posobra = semLista(criarPosObraFixture())
+  const h = (id: string, nome: string, prova: 'vista' | 'abriu' | 'sem-prova') => ({ id, nome, data: '26/12', status: 'para-conferir' as const, prova })
+  posobra.historico = async () => [h('p012', 'Selo', 'vista'), h('p008', 'Ligar a Z-API', 'abriu'), h('p005', 'Ligar a Z-API', 'vista'), h('p013', 'Nova', 'sem-prova')]
+  const onColocarNoAr = vi.fn<(ids?: string[], todas?: boolean) => Promise<void>>(async () => {})
+  const { user } = montar({ posobra, onColocarNoAr })
+  await user.click(await screen.findByRole('button', { name: 'Publicar as 2 marcadas' }))
+  expect(onColocarNoAr).toHaveBeenLastCalledWith(['p012', 'p008', 'p005'], false)
+  await user.click(screen.getByRole('checkbox', { name: 'Publicar: Ligar a Z-API' }))
+  await user.click(screen.getByRole('button', { name: 'Publicar só a marcada' }))
+  expect(onColocarNoAr).toHaveBeenLastCalledWith(['p012'], false)
+  await user.click(screen.getByRole('checkbox', { name: 'Publicar: Selo' }))
+  expect(screen.getByRole('button', { name: 'Marque o que publicar' })).toBeDisabled()
+})
+test('uma depende da outra: diz o nome das duas, ao lado do botão', async () => {
+  const posobra = semLista(criarPosObraFixture())
+  posobra.historico = async () => [{ id: 'p012', nome: 'Selo', data: 'x', status: 'para-conferir', prova: 'vista' }, { id: 'p010', nome: 'Z-API', data: 'x', status: 'para-conferir', prova: 'vista' }]
+  const { user } = montar({ posobra, onColocarNoAr: async () => { throw new Error('escolha-depende-p010-p012') } })
+  await user.click(await screen.findByRole('checkbox', { name: 'Publicar: Z-API' }))
+  await user.click(screen.getByRole('button', { name: 'Publicar só a marcada' }))
+  expect(await within(screen.getByRole('article', { name: 'Publicar 2 mudanças' })).findByRole('alert')).toHaveTextContent('“Selo” foi feita em cima de “Z-API”')
+})
+test('o que o teste respondeu aparece embaixo da mudança, sempre', async () => {
+  const posobra = semLista(criarPosObraFixture())
+  posobra.historico = async () => [
+    { id: 'p012', nome: 'Selo', data: 'x', status: 'para-conferir', prova: 'abriu', respostaTeste: 'O selo só pode ser visto no endereço no ar.', veredito: 'so-no-ar' },
+    { id: 'p010', nome: 'Z-API', data: 'x', status: 'para-conferir', prova: 'abriu' }]
+  montar({ posobra, onColocarNoAr: async () => {} })
+  expect(await screen.findByText('O selo só pode ser visto no endereço no ar.')).toBeInTheDocument()
+  expect(screen.getByText(/não conseguiu provar esta mudança sozinho/)).toBeInTheDocument()
 })
 
 // Proposta 4 (Luiz, 04/12/2026): mudança que trava não fica muda.

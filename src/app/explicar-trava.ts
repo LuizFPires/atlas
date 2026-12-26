@@ -89,6 +89,13 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'nao-descartavel': { houve: 'Só dá para descartar uma mudança pronta que ainda não foi para o ar.', fazer: 'Para tirar algo que já está no ar, peça em Pedir mudança.' },
   'obra-trabalhando': { houve: 'A obra está trabalhando em outra mudança agora.', fazer: 'Pause a obra e tente de novo.' },
   'descartar-nao-achou': { houve: 'Não achei essa mudança na versão de teste para tirar sozinho.', fazer: 'Peça em Pedir mudança o que você quer desfazer.' },
+  'acao-em-andamento': { houve: 'O Atlas ainda está terminando outra ação nesta obra.', fazer: 'Espere 1 minuto e toque de novo.' },
+  'nada-escolhido': { houve: 'Nenhuma mudança está marcada para publicar.', fazer: 'Marque pelo menos uma na lista e toque em Publicar.' },
+  'escolha-nao-separou': { houve: 'As mudanças que você marcou estão misturadas com as outras, então não dá para publicar só elas. Nada foi publicado.', fazer: 'Marque todas e publique juntas.' },
+  'escolha-nao-monta': { houve: 'Sem as mudanças que você desmarcou, o sistema não funciona. Nada foi publicado.', fazer: 'Marque todas e publique juntas.' },
+  'escolha-reprovada': { houve: 'Só com as mudanças que você marcou, o sistema não passou na conferência de segurança. O que está no ar não mudou.', fazer: 'Volte em Pedidos, marque todas e publique juntas: aí o Atlas corrige sozinho o que faltar.' },
+  'escolha-de-novo': { houve: 'Você tinha marcado só algumas mudanças, e essa publicação parou.', fazer: 'Volte em Pedidos, confira o que está marcado e toque em Publicar.' },
+  'escolha-primeira-vez': { houve: 'Este sistema ainda não foi publicado: a primeira vez leva tudo o que está pronto.', fazer: 'Marque todas e toque em Publicar.' },
   'descartar-conflito': { houve: 'Essa mudança se misturou com outras que vieram depois, então não dá para tirar sozinha. Nada foi mexido.', fazer: 'Peça em Pedir mudança o que você quer desfazer.' },
   'sem-publicacao': { houve: 'Esta obra ainda não foi publicada.', fazer: 'Use "Colocar no ar" quando ela ficar pronta.' },
   'git-falhou': { houve: 'O Atlas não conseguiu mexer no histórico do código desta obra agora. Nada se perdeu.', fazer: 'Tente de novo em instantes. Se repetir, toque em Chamar o Claude.' },
@@ -311,6 +318,7 @@ function porFamilia(c: string): Explicacao | null {
   if (m) return Number(m[1]) >= 500
     ? { houve: 'O serviço está com problema agora.', fazer: 'Tente de novo em alguns minutos. Nada se perdeu.' }
     : { houve: `O serviço recusou o pedido (código ${m[1]}).`, fazer: 'Toque em Chamar o Claude: ele já recebe o código.' }
+  if (c.startsWith('escolha-depende-')) return { houve: 'Uma das mudanças marcadas foi feita em cima de outra que ficou desmarcada. Nada foi publicado.', fazer: 'Marque as duas e publique juntas.' }
   if (c.startsWith('avisos-')) return { houve: 'O sistema não conseguiu mandar o aviso de teste agora.', fazer: 'Tente de novo em alguns minutos. Se continuar, coloque no ar de novo: o Atlas religa os avisos.' }
   if (c.startsWith('vercel-')) return { houve: 'A Vercel não aceitou a publicação agora (conta desligada ou a Vercel fora do ar).', fazer: 'Religue a conta da Vercel e tente de novo.', conta: 'vercel' }
   if (c.startsWith('supabase-')) return { houve: 'O Supabase não terminou de preparar o banco.', fazer: 'Tente de novo em alguns minutos.' }
