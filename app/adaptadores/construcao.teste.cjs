@@ -1132,3 +1132,47 @@ test('vez da obra: não conseguiu trazer porque o GitHub saiu do computador: o e
   fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('B', ETAPAS))
   assert.throws(() => c.linha.religar('obra'), /trazer-sem-github/)
 })
+
+// Luiz (26/12/2026, FIO): a obra dizia "rodando" com o Claude mudo há 15 e 7 minutos. Só saía com Pausar e Continuar.
+async function obraMuda() {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-muda-')); const home = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-muda-h-'))
+  fs.mkdirSync(path.join(raiz, 'obra', '.canteiro'), { recursive: true })
+  let t = Date.now(); let linhaDe = null; let fim
+  const c = criarConstrucao({ raiz, home, dadosApp: fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-muda-d-')), modos: criarModo({ raiz }), agora: () => new Date(t), claudeEstado: async () => ({ conectado: true }), resolver: () => ({ cmd: 'x' }), iniciarFluxo: (_a, o) => { linhaDe = o.onLinha; return { parar: () => fim({ codigo: null, parado: true }), fim: new Promise((r) => { fim = r }) } } })
+  fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('B', ETAPAS))
+  c.linha.religar('obra')
+  return { raiz, c, passar: (min) => { t += min * 60_000 }, fim: (v) => fim(v), diz: (o) => linhaDe(JSON.stringify(o)), agora: () => t, linha: () => JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), 'utf8')) }
+}
+const FALOU = { type: 'assistant', message: { content: [{ type: 'text', text: 'oi' }] } }
+
+test('linha muda: sem a primeira resposta do Claude em 6 minutos, está muda; respondendo, tem 15 minutos', async () => {
+  const m = await obraMuda()
+  m.passar(5); assert.equal(m.c.linha.muda('obra'), 0)
+  m.passar(2); assert.equal(m.c.linha.muda('obra'), 7)
+  m.diz(FALOU); assert.equal(m.c.linha.muda('obra'), 0)
+  m.passar(12); assert.equal(m.c.linha.muda('obra'), 0)
+  const ev = path.join(m.raiz, 'obra', '.canteiro', 'eventos.jsonl'); fs.writeFileSync(ev, '{}\n'); const d = new Date(m.agora()); fs.utimesSync(ev, d, d)
+  m.passar(10); assert.equal(m.c.linha.muda('obra'), 0, 'a equipe mexeu há 10 minutos: não está muda')
+  m.passar(6); assert.equal(m.c.linha.muda('obra'), 16)
+  assert.equal(m.c.linha.muda('obra', m.agora() - 60_000), 0, 'o computador acordou há 1 minuto: ainda não conta')
+})
+
+test('encerrar a linha muda: vira parada com erro (o vigia religa), nunca "pausada por você"', async () => {
+  const m = await obraMuda()
+  m.passar(8); m.c.linha.encerrarMuda('obra', 8)
+  await new Promise((r) => setImmediate(r))
+  assert.equal(m.c.linha.rodando('obra'), false)
+  assert.equal(m.linha().motivo, 'erro')
+  assert.match(m.linha().fala, /8 minutos sem responder/)
+})
+
+test('fala longa: a pergunta e as opções chegam inteiras (o FIO recebia a opção cortada no meio)', async () => {
+  const { opcoesDaFala } = require('./construcao.cjs')
+  const m = await obraMuda()
+  const longa = 'O conserto está pronto. '.repeat(60) + '\nOPÇÃO 1: Autorizar a troca da senha | Eu troco a senha no servidor, cadastro de novo no canal da Omni e confiro que as mensagens chegam sem erro. Se algo falhar, volto a senha de antes e aviso você, sem parar o atendimento das obras no WhatsApp. | ~10 min | ~30 mil tokens (recomendada)'
+  m.diz({ type: 'result', result: `Preciso de você. ${longa}` }); m.passar(4)
+  m.fim({ codigo: 0 }); await new Promise((r) => setImmediate(r))
+  assert.equal(m.linha().motivo, 'precisa-voce'); assert.match(m.linha().opcoes[0].explica, /WhatsApp\.$/)
+  const o = opcoesDaFala(longa)[0]
+  assert.match(o.explica, /atendimento das obras no WhatsApp\.$/)
+})

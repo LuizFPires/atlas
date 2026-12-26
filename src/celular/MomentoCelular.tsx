@@ -27,6 +27,7 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false, se
   const quando = ligado ? 'O notebook faz em até 20 segundos.' : 'O notebook está desligado: ele faz assim que ligar.'
   const aviso = m.nivel === 'precisa' || m.nivel === 'defeito'
   // Luiz, 09/12/2026 ("Depois"): o aviso fecha, mas fica a faixa com o botão para resolver. A obra nunca fica sem saída.
+  const [lerTudo, setLerTudo] = useState(false)
   const [adiado, setAdiado] = useState(false)
   const temClaude = m.acoes.includes('ajuda') || m.acoes.includes('resolver') || m.acoes.includes('explicar')
   const podeTentar = m.acoes.includes('tentar') || m.acoes.includes('continuar')
@@ -51,7 +52,8 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false, se
         <b className="cel-momento__tit">{m.titulo}</b>
         {m.texto && <span className="cel-momento__txt">{m.texto}</span>}
       </>}
-      {m.fala && <q className="cel-momento__fala">{m.fala}</q>}
+      {m.fala && <q className="cel-momento__fala">{lerTudo && m.falaToda ? m.falaToda : m.fala}</q>}
+      {m.falaToda && <button type="button" className="cel-link" aria-expanded={lerTudo} onClick={() => setLerTudo((x) => !x)}>{lerTudo ? 'Ler menos' : 'Ler tudo'}</button>}
       {m.checagens && m.checagens.length > 0 && (
         <ul className="cel-momento__chec">
           {m.checagens.map((c) => <li key={c.nome} className={c.ok ? 'ok' : 'nao'}><span aria-hidden="true">{c.ok ? '✓' : '✗'}</span><span><b>{c.nome}</b>{c.dica ? ` ${c.dica}` : ''}</span></li>)}

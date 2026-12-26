@@ -448,6 +448,7 @@ function pedidoRepetido(anterior, texto, agoraMs) {
   const [x, y] = [chavePedido(anterior.texto), chavePedido(texto)].sort((p, q) => p.length - q.length)
   return x === y || (x.length >= 60 && y.startsWith(x))
 }
+const cortarNaPalavra = (t, max) => (t.length <= max ? t : `${t.slice(0, t.lastIndexOf(' ', max))}…`)
 function opcoesDaFala(fala) {
   const t = String(fala || '')
   const opcoes = []
@@ -455,7 +456,7 @@ function opcoesDaFala(fala) {
     const recomendada = /\(recomendad[ao]\)/i.test(m[1])
     const [rot, exp, tmp, cons] = m[1].replace(/\s*\(recomendad[ao]\)\s*/i, ' ').split('|').map((x) => x.replace(/[*_`]+/g, '').trim())
     const tempo = tempoEstimado(tmp); const consumo = consumoEstimado(cons)
-    if (rot) opcoes.push({ rotulo: rot.slice(0, 80), explica: (exp || '').slice(0, 200), ...(tempo ? { tempo } : {}), ...(consumo ? { consumo } : {}), recomendada })
+    if (rot) opcoes.push({ rotulo: rot.slice(0, 80), explica: cortarNaPalavra(exp || '', 500), ...(tempo ? { tempo } : {}), ...(consumo ? { consumo } : {}), recomendada })
     if (opcoes.length >= 4) break
   }
   if (opcoes.length) return opcoes
@@ -584,7 +585,8 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
         // A última fala da linha (o resultado do turno): quando ela para pedindo algo à pessoa, é isto que o painel mostra.
         try {
           const j = JSON.parse(l)
-          if (j && j.type === 'result' && typeof j.result === 'string') reg.fala = comoDado(j.result, 4000).join('\n').slice(0, 1200)
+          if (j && j.type === 'result' && typeof j.result === 'string') reg.fala = comoDado(j.result, 8000).join('\n').slice(0, 6000) // inteira: as OPÇÕES vêm no fim (FIO, 26/12/2026, cortadas no meio)
+          if (j && j.type === 'assistant') reg.respondeu = true
           reg.agentes.ver(j)
           const consumo = consumoDoResultado(j)
           if (consumo) reg.consumo = { ...consumo, agentes: reg.agentes.fechar(j.modelUsage) }
@@ -619,7 +621,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       // Fechar o Atlas no meio do trabalho NÃO solta a vez: ela vence em 3 minutos e a nuvem do GitHub assume a obra.
       if (vez && !linhas.has(pasta) && !encerrando) { try { Promise.resolve(vez.soltar(pasta)).catch(() => {}) } catch { /* a vez vence sozinha */ } }
       // Sinal fraco de limite (erro rate_limit no meio) só conta se a linha acabou com falha; com sucesso foi só um tropeço que passou.
-      let motivo = parado ? 'pausada' : cota || (cotaFraca && codigo !== 0) ? 'cota' : codigo === 0 ? 'concluiu' : codigo === null ? 'fechou' : 'erro'
+      let motivo = reg.muda ? 'erro' : parado ? 'pausada' : cota || (cotaFraca && codigo !== 0) ? 'cota' : codigo === 0 ? 'concluiu' : codigo === null ? 'fechou' : 'erro'
       // "Concluiu" em poucos minutos com a obra por terminar não é fim: é a linha que não conseguiu trabalhar (o vigia insiste e avisa).
       if (motivo === 'concluiu' && agora().getTime() - Date.parse(reg.desde) < MIN_TRABALHO_MS) {
         let pctAgora = 0
@@ -778,6 +780,26 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       rodandoTodas: () => [...linhas.keys()],
       /** Último sinal da linha (qualquer saída do Claude), ISO; null sem linha rodando. O painel mostra "último sinal há N s". */
       sinal: (pasta) => linhas.get(pasta)?.sinal ?? null,
+      /** Luiz (26/12/2026, FIO): há quantos minutos o Claude está mudo além do normal (0 = está tudo bem). Conta a saída da linha e o
+       *  que a equipe fez (.canteiro). Sem a primeira resposta: 6 min; depois, 15 (um comando da obra pode levar 10).
+       *  `naoAntesDe`: o computador acordou agora; o tempo dormindo não conta. */
+      muda(pasta, naoAntesDe = 0) {
+        const reg = linhas.get(pasta)
+        if (!reg) return 0
+        let equipe = 0
+        try { equipe = fs.statSync(caminhoSeguro(raiz, pasta, '.canteiro', 'eventos.jsonl')).mtimeMs } catch { equipe = 0 }
+        const ultimo = Math.max(Date.parse(reg.desde), Date.parse(reg.sinal || '') || 0, reg.respondeu ? equipe : 0, naoAntesDe)
+        const min = Math.floor((agora().getTime() - ultimo) / 60_000)
+        return min >= (reg.respondeu ? 15 : 6) ? min : 0
+      },
+      /** Encerra a linha muda. O fim vira "erro" (não "pausada por você"): o vigia religa no ritmo de sempre, de onde parou. */
+      encerrarMuda(pasta, min) {
+        const reg = linhas.get(pasta)
+        if (!reg) return
+        reg.muda = true
+        reg.fala = `O Claude ficou ${min} minutos sem responder. O Atlas encerrou essa tentativa e recomeça de onde a obra parou.`
+        reg.parar()
+      },
       recentes: (pasta) => (linhas.get(pasta)?.recentes ?? []).slice(),
       atividade: (pasta) => (linhas.get(pasta)?.atividade ?? []).map((x) => ({ ...x })),
       ultimoFim: (pasta) => lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'linha.json')),

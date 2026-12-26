@@ -562,6 +562,7 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
   // Luiz, 09/12/2026 ("Depois"): o aviso fecha, mas a obra nunca fica sem botão: vira a faixa "1 coisa esperando você".
   const chave = `${m.titulo}|${m.texto}`
   const [adiado, setAdiado] = useState<string | null>(null)
+  const [lerTudo, setLerTudo] = useState(false)
   const [outras, setOutras] = useState(false)
   if (m.claude && pode.ajuda && !semAcoes && adiado === chave) {
     return (
@@ -606,7 +607,7 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
         <b>{m.titulo}</b>
         <span>{m.texto}</span>
         {recentes.length > 0 && <span className="at-pn__faixa-recentes">{recentes.map((l) => `${horaDe(l.em)} ${l.texto}`).join(' · ')}</span>}
-        {m.fala && <span className="at-pn__vigia-fala">“{m.fala}”</span>}
+        {m.fala && <span className="at-pn__vigia-fala">“{lerTudo && m.falaToda ? m.falaToda : m.fala}”{m.falaToda && <button type="button" className="at-pn__ler" aria-expanded={lerTudo} onClick={() => setLerTudo((x) => !x)}>{lerTudo ? 'Ler menos' : 'Ler tudo'}</button>}</span>}
         {m.nivel === 'precisa' && m.fala && enviarArquivo && (
           <div className="at-pn__arquivo">
             <Botao variante="secundario" className="at-pn__btn" onClick={() => void pegarArquivo()}><Icone nome="clipe" tamanho={16} /> Enviar arquivo</Botao>

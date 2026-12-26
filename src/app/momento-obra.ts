@@ -16,6 +16,8 @@ export interface MomentoObra {
   titulo: string
   texto: string
   fala?: string
+  /** O texto inteiro ("Ler tudo"), quando `fala` é só o começo. */
+  falaToda?: string
   conta?: string
   sinal?: string
   /** Com defeito: as conferências que o Atlas fez (✓ / ✗ com a dica). */
@@ -109,13 +111,13 @@ export function momentoDaObra(e: EstadoObra, sit: Situacao, agora: Date = new Da
     return { nivel: 'esperando', selo: 'Esperando', rotulo: 'PAROU SOZINHA', titulo: 'A obra parou sozinha. O Atlas já está cuidando disso.', texto: `${v.motivo} Vou religar sozinho${v.proximaEm ? ` às ${hora(v.proximaEm)}` : ''} (tentativa ${Math.min(v.tentativa + 1, v.de)} de ${v.de}).`, acoes: acoesDaParada(v.motivo) } // 02/12/2026: sem "Tentar agora" (já está tentando; cada toque gastava cota); 08/12/2026: com a Ajuda
   }
   if (v && v.situacao === 'precisa-voce' && v.tentativa > 0) {
-    return { nivel: 'defeito', selo: 'Com defeito', rotulo: `O CLAUDE VIU UM PROBLEMA · O ATLAS TENTOU ${v.tentativa} ${v.tentativa === 1 ? 'VEZ' : 'VEZES'}`, titulo: 'O Claude viu um problema que a obra não resolveu sozinha.', texto: `${v.motivo} Toque em Resolver agora: o Claude já sabe o que aconteceu e resolve com você.`, claude: v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? 'publicar' : 'resolver', ...(v.fala ? { fala: v.fala } : {}), ...(v.checagens?.length ? { checagens: v.checagens } : {}), acoes: v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? ['publicar', 'ajuda', 'tentar'] : ['ajuda', 'tentar', 'diario'] }
+    return { nivel: 'defeito', selo: 'Com defeito', rotulo: `O CLAUDE VIU UM PROBLEMA · O ATLAS TENTOU ${v.tentativa} ${v.tentativa === 1 ? 'VEZ' : 'VEZES'}`, titulo: 'O Claude viu um problema que a obra não resolveu sozinha.', texto: `${v.motivo} Toque em Resolver agora: o Claude já sabe o que aconteceu e resolve com você.`, claude: v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? 'publicar' : 'resolver', ...(v.fala ? { fala: v.fala } : {}), ...(v.falaToda ? { falaToda: v.falaToda } : {}), ...(v.checagens?.length ? { checagens: v.checagens } : {}), acoes: v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? ['publicar', 'ajuda', 'tentar'] : ['ajuda', 'tentar', 'diario'] }
   }
   if (v && v.situacao === 'precisa-voce' && v.opcoes?.length) {
-    return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'ESCOLHA COMO SEGUIR', titulo: 'A obra precisa que você escolha como seguir.', texto: 'Toque numa das opções abaixo. A obra continua sozinha com a sua escolha.', ...(v.fala ? { fala: v.fala } : {}), opcoes: v.opcoes, acoes: ['ajuda', 'diario'] }
+    return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'ESCOLHA COMO SEGUIR', titulo: 'A obra precisa que você escolha como seguir.', texto: 'Toque numa das opções abaixo. A obra continua sozinha com a sua escolha.', ...(v.fala ? { fala: v.fala } : {}), ...(v.falaToda ? { falaToda: v.falaToda } : {}), opcoes: v.opcoes, acoes: ['ajuda', 'diario'] }
   }
   if (v && v.situacao === 'precisa-voce') {
-    return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: v.motivo || 'A obra está esperando você.', texto: 'Assim que resolver, a obra continua sozinha.', ...(v.fala ? { fala: v.fala } : {}), ...(v.conta ? { conta: v.conta } : {}), acoes: v.conta ? ['contas', 'ajuda'] : v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? ['publicar', 'ajuda', 'tentar'] : ['ajuda', 'tentar'] }
+    return { nivel: 'precisa', selo: 'Precisa de você', rotulo: 'PRECISA DE VOCÊ', titulo: v.motivo || 'A obra está esperando você.', texto: 'Assim que resolver, a obra continua sozinha.', ...(v.fala ? { fala: v.fala } : {}), ...(v.falaToda ? { falaToda: v.falaToda } : {}), ...(v.conta ? { conta: v.conta } : {}), acoes: v.conta ? ['contas', 'ajuda'] : v.fala && RE_PRECISA_PUBLICAR.test(v.fala) ? ['publicar', 'ajuda', 'tentar'] : ['ajuda', 'tentar'] }
   }
   // M51: na fila, esperando outra obra ficar pronta. Não é erro e não pede nada.
   if (e.naFila && !e.agora[0]) return { nivel: 'esperando', selo: 'Na fila', rotulo: 'NA FILA', titulo: `Na fila: começa sozinha quando a obra ${e.naFila.nome} ficar pronta.`, texto: 'Você não precisa fazer nada. Para mudar a ordem, use o Canteiro de obras.', acoes: ['diario'] }

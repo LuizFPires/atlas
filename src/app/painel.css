@@ -398,3 +398,6 @@
 /* Protótipo aprovado (18/12/2026): com um aviso por cima do canteiro, o aviso ocupa o lugar do término (que voltaria cortado). */
 .at-pn__avisos:has(.at-pn__faixa, .at-pn__precisa, .at-rg__convite) > .at-pn__hud--dir { display: none; }
 .at-pn__faixa:has(> .at-pn__faixa-x) { padding-right: 52px; }
+/* Luiz (26/12/2026): a pergunta inteira, sem encher o cartão */
+.at-pn__ler { display: block; margin-top: 6px; padding: 0; border: 0; background: none; color: inherit; font: 600 13px var(--font-text); text-decoration: underline; cursor: pointer; }
+.at-pn__palco-base .at-pn__vigia-fala:has(.at-pn__ler) { max-height: 40vh; overflow: auto; }

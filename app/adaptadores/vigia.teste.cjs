@@ -576,3 +576,32 @@ test('GitHub saiu do computador com a obra esperando a nuvem: o painel recebe a 
   assert.equal(e.codigo, 'trazer-sem-github')
   assert.match(e.motivo, /GitHub saiu deste computador/)
 })
+
+test('obra rodando com o Claude mudo: o vigia encerra (e o ritmo normal religa); acabou de acordar o computador: espera', async () => {
+  const linhas = []
+  const m = montar({ diario: { registrar: (_d, l) => linhas.push(l) } })
+  const encerradas = []; const desde = []
+  m.construcao.linha.rodando = () => true
+  m.construcao.linha.muda = (_p, d) => { desde.push(d); return 9 }
+  m.construcao.linha.encerrarMuda = (p, min) => encerradas.push([p, min])
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'linha.json'), JSON.stringify({ estado: 'rodando', desde: '2026-11-24T08:00:00Z' }))
+  await m.vigia.rodada()
+  assert.deepEqual(encerradas, [['obra', 9]])
+  assert.ok(linhas.some((l) => /9 minutos sem responder/.test(l.texto)))
+  m.passar(60_000); await m.vigia.rodada(); const antes = desde.at(-1)
+  m.passar(60 * 60_000); await m.vigia.rodada()
+  assert.ok(desde.at(-1) - antes >= 60 * 60_000, 'depois de dormir 1 hora, a conta do silêncio recomeça')
+})
+
+test('pergunta longa: o cartão recebe o começo e a pergunta inteira, sem as linhas OPÇÃO, e a explicação não é cortada', async () => {
+  const m = montar()
+  const fala = `${'Contexto do que foi feito. '.repeat(20)}\nA senha entre a Omni e o FIO precisa ser trocada.\nOPÇÃO 1: Autorizar | x`
+  m.parou('precisa-voce', fala)
+  const arq = path.join(m.raiz, 'obra', '.atlas', 'linha.json'); const l = JSON.parse(fs.readFileSync(arq, 'utf8'))
+  fs.writeFileSync(arq, JSON.stringify({ ...l, opcoes: [{ rotulo: 'Autorizar', explica: 'e'.repeat(380), recomendada: true }] }))
+  await m.vigia.rodada()
+  const e = m.ler()
+  assert.ok(e.fala.length <= 301)
+  assert.match(e.falaToda, /A senha entre a Omni e o FIO precisa ser trocada\.$/)
+  assert.equal(e.opcoes[0].explica.length, 380)
+})

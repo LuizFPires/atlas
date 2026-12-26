@@ -5664,10 +5664,10 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	};
 	/** A fala da linha, sem o rótulo técnico "USUÁRIO:" e curta. */
 	/** A fala vai para o painel de um leigo: sem marcação, sem blocos de código e cortada no fim de uma frase (nunca no meio da palavra). */
-	const limparFala = (f) => {
+	const limparFala = (f, max = 300) => {
 		const t = String(f || "").replace(/^[\s\S]*?USU[AÁ]RIO\s*:\s*/i, "").replace(/(```|''')[\s\S]*?(?:\1|$)/g, " ").replace(/[*_#`]+/g, "").replace(/\s+/g, " ").trim();
-		if (t.length <= 300) return t;
-		const corte = t.slice(0, 300);
+		if (t.length <= max) return t;
+		const corte = t.slice(0, max);
 		const fim = Math.max(corte.lastIndexOf(". "), corte.lastIndexOf("! "), corte.lastIndexOf("? "));
 		return fim > 40 ? corte.slice(0, fim + 1) : corte.slice(0, corte.lastIndexOf(" ")) + "…";
 	};
@@ -5807,6 +5807,8 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			} catch {}
 		};
 		let ocupado = false;
+		let olhou = 0;
+		let acordou = 0;
 		async function olhar(pasta) {
 			const dir = pastaDaObra(raiz, pasta);
 			const l = lerJson(path.join(dir, ".atlas", "linha.json"));
@@ -5833,6 +5835,11 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			}
 			if (l.estado === "rodando" || construcao.linha.rodando(pasta)) {
 				if (v && Date.parse(l.desde) && t - Date.parse(l.desde) >= TRABALHOU_MS) zerar(pasta);
+				const min = typeof construcao.linha.muda === "function" ? construcao.linha.muda(pasta, acordou) : 0;
+				if (min > 0) {
+					anotar(pasta, "retomada", `O Claude ficou ${min} minutos sem responder. O Atlas encerrou essa tentativa e recomeça sozinho.`);
+					construcao.linha.encerrarMuda(pasta, min);
+				}
 				return;
 			}
 			if (typeof construcao.linha.esperandoVez === "function" && construcao.linha.esperandoVez(pasta)) {
@@ -5983,11 +5990,13 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const fim = String(l.fimEm || "");
 			if (v && v.situacao === "precisa-voce") return;
 			if (l.motivo === "precisa-voce") {
-				const fala = limparFala(l.fala);
+				const semOpcoes = String(l.fala || "").split(/\r?\n/).filter((x) => !/^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)).join("\n");
+				const fala = limparFala(semOpcoes);
+				const inteira = limparFala(semOpcoes, 3e3);
 				const conta = contaDaFala(fala);
 				const opcoes = Array.isArray(l.opcoes) ? l.opcoes.filter((o) => o && typeof o.rotulo === "string" && o.rotulo).slice(0, 4).map((o) => ({
 					rotulo: String(o.rotulo).slice(0, 80),
-					explica: String(o.explica || "").slice(0, 200),
+					explica: String(o.explica || "").slice(0, 501),
 					...estimativas(o),
 					recomendada: !!o.recomendada,
 					...o.pausa === true ? { pausa: true } : {}
@@ -5998,6 +6007,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					de: MAX_TENTATIVAS,
 					motivo: opcoes.length ? "A obra precisa que você escolha como seguir." : fala ? "A obra está esperando uma coisa que só você pode fazer." : "A obra está esperando você.",
 					...fala ? { fala } : {},
+					...inteira !== fala ? { falaToda: inteira } : {},
 					...conta ? { conta } : {},
 					...opcoes.length ? { opcoes } : {},
 					fimVisto: fim
@@ -6226,6 +6236,9 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			async rodada() {
 				if (ocupado) return;
 				ocupado = true;
+				const tOlhar = agora().getTime();
+				if (olhou && tOlhar - olhou > 3e5) acordou = tOlhar;
+				olhou = tOlhar;
 				try {
 					for (const p of await listar()) try {
 						await olhar(p);
@@ -6247,6 +6260,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					...v.codigo === "claude-nao-logado" || v.codigo === "obra-na-nuvem" || v.codigo === "main-atrasada" || v.codigo === "sem-internet" || /^trazer-(sem-github|sem-internet|falhou)$/.test(String(v.codigo)) ? { codigo: v.codigo } : {},
 					...v.proximaEm ? { proximaEm: v.proximaEm } : {},
 					...typeof v.fala === "string" && v.fala ? { fala: v.fala } : {},
+					...typeof v.falaToda === "string" && v.falaToda ? { falaToda: v.falaToda } : {},
 					...v.conta ? { conta: v.conta } : {},
 					...Array.isArray(v.opcoes) && v.opcoes.length ? { opcoes: v.opcoes.map((o) => ({
 						rotulo: String(o.rotulo),
@@ -7146,6 +7160,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const [x, y] = [chavePedido(anterior.texto), chavePedido(texto)].sort((p, q) => p.length - q.length);
 		return x === y || x.length >= 60 && y.startsWith(x);
 	}
+	const cortarNaPalavra = (t, max) => t.length <= max ? t : `${t.slice(0, t.lastIndexOf(" ", max))}…`;
 	function opcoesDaFala(fala) {
 		const t = String(fala || "");
 		const opcoes = [];
@@ -7156,7 +7171,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const consumo = consumoEstimado(cons);
 			if (rot) opcoes.push({
 				rotulo: rot.slice(0, 80),
-				explica: (exp || "").slice(0, 200),
+				explica: cortarNaPalavra(exp || "", 500),
 				...tempo ? { tempo } : {},
 				...consumo ? { consumo } : {},
 				recomendada
@@ -7383,7 +7398,8 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				onLinha: (l) => {
 					try {
 						const j = JSON.parse(l);
-						if (j && j.type === "result" && typeof j.result === "string") reg.fala = comoDado(j.result, 4e3).join("\n").slice(0, 1200);
+						if (j && j.type === "result" && typeof j.result === "string") reg.fala = comoDado(j.result, 8e3).join("\n").slice(0, 6e3);
+						if (j && j.type === "assistant") reg.respondeu = true;
 						reg.agentes.ver(j);
 						const consumo = consumoDoResultado(j);
 						if (consumo) reg.consumo = {
@@ -7431,7 +7447,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				if (vez && !linhas.has(pasta) && !encerrando) try {
 					Promise.resolve(vez.soltar(pasta)).catch(() => {});
 				} catch {}
-				let motivo = parado ? "pausada" : cota || cotaFraca && codigo !== 0 ? "cota" : codigo === 0 ? "concluiu" : codigo === null ? "fechou" : "erro";
+				let motivo = reg.muda ? "erro" : parado ? "pausada" : cota || cotaFraca && codigo !== 0 ? "cota" : codigo === 0 ? "concluiu" : codigo === null ? "fechou" : "erro";
 				if (motivo === "concluiu" && agora().getTime() - Date.parse(reg.desde) < MIN_TRABALHO_MS) {
 					let pctAgora = 0;
 					try {
@@ -7737,6 +7753,30 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				rodandoTodas: () => [...linhas.keys()],
 				/** Último sinal da linha (qualquer saída do Claude), ISO; null sem linha rodando. O painel mostra "último sinal há N s". */
 				sinal: (pasta) => linhas.get(pasta)?.sinal ?? null,
+				/** Luiz (26/12/2026, FIO): há quantos minutos o Claude está mudo além do normal (0 = está tudo bem). Conta a saída da linha e o
+				*  que a equipe fez (.canteiro). Sem a primeira resposta: 6 min; depois, 15 (um comando da obra pode levar 10).
+				*  `naoAntesDe`: o computador acordou agora; o tempo dormindo não conta. */
+				muda(pasta, naoAntesDe = 0) {
+					const reg = linhas.get(pasta);
+					if (!reg) return 0;
+					let equipe = 0;
+					try {
+						equipe = fs.statSync(caminhoSeguro(raiz, pasta, ".canteiro", "eventos.jsonl")).mtimeMs;
+					} catch {
+						equipe = 0;
+					}
+					const ultimo = Math.max(Date.parse(reg.desde), Date.parse(reg.sinal || "") || 0, reg.respondeu ? equipe : 0, naoAntesDe);
+					const min = Math.floor((agora().getTime() - ultimo) / 6e4);
+					return min >= (reg.respondeu ? 15 : 6) ? min : 0;
+				},
+				/** Encerra a linha muda. O fim vira "erro" (não "pausada por você"): o vigia religa no ritmo de sempre, de onde parou. */
+				encerrarMuda(pasta, min) {
+					const reg = linhas.get(pasta);
+					if (!reg) return;
+					reg.muda = true;
+					reg.fala = `O Claude ficou ${min} minutos sem responder. O Atlas encerrou essa tentativa e recomeça de onde a obra parou.`;
+					reg.parar();
+				},
 				recentes: (pasta) => (linhas.get(pasta)?.recentes ?? []).slice(),
 				atividade: (pasta) => (linhas.get(pasta)?.atividade ?? []).map((x) => ({ ...x })),
 				ultimoFim: (pasta) => lerJson(caminhoSeguro(raiz, pasta, ".atlas", "linha.json"))
