@@ -747,6 +747,19 @@ describe('tudo pelo celular', () => {
     expect(await screen.findByText('Indo para a obra')).toBeInTheDocument()
   })
 
+  test('pedido só por dentro: sem telas para ver, aprova direto pelo celular', async () => {
+    const item = { id: 'l-000000000c', titulo: 'FIO volta a entender', texto: 'x', estado: 'pronto' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0, semTela: true }
+      const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista: [item], semVer: true } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Aprovar: FIO volta a entender/ }))
+    expect(screen.queryByRole('button', { name: 'Ver e aprovar tela por tela' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_aprovar', id: 'l-000000000c' } })
+  })
+
   // Luiz (26/12/2026 06h23, FIO): "Quando a gente clica no pedido, não aparece nada" (só "Você pediu: “”" de lado) e não dava para
   // tirar o pedido "Desenhando". Agora o toque mostra o pedido inteiro (texto e arquivos) embaixo do cartão, e dá para tirar o pedido
   // em qualquer estado: deslizando o cartão para a esquerda ou pelo botão, sempre com confirmação.

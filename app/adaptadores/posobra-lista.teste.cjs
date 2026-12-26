@@ -238,3 +238,67 @@ test('versão nova do mesmo arquivo: o Atlas aponta o pedido antigo; e o pedido 
   assert.deepEqual(l.map((x) => x.versaoNovaDe && x.versaoNovaDe.id), [undefined, a.id, undefined])
   assert.equal(l[2].titulo, 'Fio revisao ux')
 })
+
+// Luiz (26/12/2026 19h42, FIO): "FIO volta a entender as mensagens" conserta por dentro, sem mudar tela. O desenho não tinha o que
+// mostrar e o pedido ficava como "Não deu para desenhar", como se fosse erro.
+const POR_DENTRO = { titulo: 'FIO volta a entender', entendi: 'Você quer que o FIO entenda. Vou:', passos: ['Trocar o modelo'], minutos: 20 }
+for (const erro of ['telas-invalidas', 'sem-mudanca']) test(`pedido só por dentro (${erro}): fica pronto para aprovar, sem tela, e vai para a obra`, async () => {
+  const { p, proto, raiz } = montar({ resposta: POR_DENTRO })
+  proto.ajustar = async () => { throw new Error(erro) }
+  const { id } = await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'O FIO não entende' }, { semDesenhar: true })
+  await p.desenharLista('obra')
+  const [it] = await p.listaPedidos('obra')
+  assert.equal(it.estado, 'pronto')
+  assert.equal(it.erro, undefined)
+  assert.equal(it.semTela, true)
+  assert.deepEqual((await p.verPedido('obra', id)).previa, { base: 0, versao: 0, telas: [] })
+  await p.aprovarPedido('obra', id)
+  assert.equal((await p.implementarAprovados('obra')).implementados, 1)
+  assert.match(fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', 'p001.md'), 'utf8'), /Trocar o modelo/)
+})
+
+test('pedido só por dentro: o ajuste que a pessoa escreve entra no pedido que vai para a obra', async () => {
+  const { p, proto } = montar({ resposta: POR_DENTRO })
+  proto.ajustar = async () => { throw new Error('telas-invalidas') }
+  const { id } = await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'O FIO não entende' }, { semDesenhar: true })
+  await p.desenharLista('obra')
+  await p.ajustarPedido('obra', id, 'Avisar quando falhar', { semDesenhar: true })
+  await p.desenharLista('obra')
+  const [it] = await p.listaPedidos('obra')
+  assert.equal(it.estado, 'pronto')
+  assert.deepEqual(it.ajustes, ['Avisar quando falhar'])
+  assert.match(it.texto, /O FIO não entende.*Avisar quando falhar/s)
+})
+
+test('pedido só por dentro que o ajuste transformou em tela: mostra o desenho de verdade', async () => {
+  const { p, proto } = montar({ resposta: POR_DENTRO })
+  const desenha = proto.ajustar
+  proto.ajustar = async () => { throw new Error('telas-invalidas') }
+  const { id } = await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'O FIO não entende' }, { semDesenhar: true })
+  await p.desenharLista('obra')
+  proto.ajustar = desenha
+  await p.ajustarPedido('obra', id, 'Mostrar um aviso na tela', { semDesenhar: true })
+  await p.desenharLista('obra')
+  assert.equal((await p.listaPedidos('obra'))[0].semTela, undefined)
+  assert.deepEqual((await p.verPedido('obra', id)).previa.telas.map((t) => t.id), ['entrar'])
+})
+
+test('pedido que muda tela e o desenho falhou: continua dizendo que não deu', async () => {
+  const { p, proto } = montar()
+  proto.ajustar = async () => { throw new Error('telas-invalidas') }
+  await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'Logo' }, { semDesenhar: true })
+  await p.desenharLista('obra')
+  assert.equal((await p.listaPedidos('obra'))[0].estado, 'erro')
+})
+
+test('pedido por dentro que ficou como erro num Atlas antigo: vira pronto sozinho', async () => {
+  const { p, proto, raiz } = montar({ resposta: POR_DENTRO })
+  proto.ajustar = async () => { throw new Error('telas-invalidas') }
+  await p.adicionarPedido('obra', { tipo: 'mudar', texto: 'O FIO não entende' }, { semDesenhar: true })
+  await p.desenharLista('obra')
+  const arq = path.join(raiz, 'obra', 'posobra', 'lista.json')
+  const l = JSON.parse(fs.readFileSync(arq, 'utf8')); delete l[0].previa; l[0].estado = 'erro'; l[0].erro = 'telas-invalidas'
+  fs.writeFileSync(arq, JSON.stringify(l))
+  const [it] = await p.listaPedidos('obra')
+  assert.equal(it.estado, 'pronto'); assert.equal(it.semTela, true); assert.equal(it.erro, undefined)
+})

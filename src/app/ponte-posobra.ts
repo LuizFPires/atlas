@@ -185,7 +185,7 @@ export interface PontePosObra {
 }
 
 export type EstadoItemLista = 'fila' | 'desenhando' | 'pronto' | 'aprovado' | 'bloqueado' | 'erro'
-export interface ItemLista { id: string; texto: string; /** Chegou a versão nova de um arquivo que já estava na lista: o pedido antigo que ela substitui. */ versaoNovaDe?: { id: string; titulo: string }; /** Arquivos que foram junto do pedido (só os nomes). */ arquivos?: string[]; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; /** Desenhando: o que o Atlas está fazendo e o % de verdade. */ andamento?: { txt: string; pct: number }; temPrevia: boolean; entendi?: string; passos?: string[] }
+export interface ItemLista { id: string; texto: string; /** Chegou a versão nova de um arquivo que já estava na lista: o pedido antigo que ela substitui. */ versaoNovaDe?: { id: string; titulo: string }; /** Arquivos que foram junto do pedido (só os nomes). */ arquivos?: string[]; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; /** Desenhando: o que o Atlas está fazendo e o % de verdade. */ andamento?: { txt: string; pct: number }; temPrevia: boolean; /** Só por dentro do sistema: não há desenho para ver, só aprovar. */ semTela?: boolean; entendi?: string; passos?: string[] }
 export interface ItemListaComPrevia extends ItemLista { previa: PreviaPosObra | null; decisoes?: Record<string, DecisaoTela> }
 
 export interface PedidoGuardado { pedido: PedidoPosObra; etapa: 'recebido' | 'entendido'; plano?: PlanoPosObra; criadoEm: string }
