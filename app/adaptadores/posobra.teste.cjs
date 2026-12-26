@@ -1039,3 +1039,32 @@ test('pedido que ficou parado e voltou: não vira "demorando" pelo tempo em que 
   assert.equal(h.andamento, undefined); assert.ok(h.terminaEm)
   assert.ok(h.pct < 35, String(h.pct))
 })
+
+// Luiz (FIO, 26/12/2026 17h52): "esperar esse pedido finalizar, correto?" A tela dizia "Testando agora", mas o teste só acontece no
+// sistema publicado, e a linha já fazia o pedido seguinte ("na fila" na tela).
+test('mudança construída que só dá para testar publicada: "publicar", não é a da vez, e a seguinte aparece sendo feita', async () => {
+  const m = montar()
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date('2026-11-12T10:00:00Z') })
+  await p.executar('obra', PEDIDO, PLANO)
+  await p.executar('obra', PEDIDO, { ...PLANO, minutos: 20 })
+  const arq = path.join(m.raiz, 'obra', 'PLAN.md')
+  const plan = fs.readFileSync(arq, 'utf8')
+  const ini = plan.search(/^## (?:Milestone |M)\d+ — Pós-obra p001/m)
+  const n = Number(/\d+/.exec(plan.slice(ini))[0])
+  fs.writeFileSync(arq, plan.slice(0, ini) + plan.slice(ini).replace('- [ ] Construir', '- [x] Construir'))
+  assert.equal((await p.historico('obra'))[1].fila, 'agora', 'sem ocorrência, segue como antes')
+  fs.mkdirSync(path.join(m.raiz, 'obra', 'docs'), { recursive: true })
+  const livro = (o) => fs.writeFileSync(path.join(m.raiz, 'obra', 'docs', 'ocorrencias.json'), JSON.stringify({ ocorrencias: [{ id: 10, status: 'aberta', servico: 'Atlas', motivo: 'mergeado na main, mas a versão nova não está no ar', pessoa: 'No Atlas, toque em Publicar a versão nova.', destino: 'atlas', bloqueia: [`M${n}:Testar o que foi feito`], criada_em: '2026-11-12T09:59:00Z', ...o }] }))
+  m.terminar({ estado: 'parou', motivo: 'precisa-voce', fimEm: '2026-11-12T09:59:30Z' })
+  assert.equal(await p.aplicarFila('obra'), true) // a linha segue com o pedido seguinte
+  livro({})
+  let h = await p.historico('obra')
+  assert.deepEqual([h[1].andamento, h[1].fila, h[1].pct, h[1].podeCancelar], ['publicar', null, undefined, false])
+  assert.match(h[1].data, /pronta, falta publicar/)
+  assert.equal(h[0].fila, 'agora')
+  // Publicou depois da ocorrência: não pede de novo.
+  fs.mkdirSync(path.join(m.raiz, 'obra', '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'no-ar.json'), JSON.stringify({ versao: 1, nome: 'x', endereco: 'https://x.vercel.app', quando: '2026-11-12T11:00:00Z' }))
+  h = await p.historico('obra')
+  assert.notEqual(h[1].andamento, 'publicar')
+})

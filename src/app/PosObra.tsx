@@ -55,7 +55,7 @@ interface Props {
 const ROTULO_STATUS: Record<StatusPedido, string> = { 'no-ar': 'No ar', 'para-conferir': 'Para conferir', 'em-andamento': 'Em andamento', cancelada: 'Cancelada', descartada: 'Descartada' }
 const SO_PARA_VER = ['pronto', 'aprovado', 'erro', 'bloqueado'] as const
 const SO_ANDANDO = ['fila', 'desenhando'] as const
-const rotuloDe = (h: PedidoAnterior) => (h.status === 'em-andamento' && h.andamento === 'teste' ? 'Feita · falta o teste' : h.status === 'em-andamento' && h.fila === 'agora' ? 'Sendo feita' : h.status === 'em-andamento' && h.fila === 'fila' ? (h.posicao ? `${h.posicao}ª da fila` : 'Na fila') : ROTULO_STATUS[h.status])
+const rotuloDe = (h: PedidoAnterior) => (h.status === 'em-andamento' && h.andamento === 'publicar' ? 'Falta publicar' : h.status === 'em-andamento' && h.andamento === 'teste' ? 'Feita · falta o teste' : h.status === 'em-andamento' && h.fila === 'agora' ? 'Sendo feita' : h.status === 'em-andamento' && h.fila === 'fila' ? (h.posicao ? `${h.posicao}ª da fila` : 'Na fila') : ROTULO_STATUS[h.status])
 /** Cancelar e descartar (Guilherme, 27/11/2026): o que acontece, em português, antes de confirmar. */
 const textoConfirmar = (h: PedidoAnterior) => h.status === 'para-conferir'
   ? 'Ela não vai para o ar e o Atlas desfaz na versão de teste. O que está no ar não muda.'
@@ -437,13 +437,15 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
 
   const telasDaPrevia = telasParaVer(previa)
   const prontas = historico.filter((h) => h.status === 'para-conferir')
-  const andandoHist = historico.filter((h) => h.status === 'em-andamento')
+  /** Construída, esperando só você publicar para o Atlas testar no ar (Luiz, FIO, 26/12/2026 17h52). */
+  const faltaPublicar = historico.filter((h) => h.status === 'em-andamento' && h.andamento === 'publicar')
+  const andandoHist = historico.filter((h) => h.status === 'em-andamento' && h.andamento !== 'publicar')
   /** A da vez (ou feita, faltando só o teste com dados reais). */
   const daVez = andandoHist.filter((h) => h.fila === 'agora' || h.andamento === 'teste')
   const naFilaHist = andandoHist.filter((h) => !daVez.includes(h)).sort((a, b) => (a.posicao ?? 99) - (b.posicao ?? 99))
   const noArHist = historico.filter((h) => h.status === 'no-ar')
   const guardadoAVista = !!guardado && !explicado && !entendendo && !feito && !(pendente && guardado.plano)
-  const comVoce = (juntarRepetidas(prontas).length ? 1 : 0) + listaItens.filter((x) => (SO_PARA_VER as readonly string[]).includes(x.estado)).length + (parada?.voce ? daVez.length : 0) + (guardadoAVista ? 1 : 0)
+  const comVoce = (juntarRepetidas(prontas).length ? 1 : 0) + faltaPublicar.length + listaItens.filter((x) => (SO_PARA_VER as readonly string[]).includes(x.estado)).length + (parada?.voce ? daVez.length : 0) + (guardadoAVista ? 1 : 0)
   const comAtlas = (parada?.voce ? 0 : daVez.length) + naFilaHist.length + listaItens.filter((x) => (SO_ANDANDO as readonly string[]).includes(x.estado)).length
   const mostraForm = formAberto || entendendo || !!plano || !!feito || !!erro || desenhando || (pendente && !previa)
   // Os botões de decisão da prévia, no cartão (o carrossel decide tela por tela).
@@ -611,6 +613,13 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             </div>
           </section>
         )}
+          {faltaPublicar.map((h) => (
+            <article key={h.id} className="at-qm__cartao at-qm__cartao--vez" aria-label={`Falta publicar: ${textoDaObra(h.titulo || h.nome, 80)}`}>
+              <div><h3>{textoDaObra(h.titulo || h.nome, 80)}</h3><p>{TEXTO_ANDAMENTO.publicar} Vai só o que está pronto; o que está sendo feito continua depois.</p></div>
+              {onColocarNoAr && <div className="at-qm__acoes"><button type="button" className="at-qm__ok" disabled={abrindo !== null} onClick={() => void agirHist('noar', () => onColocarNoAr(undefined, true))}>Publicar agora</button></div>}
+              {avisoPub && <p role="alert">{avisoPub}</p>}
+            </article>
+          ))}
           <CartaoPublicar prontas={prontas} ocupado={abrindo} acoes={(h) => <>
             {naoFicouDe?.id !== h.id && confirmar !== h.id && (
               <div className="at-qm__acoes">

@@ -400,9 +400,20 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     const plan = lerPlan(pasta)
     return lerHistorico(pasta).some((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0)
   }
+  /** Luiz (FIO, 26/12/2026 17h52): construída e juntada, mas o teste só acontece no sistema publicado (ocorrência aberta do Atlas que
+   *  pede para publicar). Não é "Testando": espera um clique dele. Publicou depois da ocorrência: não pede de novo. */
+  const esperaPublicar = (pasta, plan, n) => {
+    if (!/^- \[x\] Construir/im.test((blocoDoMilestone(plan, n) || {}).texto || '')) return false
+    let livro = null; let pub = null
+    try { livro = lerJson(caminhoSeguro(raiz, pasta, 'docs', 'ocorrencias.json')) } catch { return false }
+    try { pub = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'no-ar.json')) } catch { pub = null }
+    return !!livro && Array.isArray(livro.ocorrencias) && livro.ocorrencias.some((o) => o && o.status === 'aberta' && o.destino === 'atlas' && Array.isArray(o.bloqueia)
+      && /public/i.test(`${o.motivo ?? ''} ${o.pessoa ?? ''}`) && o.bloqueia.some((b) => Number((/^\s*M(\d+)\b/i.exec(String(b)) || [])[1]) === Number(n))
+      && !(pub && Date.parse(pub.quando) > Date.parse(o.criada_em)))
+  }
   /** O pedido em que a linha está (o primeiro, pela ordem dos milestones, com tarefa por fazer). */
   const idAtual = (pasta, lista, plan) => {
-    const vivos = lista.filter((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone))
+    const vivos = lista.filter((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone) && !esperaPublicar(pasta, plan, h.milestone))
     vivos.sort((a, b) => Number(a.milestone) - Number(b.milestone))
     return vivos.length ? vivos[0].id : null
   }
@@ -966,24 +977,25 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const saida = lista.slice().reverse().map((h) => {
         const status = STATUS.includes(h.status) ? h.status : 'em-andamento'
         const andando = status === 'em-andamento'
-        const esperaTeste = andando && h.id !== atual && soFaltaTestar(plan, h.milestone)
-        const falta = andando && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0
+        const publicar = andando && esperaPublicar(pasta, plan, h.milestone)
+        const esperaTeste = andando && !publicar && h.id !== atual && soFaltaTestar(plan, h.milestone)
+        const falta = andando && !publicar && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0
         const arq = doArquivo(pasta, h.id)
         return {
           id: h.id, nome: nomeParaMostrar(h),
-          data: andando ? `${dataCurta(h.criadoEm)} · ${h.id === atual ? 'sendo feita' : esperaTeste ? 'feita, falta o teste' : 'na fila'}`
+          data: andando ? `${dataCurta(h.criadoEm)} · ${h.id === atual ? 'sendo feita' : publicar ? 'pronta, falta publicar' : esperaTeste ? 'feita, falta o teste' : 'na fila'}`
             : status === 'cancelada' || status === 'descartada' ? `${dataCurta(h.criadoEm)} · ${status}`
               : `${dataCurta(h.criadoEm)} · ${Number(h.minutos) || 20} min`,
           status,
           // 'agora' = a linha está nele; 'fila' = esperando a vez. Só o que ainda tem tarefa por fazer pode ser cancelado.
-          fila: andando && !esperaTeste ? (h.id === atual ? 'agora' : 'fila') : null,
+          fila: andando && !esperaTeste && !publicar ? (h.id === atual ? 'agora' : 'fila') : null,
           podeCancelar: !!falta,
           podeDescartar: status === 'para-conferir',
           ...arq,
           // Tela de Mudanças (03/12/2026): título curto (o do plano, ou tirado do texto), de onde veio, quanto falta e quando ficou pronto.
           titulo: umaLinha(h.titulo, 60) || tituloDoPedido(arq.texto) || umaLinha(h.nome, 40, 'Pedido'),
           origem: origemDoPedido(h, arq.texto),
-          ...(esperaTeste ? { andamento: 'teste' } : {}),
+          ...(publicar ? { andamento: 'publicar' } : esperaTeste ? { andamento: 'teste' } : {}),
           ...(andando && h.id === atual ? (() => {
             const pct = pctEmAndamento(pasta, h, agora().getTime())
             // Proposta 4 (04/12/2026): mudança que trava não fica muda. Linha parada no meio (depois deste pedido) = 'parada' ou

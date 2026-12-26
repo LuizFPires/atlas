@@ -1,4 +1,9 @@
 {
+  "Pedido enviado: o Atlas publica o que está pronto.": "Request sent: Atlas publishes what is ready.",
+  "Falta publicar": "Not published yet",
+  "Falta publicar: {0}": "Not published yet: {0}",
+  "Já está construída. O teste com dados reais só acontece com ela no ar: falta você publicar.": "It is built. The test with real data only happens once it is live: you still need to publish it.",
+  "Vai só o que está pronto; o que está sendo feito continua depois.": "Only what is ready goes live; what is being built continues afterwards.",
   "Ver a lista das {0} telas": "See the list of all {0} screens",
   "Telas que você já decidiu": "Screens you have already decided on",
   "Combinado: o Atlas vai construir. Acompanhe em “Com o Atlas”, nesta tela. Se ele estiver ocupado, o pedido espera a vez e começa sozinho.": "Got it: Atlas will build it. Follow it under “With Atlas”, on this screen. If Atlas is busy, the request waits its turn and starts on its own.",

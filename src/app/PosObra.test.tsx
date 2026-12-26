@@ -801,3 +801,21 @@ test('Construir sem ver as telas: o pedido reaparece na hora em "Com o Atlas", n
   expect(await within(lado).findByText(/Trocar a cor do botão/)).toBeInTheDocument()
   expect(within(lado).getByText(/na fila/i)).toBeInTheDocument()
 })
+
+test('pronta esperando publicar: fica em "Com você" com o botão, e a que está sendo feita fica com o Atlas', async () => {
+  const base = { podeCancelar: false, podeDescartar: false, status: 'em-andamento' as const }
+  const historico = async () => [
+    { ...base, id: 'p2', nome: 'Revisão do painel', data: 'hoje', fila: 'agora' as const, pct: 5, etapa: 'construindo' as const },
+    { ...base, id: 'p1', nome: 'Conversa do FIO', data: 'hoje', fila: null, andamento: 'publicar' as const },
+  ]
+  const onColocarNoAr = vi.fn(async () => {})
+  const { user } = montar({ fechado: true, posobra: { ...semLista(criarPosObraFixture()), historico }, onColocarNoAr })
+  const voce = screen.getByRole('region', { name: 'Com você' })
+  const cartao = await within(voce).findByRole('article', { name: 'Falta publicar: Conversa do FIO' })
+  expect(within(voce).getByText('1 coisa espera você')).toBeInTheDocument()
+  const atlas = screen.getByRole('region', { name: 'Com o Atlas' })
+  expect(within(atlas).getByText('Revisão do painel')).toBeInTheDocument()
+  expect(within(atlas).queryByText('Conversa do FIO')).toBeNull()
+  await user.click(within(cartao).getByRole('button', { name: 'Publicar agora' }))
+  expect(onColocarNoAr).toHaveBeenCalledWith(undefined, true)
+})

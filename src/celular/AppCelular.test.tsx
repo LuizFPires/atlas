@@ -698,6 +698,19 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_implementar' } })
   })
 
+  // Luiz (FIO, 26/12/2026 17h52): construída, mas só dá para testar no ar: o celular diz e publica dali.
+  test('mudança construída esperando publicar: o celular mostra e o botão publica o que está pronto', async () => {
+    const pedidos = [{ id: 'p013', nome: 'Conversa do FIO', status: 'em-andamento' as const, fila: null, podeCancelar: false, podeDescartar: false, andamento: 'publicar' as const }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos, lista: [] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    expect(await screen.findByText(/falta você publicar/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Publicar agora' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
+  })
+
   // Luiz (26/12/2026 12h49): a versão nova do mesmo arquivo virou um 2º pedido, sem ninguém avisar.
   test('versão nova do mesmo arquivo: a tela avisa e tira o pedido antigo com um toque', async () => {
     const x = { texto: 'x', estado: 'pronto' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }
