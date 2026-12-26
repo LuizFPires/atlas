@@ -635,3 +635,22 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud__pediu-txt { margin: 0; max-height: 45vh; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; color: var(--text); }
 .cel-mud__confirma { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--cardB); border-radius: 12px; }
 @media (prefers-reduced-motion: reduce) { .cel-mud__desliza .cel-mud__item { transition: none; } }
+/* Aprovar tela por tela (26/12/2026). */
+.cel-telas__pedido { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.cel-telas__nav { display: flex; align-items: center; gap: 10px; padding: 0 16px 10px; }
+.cel-telas__nav b { flex: 1; text-align: center; font-size: 18px; line-height: 1.25; }
+.cel-telas__nav button:disabled { opacity: .3; }
+.cel-telas__lados { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 16px; padding: 4px; border-radius: 14px; background: var(--card); border: 1px solid var(--cardB); }
+.cel-telas__lados button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--mute); font: 600 15px inherit; font-family: inherit; }
+.cel-telas__lados button[aria-pressed='true'] { background: var(--lime); color: var(--onLime); }
+.cel-telas__nota { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 48px; }
+.cel-telas__nota .cel-link { flex: none; }
+.cel-telas__rola { flex: 1; min-height: 0; margin: 0 16px; overflow: auto hidden; border-radius: 14px; border: 1px solid var(--cardB); background: #fff; }
+.cel-telas__quadro { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+.cel-telas__quadro--grande { width: 900px; }
+.cel-telas__sem { flex: 1; margin: 0 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 20px; text-align: center; border: 1px dashed var(--mute); border-radius: 14px; }
+.cel-telas__sem b { font-size: 18px; }
+.cel-telas__pe { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+.cel-telas__quer { display: flex; gap: 10px; align-items: flex-start; }
+.cel-telas__quer textarea { flex: 1; border-radius: 12px; border: 1px solid var(--cardB); background: var(--input); color: var(--text); padding: 12px; font-size: 16px; }
+.cel-telas__fim { justify-content: center; text-align: center; }

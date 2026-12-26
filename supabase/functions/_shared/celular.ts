@@ -289,6 +289,19 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       if (dados.etapa === 'nao_ficou') return { etapa: 'nao_ficou', id: idDe(/^[\w.-]{1,64}$/), texto: textoLivre(dados.texto, 3, 4000) }
       // Lista de pedidos (10/12/2026).
       if (dados.etapa === 'lista_ver' || dados.etapa === 'lista_aprovar' || dados.etapa === 'lista_tirar') return { etapa: dados.etapa, id: idDe(/^l-[0-9a-f]{10}$/) }
+      // Aprovar tela por tela (Luiz, 26/12/2026 09h00): as decisões vão juntas, no fim do carrossel.
+      if (dados.etapa === 'lista_decidir') {
+        const id = idDe(/^l-[0-9a-f]{10}$/)
+        const t = dados.telas
+        if (!Array.isArray(t) || t.length < 1 || t.length > 40) throw invalido()
+        const telas = (t as Record<string, unknown>[]).map((x) => {
+          if (!x || typeof x !== 'object' || typeof x.tela !== 'string' || !/^[a-z0-9][a-z0-9-]{0,60}$/.test(x.tela)) throw invalido()
+          if (x.d === 'aprovada') return { tela: x.tela, d: 'aprovada' }
+          if (x.d !== 'ajustar') throw invalido()
+          return { tela: x.tela, d: 'ajustar', quer: textoLivre(x.quer, 1, 1000) }
+        })
+        return { etapa: 'lista_decidir', id, telas }
+      }
       if (dados.etapa === 'lista_ajustar') return { etapa: 'lista_ajustar', id: idDe(/^l-[0-9a-f]{10}$/), texto: textoLivre(dados.texto, 1, 1000) }
       throw invalido()
     }

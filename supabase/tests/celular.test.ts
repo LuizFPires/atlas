@@ -408,6 +408,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       // Lista de pedidos (10/12/2026).
       ['mudanca', { etapa: 'lista_ver', id: 'l-0123456789' }, { etapa: 'lista_ver', id: 'l-0123456789' }],
       ['mudanca', { etapa: 'lista_aprovar', id: 'l-0123456789' }, { etapa: 'lista_aprovar', id: 'l-0123456789' }],
+      ['mudanca', { etapa: 'lista_decidir', id: 'l-0123456789', telas: [{ tela: 't1', d: 'aprovada', lixo: 1 }, { tela: 't2', d: 'ajustar', quer: 'botão maior' }] }, { etapa: 'lista_decidir', id: 'l-0123456789', telas: [{ tela: 't1', d: 'aprovada' }, { tela: 't2', d: 'ajustar', quer: 'botão maior' }] }],
       ['mudanca', { etapa: 'lista_tirar', id: 'l-0123456789' }, { etapa: 'lista_tirar', id: 'l-0123456789' }],
       ['mudanca', { etapa: 'lista_ajustar', id: 'l-0123456789', texto: 'logo menor' }, { etapa: 'lista_ajustar', id: 'l-0123456789', texto: 'logo menor' }],
       ['mudanca', { etapa: 'lista_implementar' }, { etapa: 'lista_implementar' }],
@@ -453,6 +454,9 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['mudanca', { etapa: 'apagar' }],
       ['mudanca', { etapa: 'entender', texto: 'x' }],
       ['mudanca', { etapa: 'lista_aprovar', id: '../x' }],
+      ['mudanca', { etapa: 'lista_decidir', id: 'l-0123456789', telas: [] }],
+      ['mudanca', { etapa: 'lista_decidir', id: 'l-0123456789', telas: [{ tela: 't1', d: 'ajustar' }] }],
+      ['mudanca', { etapa: 'lista_decidir', id: 'l-0123456789', telas: [{ tela: '../x', d: 'aprovada' }] }],
       ['mudanca', { etapa: 'lista_ajustar', id: 'l-0123456789', texto: '' }],
       ['mudanca', { etapa: 'nao_ficou', id: 'p3' }],
       ['teste_pausa', { teste: 2 }],

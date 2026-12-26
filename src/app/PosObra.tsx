@@ -9,9 +9,10 @@ import { Icone, Microfone, useVoz } from '../ui'
 import { Trabalhando } from '../ui/Trabalhando'
 import { textoDaObra } from './ponte-cota'
 import type { PonteArquivos } from './ponte-arquivos'
-import { type PreviaPosObra, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type ItemLista, type PedidoAnterior, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
+import { type DecisaoTela, type PreviaPosObra, SemLicencaError, TIPOS_PEDIDO, executarComLicenca, recadoLicenca, type PonteLicenca, type ItemLista, type PedidoAnterior, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PontePosObra, type StatusPedido, type TipoPedido, TEXTO_ANDAMENTO, TEXTO_PROVA } from './ponte-posobra'
 import { NOME_CONTA_NOVA, pedirContas, type ContaNova } from './contas-pedidas'
-import { ParPrevia, ParReal, telasQueMudam } from './PreviaMudanca'
+import { CarrosselTelas } from './CarrosselTelas'
+import { telasParaVer } from './telas-para-ver'
 import { RecadoPedido } from './RecadoPedido'
 import { ListaPedidos } from './ListaPedidos'
 import './posobra.css'
@@ -99,6 +100,9 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   // O plano carrega o SNAPSHOT do pedido que foi explicado: "Pode fazer" executa exatamente isso.
   const [explicado, setExplicado] = useState<{ plano: PlanoPosObra; pedido: PedidoPosObra } | null>(null)
   const plano = explicado?.plano ?? null
+  /** Aprovar tela por tela (26/12/2026): neste caminho (um pedido por vez) as decisões valem enquanto a tela está aberta. */
+  const [decisoes, setDecisoes] = useState<Record<string, DecisaoTela>>({})
+  const [vendoTelas, setVendoTelas] = useState(false)
   const setPlano = () => setExplicado(null)
   const reqId = useRef(0)
   const [rodando, setRodando] = useState(false)
@@ -272,7 +276,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     trazerGuardado(g)
     if (g.etapa === 'entendido' && g.plano) {
       setExplicado({ plano: g.plano, pedido: g.pedido })
-      if (previaGuardada) { setPrevia(previaGuardada); setNDesenho(1); setPendente(false) }
+      if (previaGuardada) { setPrevia(previaGuardada); setVendoTelas(true); setNDesenho(1); setPendente(false) }
       else if (g.plano.mexeNaTela && g.pedido.tipo === 'mudar' && posobra.previa) void desenhar(g.pedido, g.plano)
     } else void enviar(g.pedido)
   }
@@ -287,7 +291,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
     try {
       const pv = await posobra.previa(obra.pasta, pedido, pl, ajuste)
       if (!vivo.current) return
-      setPrevia(pv); setNDesenho((n) => n + 1); setAjustandoDesenho(false); setAjusteDesenho(''); setPendente(false)
+      setPrevia(pv); setDecisoes({}); setVendoTelas(true); setNDesenho((n) => n + 1); setAjustandoDesenho(false); setAjusteDesenho(''); setPendente(false)
     } catch (x) {
       if (vivo.current) setErro(textoDaTrava(x, 'Não consegui desenhar como vai ficar. Você pode pedir de outro jeito ou tentar de novo.'))
     } finally { if (vivo.current) setDesenhando(false) }
@@ -413,10 +417,13 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
           )
   }
 
-  // Os botões de decisão da prévia: no cartão e também no pé da tela cheia.
+  const telasDaPrevia = telasParaVer(previa)
+  // Os botões de decisão da prévia, no cartão (o carrossel decide tela por tela).
   const decisao = previa && (
     <div className="at-pos__plano-acoes">
-      <button type="button" className="at-pos__ok" onClick={() => void aprovar()} disabled={rodando || desenhando}>{rodando ? 'Conferindo a licença…' : 'Está assim, pode construir →'}</button>
+      {telasDaPrevia.length > 0
+        ? <button type="button" className="at-pos__ok" onClick={() => setVendoTelas(true)} disabled={rodando || desenhando}>{rodando ? 'Conferindo a licença…' : 'Ver e aprovar tela por tela'}</button>
+        : <button type="button" className="at-pos__ok" onClick={() => void aprovar()} disabled={rodando || desenhando}>{rodando ? 'Conferindo a licença…' : 'Está assim, pode construir →'}</button>}
       <button type="button" className="at-pos__sec" onClick={() => setAjustandoDesenho(true)} disabled={rodando || desenhando}>{previa.real ? 'Ajustar como vai ficar' : 'Ajustar o desenho'}</button>
       <button type="button" className="at-pos__nao" onClick={() => { void desistir(); setPlano() }} disabled={rodando || desenhando}>Desistir</button>
     </div>
@@ -517,9 +524,17 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         {plano && previa && explicado && (
           <section className="at-pos__previa" aria-label="Como vai ficar">
             <div className="at-pos__previa-topo"><span className="at-pos__plano-rot">{previa.real ? <>COMO VAI FICAR · NO SEU SISTEMA</> : <>COMO VAI FICAR · DESENHO {nDesenho}</>}</span><span className="at-pos__previa-nota">Confira antes: o Atlas só constrói depois do seu OK.</span></div>
-            {previa.real && <ParReal key={`real-${previa.versao}`} real={previa.real} acoes={decisao} />}
-            {!previa.real && telasQueMudam(previa.telas).length === 0 && <><span className="at-pos__previa-nota">Este pedido não muda nenhuma tela: é só por dentro do sistema. Por isso não tem “como está × como vai ficar”.</span>{decisao}</>}
-            {!previa.real && telasQueMudam(previa.telas).map((t, i) => <ParPrevia key={`${t.id}-${previa.versao}`} tela={t} abrirSozinha={i === 0} acoes={decisao} />)}
+            {telasDaPrevia.length === 0 && <><span className="at-pos__previa-nota">Este pedido não muda nenhuma tela: é só por dentro do sistema. Por isso não tem “como está × como vai ficar”.</span></>}
+            {vendoTelas && telasDaPrevia.length > 0 && (
+              <CarrosselTelas key={previa.versao} pedido={explicado.plano.titulo || explicado.pedido.texto || 'Mudança pelo print'} previa={previa} decisoes={decisoes}
+                onDecidir={async (tela, d, quer) => setDecisoes((x) => ({ ...x, [tela]: d === 'aprovada' ? { d } : { d, quer: quer ?? '' } }))}
+                onConcluir={async (acao) => {
+                  setVendoTelas(false)
+                  if (acao === 'construir') return aprovar()
+                  void desenhar(explicado.pedido, explicado.plano, telasDaPrevia.flatMap((t) => { const d = decisoes[t.id]; return d?.d === 'ajustar' ? [`Na tela "${t.nome}": ${d.quer}`] : d ? [`A tela "${t.nome}" está aprovada: não mude nada nela.`] : [] }).join('\n'))
+                }}
+                onFechar={() => setVendoTelas(false)} />
+            )}
             {ajustandoDesenho ? (
               <div className="at-pos__previa-ajuste">
                 <label htmlFor="ajusteDesenho">{previa.real ? 'O que mudar em como vai ficar' : 'O que mudar no desenho'}</label>
@@ -530,7 +545,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
                 </div>
               </div>
             ) : decisao}
-            <span className="at-pos__previa-nota">{previa.real ? 'São prints do seu sistema de verdade: à esquerda como está hoje, à direita como vai ficar. Nada mudou no seu sistema ainda.' : 'Ao construir, este desenho passa a fazer parte do protótipo da obra. Desistir volta o protótipo como estava.'}</span>
+            <span className="at-pos__previa-nota">{previa.real ? '“Hoje” é a foto do seu sistema de verdade. “Como vai ficar” é desenho: nada mudou no seu sistema ainda.' : 'Ao construir, este desenho passa a fazer parte do protótipo da obra. Desistir volta o protótipo como estava.'}</span>
           </section>
         )}
         {pendente && !previa && (

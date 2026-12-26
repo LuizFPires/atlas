@@ -37,7 +37,8 @@ import type { PonteOcorrencias } from './ponte-ocorrencia'
 import type { PonteTravas } from './ponte-travas'
 import type { TravaObra } from './travas'
 import { type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
-import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PonteLicenca, type PontePosObra, type PreviaPosObra, type StatusPedido, type EstadoItemLista, imagemDaPrevia } from './ponte-posobra'
+import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PonteLicenca, type PontePosObra, type DecisaoTela, type PreviaPosObra, type StatusPedido, type EstadoItemLista } from './ponte-posobra'
+import { quandoTirada, telasParaVer } from './telas-para-ver'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
@@ -157,6 +158,27 @@ export interface NoArCelular {
   /** Luiz, 11/12/2026: o colocar no ar está sendo feito pela nuvem do GitHub (o servidor marca). */
   nuvem?: boolean
 }
+export interface VisorTelas { telas: { id: string; nome: string; tipo: 'existe' | 'nova' | 'conversa' | 'desenho'; muda: string; quando: string; decisao?: DecisaoTela; naoSaiu?: boolean }[]; amostra: boolean; faltaram: string[] }
+export function visorTelas(pv: PreviaPosObra, decisoes: Record<string, DecisaoTela> = {}): VisorTelas {
+  return { telas: telasParaVer(pv).slice(0, 40).map((t) => ({ id: t.id, nome: t.nome.slice(0, 60), tipo: t.tipo, muda: t.muda.slice(0, 300), quando: quandoTirada(t.tiradaEm), ...(decisoes[t.id] ? { decisao: decisoes[t.id] } : {}), ...(t.naoSaiu ? { naoSaiu: true } : {}) })), amostra: pv.real?.amostra === true, faltaram: (pv.real?.faltaram ?? []).slice(0, 8) }
+}
+/** O print em tamanho de celular (a internet do celular agradece). Sem desenho de imagem aqui (testes): vai como está. */
+async function encolherPrint(src: string, largura: number): Promise<string> {
+  try {
+    const bmp = new Image()
+    if (typeof bmp.decode !== 'function') return src
+    bmp.src = src
+    await bmp.decode()
+    const w = Math.min(largura, bmp.width)
+    const c = document.createElement('canvas')
+    c.width = w; c.height = Math.round((bmp.height * w) / bmp.width)
+    const g = c.getContext('2d')
+    if (!g) return src
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height)
+    const out = c.toDataURL('image/jpeg', 0.82)
+    return out.startsWith('data:image/jpeg') && out.length < src.length ? out : src
+  } catch { return src }
+}
 export interface MudancaCelular {
   /** O que o Atlas entendeu do último pedido feito pelo celular, esperando o OK. */
   plano: { entendi: string; passos: string[]; minutos: number; bloqueado: string | null } | null
@@ -164,13 +186,15 @@ export interface MudancaCelular {
   /** O print de "como ficou" desta mudança (id) já está no visor do celular (03/12/2026). */
   comoFicou?: string
   /** O desenho de como vai ficar (Luiz, 01/12/2026): o número do desenho e as telas que mudam. O documento vai pelo projeto (telas_token). */
-  previa?: { desenho: number; telas: string[]; real?: boolean; resumo?: string } | null
+  previa?: { desenho: number; telas: string[]; real?: boolean; resumo?: string; visor?: VisorTelas } | null
   /** Luiz (09/12/2026): pedido guardado que o Claude não terminou de ler (o Atlas fechou, deu erro): "Continuar de onde parou". */
   guardado?: { texto: string; criadoEm: string } | null
   /** Lista de pedidos (Luiz, 10/12/2026): cada pedido com o andamento; o desenho de um deles vai para o visor ("Ver"). */
-  lista?: { id: string; titulo: string; texto: string; arquivos?: string[]; estado: EstadoItemLista; desde: string; ajustes: number }[]
+  lista?: { id: string; titulo: string; texto: string; arquivos?: string[]; estado: EstadoItemLista; desde: string; ajustes: number; andamento?: { txt: string; pct: number } }[]
   /** O pedido da lista cujo desenho está no visor agora. */
   listaNoVisor?: string
+  /** As telas desse pedido, para aprovar uma por uma (Luiz, 26/12/2026). O documento tem <id>-hoje e <id>-depois. */
+  visor?: VisorTelas
 }
 
 /** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
@@ -807,13 +831,23 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
             if (etapa === 'lista_ver') {
               const v = await po.verPedido(o.pasta, id)
               if (!v.previa) throw new ErroLeigo('Este pedido ainda não tem desenho. Ele aparece aqui assim que o Atlas terminar.')
-              const telas: TelaDesenhada[] = v.previa.real ? telasDoPrint(v.previa) : v.previa.telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho, html: t.depois }))
+              const telas = await telasDoVisor(v.previa)
               const doc = telas.length ? montarNavegavel(telas, telas[telas.length - 1].id) : null
               if (!doc || doc.length > MAX_DOC_CELULAR) throw new ErroLeigo('O desenho deste pedido ficou grande demais para o celular. Veja no computador.')
               await canal.projeto(ped.obra_id, vazio(o.nome, 'construindo', { progresso: { feitas: telas.length, total: telas.length, atual: '', telas: telas.map((t) => ({ nome: t.nome.slice(0, 60), pronta: true })) } }), doc)
               listaNoVisor.set(ped.obra_id, id)
+              visorDaLista.set(ped.obra_id, { visor: visorTelas(v.previa, v.decisoes), desde: v.desde })
             } else if (etapa === 'lista_aprovar') await po.aprovarPedido(o.pasta, id)
             else if (etapa === 'lista_ajustar') await po.ajustarPedido(o.pasta, id, String(ped.dados.texto ?? '').slice(0, 1000))
+            else if (etapa === 'lista_decidir') {
+              // Aprovar tela por tela, pelo celular (Luiz, 26/12/2026): todas as decisões de uma vez.
+              if (!po.decidirTela) throw new ErroLeigo(ATUALIZE)
+              const ds = Array.isArray(ped.dados.telas) ? ped.dados.telas as { tela?: unknown; d?: unknown; quer?: unknown }[] : []
+              for (const x of ds) await po.decidirTela(o.pasta, id, String(x.tela ?? ''), x.d === 'aprovada' ? 'aprovada' : 'ajustar', String(x.quer ?? '').slice(0, 1000))
+              if (ds.some((x) => x.d !== 'aprovada')) await po.ajustarPedido(o.pasta, id, '')
+              else await po.aprovarPedido(o.pasta, id)
+              listaNoVisor.delete(ped.obra_id); visorDaLista.delete(ped.obra_id)
+            }
             else if (etapa === 'lista_tirar') await po.tirarPedido(o.pasta, id)
             else if (etapa === 'lista_implementar') {
               if (!p.licenca) throw new ErroLeigo(ATUALIZE)
@@ -1006,12 +1040,18 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     return noArParaCelular(est, { novidade, sugestao, aviso })
   }
   /** Prévia REAL (02/12/2026): os dois prints viram duas "telas" do mesmo visor (abre no como vai ficar; um toque troca). */
-  function telasDoPrint(pv: PreviaPosObra): TelaDesenhada[] {
-    const r = pv.real!
-    const aparelho = r.celular ? 'celular' as const : 'computador' as const
-    const tela = (id: string, titulo: string, img: string | null, outra: string, rotuloOutra: string) => ({ id, nome: titulo, aparelho,
-      html: `<style>:host{display:block}div{font:16px/1.5 system-ui,sans-serif;background:#F4F5F0;color:#1B1E22;padding:14px;display:flex;flex-direction:column;gap:10px}b{font-size:13px;letter-spacing:.08em}img{width:100%;height:auto;border-radius:10px;border:1px solid #ccc;background:#fff}a{align-self:flex-start;padding:10px 14px;border-radius:12px;background:#1B1E22;color:#fff;text-decoration:none;font-weight:600}</style><div><b>${titulo.toUpperCase()}</b>${img ? `<img src="${img}" alt="${titulo}">` : '<span>Não consegui mostrar este print.</span>'}<a href="#tela-${outra}">${rotuloOutra}</a></div>` })
-    return [tela('como-esta', 'Como está hoje', imagemDaPrevia(r.antes), 'como-vai-ficar', 'Ver como vai ficar'), tela('como-vai-ficar', 'Como vai ficar', imagemDaPrevia(r.depois), 'como-esta', 'Ver como está hoje')]
+  /** As telas para o visor do celular: <id>-hoje (só com foto ou desenho anterior) e <id>-depois. O celular mostra uma por vez. */
+  async function telasDoVisor(pv: PreviaPosObra): Promise<TelaDesenhada[]> {
+    const out: TelaDesenhada[] = []
+    for (const t of telasParaVer(pv)) {
+      for (const [lado, q] of [['hoje', t.antes], ['depois', t.depois]] as const) {
+        if (!q) continue
+        const src = 'img' in q ? await encolherPrint(q.img, t.aparelho === 'celular' ? 780 : 1000) : null
+        const html = src ? `<style>:host{display:block}img{display:block;width:100%;height:auto}</style><img alt="${lado === 'hoje' ? 'Hoje' : 'Como vai ficar'}" src="${src}">` : (pv.telas.find((x) => x.id === t.id)?.[lado === 'hoje' ? 'antes' : 'depois'] ?? '')
+        out.push({ id: `${t.id}-${lado}`, nome: t.nome, aparelho: t.aparelho, html })
+      }
+    }
+    return out
   }
   /** Desenha (ou redesenha com o ajuste) e publica o desenho para o celular abrir (o mesmo visor das telas do protótipo). */
   async function desenharPrevia(obraId: string, o: ObraLigada, ajuste?: string) {
@@ -1019,12 +1059,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     if (!pl || !p.posobra?.previa) return
     const pv = await p.posobra.previa(o.pasta, pl.pedido, pl.plano, ajuste)
     planos.set(obraId, { ...pl, previa: pv, desenho: (pl.desenho ?? 0) + 1 })
-    const telas: TelaDesenhada[] = pv.real ? telasDoPrint(pv) : pv.telas.map((t) => ({ id: t.id, nome: t.nome, aparelho: t.aparelho, html: t.depois }))
+    const telas = await telasDoVisor(pv)
     const doc = telas.length ? montarNavegavel(telas, telas[telas.length - 1].id) : null
     await canal.projeto(obraId, vazio(o.nome, 'construindo', { progresso: { feitas: telas.length, total: telas.length, atual: '', telas: telas.map((t) => ({ nome: t.nome.slice(0, 60), pronta: true })) } }), doc && doc.length <= MAX_DOC_CELULAR ? doc : undefined).catch(() => {})
   }
   const printNoVisor = new Map<string, string>()
   const listaNoVisor = new Map<string, string>()
+  const visorDaLista = new Map<string, { visor: VisorTelas; desde: string }>()
   /** Luiz (09/12/2026): o que só estava na memória volta do pedido guardado no disco (o Atlas foi reaberto). */
   const fezAgora = new Map<string, number>()
   async function planoGuardado(id: string, pasta: string): Promise<{ pl: PlanoNaMemoria | undefined; guardado: PedidoGuardado | null }> {
@@ -1043,14 +1084,17 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   async function mudancaDaObra(id: string, pasta: string): Promise<MudancaCelular> {
     const h = await p.posobra!.historico(pasta).catch(() => [])
     const { pl, guardado } = await planoGuardado(id, pasta)
+    const itens = p.posobra!.listaPedidos ? await p.posobra!.listaPedidos(pasta).catch(() => null) : null
+    // O desenho mudou (ou o pedido saiu da lista) depois que as telas foram para o celular: aquelas não valem mais.
+    if (itens && visorDaLista.has(id) && itens.find((x) => x.id === listaNoVisor.get(id))?.desde !== visorDaLista.get(id)!.desde) { visorDaLista.delete(id); listaNoVisor.delete(id) }
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
-      previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: pl.previa.real ? ['Como está hoje', 'Como vai ficar'] : pl.previa.telas.map((t) => t.nome.slice(0, 60)).slice(0, 8), ...(pl.previa.real ? { real: true, resumo: pl.previa.real.resumo.slice(0, 300) } : {}) } : null,
+      previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: telasParaVer(pl.previa).map((t) => t.nome.slice(0, 60)).slice(0, 8), visor: visorTelas(pl.previa), ...(pl.previa.real ? { real: true, resumo: pl.previa.real.resumo.slice(0, 300) } : {}) } : null,
       pedidos: h.filter((q) => q.status !== 'cancelada' && q.status !== 'descartada').slice(0, 8).map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
       ...(guardado ? { guardado: { texto: guardado.pedido.texto.slice(0, 600), criadoEm: guardado.criadoEm } } : {}),
-      ...(p.posobra!.listaPedidos ? { lista: (await p.posobra!.listaPedidos(pasta).catch(() => [])).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length })) } : {}),
-      ...(listaNoVisor.has(id) ? { listaNoVisor: listaNoVisor.get(id)! } : {}),
+      ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.andamento ? { andamento: x.andamento } : {}) })) } : {}),
+      ...(listaNoVisor.has(id) ? { listaNoVisor: listaNoVisor.get(id)!, ...(visorDaLista.has(id) ? { visor: visorDaLista.get(id)!.visor } : {}) } : {}),
     }
   }
   /** Obra começada no computador, com telas e sem construção: o celular aprova, batiza e manda construir também. */

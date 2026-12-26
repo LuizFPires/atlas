@@ -58,8 +58,12 @@ export interface PlanoPosObra {
 export interface TelaPrevia { id: string; nome: string; aparelho: 'celular' | 'computador'; antes: string | null; depois: string }
 /** A prévia desenhada (Luiz, 01/12/2026): `base` = versão da planta antes; `versao` = a desenhada. */
 /** Prévia REAL (Luiz, 02/12/2026): prints do sistema no ar como está e com a mudança (imagens PNG em data URL). */
-export interface PreviaReal { antes: string; depois: string; resumo: string; endereco: string; celular: boolean; pasta: string }
-export interface PreviaPosObra { base: number; versao: number; telas: TelaPrevia[]; real?: PreviaReal }
+/** Tela por tela (Luiz, 26/12/2026 09h00). `antes`: a foto de hoje (null = tela nova ou conversa, que não têm foto). */
+export interface FotoTela { id: string; nome: string; tipo: 'existe' | 'nova' | 'conversa'; aparelho: 'celular' | 'computador'; muda: string; tiradaEm: string; antes: string | null; depois: string; /** O desenho novo não saiu: este é o anterior. */ naoSaiu?: boolean }
+export interface PreviaReal { telas: FotoTela[]; /** Telas que mudam e o Atlas não conseguiu fotografar. */ faltaram: string[]; /** Fotografado com os registros de exemplo. */ amostra: boolean; resumo: string; endereco: string; pasta: string }
+export type MotivoSemFoto = 'sem-sistema' | 'sem-navegador' | 'nao-fotografou'
+export type DecisaoTela = { d: 'aprovada' } | { d: 'ajustar'; quer: string }
+export interface PreviaPosObra { base: number; versao: number; telas: TelaPrevia[]; real?: PreviaReal; /** Por que o quadro da esquerda é desenho, e não foto. */ semFoto?: string }
 /** Só imagem PNG embutida passa para a tela (nunca um endereço de fora). */
 export const imagemDaPrevia = (s: unknown): string | null => (typeof s === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s) ? s : null)
 
@@ -165,14 +169,17 @@ export interface PontePosObra {
   adicionarPedido?(pasta: string, pedido: PedidoPosObra): Promise<ItemLista>
   verPedido?(pasta: string, id: string): Promise<ItemListaComPrevia>
   aprovarPedido?(pasta: string, id: string): Promise<ItemLista>
+  /** "Aprovar esta tela" / "Quero diferente" (null: volta a decidir). Devolve as decisões que valem. */
+  decidirTela?(pasta: string, id: string, tela: string, decisao: 'aprovada' | 'ajustar' | null, quer?: string): Promise<{ decisoes: Record<string, DecisaoTela> }>
+  /** Sem texto: redesenha só as telas em "Quero diferente". */
   ajustarPedido?(pasta: string, id: string, texto: string): Promise<ItemLista>
   tirarPedido?(pasta: string, id: string): Promise<{ ok: true }>
   implementarAprovados?(pasta: string): Promise<{ implementados: number }>
 }
 
 export type EstadoItemLista = 'fila' | 'desenhando' | 'pronto' | 'aprovado' | 'bloqueado' | 'erro'
-export interface ItemLista { id: string; texto: string; /** Arquivos que foram junto do pedido (só os nomes). */ arquivos?: string[]; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; temPrevia: boolean; entendi?: string; passos?: string[] }
-export interface ItemListaComPrevia extends ItemLista { previa: PreviaPosObra | null }
+export interface ItemLista { id: string; texto: string; /** Arquivos que foram junto do pedido (só os nomes). */ arquivos?: string[]; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; /** Desenhando: o que o Atlas está fazendo e o % de verdade. */ andamento?: { txt: string; pct: number }; temPrevia: boolean; entendi?: string; passos?: string[] }
+export interface ItemListaComPrevia extends ItemLista { previa: PreviaPosObra | null; decisoes?: Record<string, DecisaoTela> }
 
 export interface PedidoGuardado { pedido: PedidoPosObra; etapa: 'recebido' | 'entendido'; plano?: PlanoPosObra; criadoEm: string }
 
@@ -313,7 +320,7 @@ export interface PosObraFixture extends PontePosObra { readonly executados: Pedi
 
 /** Fixture sem a lista de pedidos (10/12/2026): para os testes do caminho "o Claude explica e você dá o OK". */
 export function semListaFixture<T extends object>(p: T): T {
-  for (const k of ['listaPedidos', 'adicionarPedido', 'verPedido', 'aprovarPedido', 'ajustarPedido', 'tirarPedido', 'implementarAprovados']) delete (p as Record<string, unknown>)[k]
+  for (const k of ['listaPedidos', 'adicionarPedido', 'verPedido', 'aprovarPedido', 'decidirTela', 'ajustarPedido', 'tirarPedido', 'implementarAprovados']) delete (p as Record<string, unknown>)[k]
   return p
 }
 
@@ -325,6 +332,7 @@ export function criarPosObraFixture(): PosObraFixture {
   // Lista (fixture): cada leitura anda um passo (fila → desenhando → pronto), um pedido por vez, como o Atlas de verdade.
   let itens: (ItemLista & { pedido: PedidoPosObra })[] = []
   let nItem = 0
+  const decididas: Record<string, Record<string, DecisaoTela>> = {}
   const paraTela = (x: ItemLista & { pedido: PedidoPosObra }): ItemLista => {
     const it: ItemLista & { pedido?: PedidoPosObra } = { ...x, ajustes: [...x.ajustes] }
     delete it.pedido
@@ -351,10 +359,19 @@ export function criarPosObraFixture(): PosObraFixture {
     async verPedido(_pasta, id) {
       const it = achar(id)
       const previa: PreviaPosObra | null = it.temPrevia ? { base: 1, versao: 2, telas: [{ id: 'fotos', nome: 'Fotos do serviço', aparelho: 'celular', antes: TELA_ANTES, depois: telaDepois(it.ajustes.at(-1) ?? it.texto) }] } : null
-      return { ...paraTela(it), previa }
+      return { ...paraTela(it), previa, decisoes: { ...(decididas[id] ?? {}) } }
+    },
+    async decidirTela(_pasta, id, tela, decisao, quer) {
+      achar(id)
+      const d = { ...(decididas[id] ?? {}) }
+      delete d[tela]
+      if (decisao === 'aprovada') d[tela] = { d: 'aprovada' }
+      if (decisao === 'ajustar') { if (!textoDaObra(quer ?? '', 10)) throw new Error('pedido-vazio'); d[tela] = { d: 'ajustar', quer: textoDaObra(quer!, 300) } }
+      decididas[id] = d
+      return { decisoes: { ...d } }
     },
     async aprovarPedido(_pasta, id) { const it = achar(id); if (it.estado !== 'pronto' && it.estado !== 'aprovado') throw new Error('nao-esta-pronto'); it.estado = 'aprovado'; return paraTela(it) },
-    async ajustarPedido(_pasta, id, texto) { const it = achar(id); if (!textoDaObra(texto, 10)) throw new Error('pedido-vazio'); it.ajustes.push(textoDaObra(texto, 300)); it.estado = 'fila'; return paraTela(it) },
+    async ajustarPedido(_pasta, id, texto) { const it = achar(id); const t = textoDaObra(texto, 300) || Object.values(decididas[id] ?? {}).flatMap((x) => (x.d === 'ajustar' ? [x.quer] : [])).join(' '); if (!t) throw new Error('pedido-vazio'); delete decididas[id]; it.ajustes.push(t); it.estado = 'fila'; return paraTela(it) },
     async tirarPedido(_pasta, id) { itens = itens.filter((x) => x.id !== id); return { ok: true } },
     async implementarAprovados() {
       const aprov = itens.filter((x) => x.estado === 'aprovado')

@@ -255,6 +255,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'sem-endereco': { houve: 'O seu sistema ainda não tem endereço na internet, então o aviso de pagamento não tem para onde ir.', fazer: 'Coloque o sistema no ar e tente de novo.' },
   'lista-cheia': { houve: 'A lista de pedidos chegou a 30.', fazer: 'Implemente os aprovados ou tire da lista os que não quer mais, e peça de novo.' },
   'nada-aprovado': { houve: 'Nenhum pedido da lista foi aprovado ainda.', fazer: 'Abra um pedido pronto, confira como vai ficar e toque em Aprovar.' },
+  'fotos-nao-montou': { houve: 'Não consegui montar a cópia do sistema para fotografar as telas.', fazer: 'O Atlas usa o endereço no ar ou o desenho, e avisa na tela. Você não precisa fazer nada.' },
+  'falta-decidir': { houve: 'Você pediu uma tela diferente neste pedido.', fazer: 'Toque em "Redesenhar" para o Atlas refazer essa tela, ou aprove a tela como está.' },
   'nao-esta-pronto': { houve: 'Este pedido ainda está sendo desenhado.', fazer: 'Espere ficar "Pronto para você ver" e tente de novo.' },
   'desenhando': { houve: 'O Atlas está desenhando este pedido agora.', fazer: 'Espere terminar (uns minutos) para tirar da lista.' },
   'gateway-aviso': { houve: 'Não consegui cadastrar o aviso de pagamento na sua conta do gateway.', fazer: 'Confira se a chave está inteira e se é a do modo certo, e tente de novo.' },

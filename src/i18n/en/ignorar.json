@@ -1011,5 +1011,6 @@
 "Sell 1 system to other businesses",
 "Idea test with up to 500 people",
 "Everything in Team",
-"Sell without limits, at home and abroad"
+"Sell without limits, at home and abroad",
+  "<style>:host{display:block}img{display:block;width:100%;height:auto}</style><img alt=\"{0}\" src=\"{1}\">"
 ]
