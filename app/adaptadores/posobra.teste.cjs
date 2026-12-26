@@ -1068,3 +1068,21 @@ test('mudança construída que só dá para testar publicada: "publicar", não �
   h = await p.historico('obra')
   assert.notEqual(h[1].andamento, 'publicar')
 })
+
+// Luiz (26/12/2026 20h20, FIO): o Atlas construía a "Revisão do painel" (M18) e a tela dizia que ela era "1ª da fila" e que a anterior
+// estava "Testando agora". A que está sendo feita é a que a própria construção anotou no roteiro.
+test('qual pedido está sendo feito agora: o que a construção anotou, não o primeiro da lista', async () => {
+  const { p, raiz, terminar } = montar()
+  await p.executar('obra', PEDIDO, PLANO)
+  await p.executar('obra', { ...PEDIDO, texto: 'Outra mudança' }, PLANO)
+  terminar({ estado: 'parou', motivo: 'precisa-voce', fimEm: '2026-11-12T09:59:30Z' })
+  assert.equal(await p.aplicarFila('obra'), true)
+  const n = [...plan(raiz).matchAll(/^## Milestone (\d+) — Pós-obra/gm)].map((m) => m[1])
+  const qual = async () => (await p.historico('obra')).find((x) => x.fila === 'agora').id
+  assert.equal(await qual(), 'p001')
+  fs.mkdirSync(path.join(raiz, 'obra', '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'roteiro.json'), JSON.stringify({ milestone: `M${n[1]}` }))
+  assert.equal(await qual(), 'p002')
+  fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'roteiro.json'), JSON.stringify({ milestone: 'M99' }))
+  assert.equal(await qual(), 'p001', 'roteiro de etapa que não é pedido vivo não vale')
+})

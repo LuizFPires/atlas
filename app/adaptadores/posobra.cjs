@@ -430,6 +430,18 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   const idAtual = (pasta, lista, plan) => {
     const vivos = lista.filter((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone) && !esperaPublicar(pasta, plan, h.milestone))
     vivos.sort((a, b) => Number(a.milestone) - Number(b.milestone))
+    // Luiz (26/12/2026 20h20, FIO): com a construção rodando, quem manda é a etapa que ela anotou (ela pula a que espera o dono).
+    if (construcao.linha.rodando(pasta)) {
+      for (const r of [['.atlas'], ['.codex'], ['.claude']]) {
+        let j = null
+        try { j = lerJson(caminhoSeguro(raiz, pasta, ...r, 'roteiro.json')) } catch { j = null }
+        if (!j || typeof j !== 'object') continue
+        const n = Number((/^M?(\d+)$/i.exec(String(j.milestone ?? '').trim()) || [])[1])
+        const h = vivos.find((x) => Number(x.milestone) === n)
+        if (h) return h.id
+        break
+      }
+    }
     return vivos.length ? vivos[0].id : null
   }
   function lerHistorico(pasta) {

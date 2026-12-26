@@ -536,6 +536,9 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
   const [deslizado, setDeslizado] = useState<string | null>(null)
   const [confirmarTirar, setConfirmarTirar] = useState<string | null>(null)
   // Já pediu para tirar: com o notebook desligado, o pedido só some quando ele ligar. O cartão mostra isso na hora.
+  const [cancelando, setCancelando] = useState<string[]>([]) // Luiz (26/12/2026 20h20): o toque em Cancelar aparece no cartão na hora
+  // O computador faz em segundos. Passou de 1 minuto e o pedido continua aqui: não deu; o botão volta para tentar de novo.
+  useEffect(() => { if (!cancelando.length || !ligado) return; const t = setTimeout(() => setCancelando([]), 60_000); return () => clearTimeout(t) }, [cancelando, ligado])
   const [tirados, setTirados] = useState<string[]>([])
   const arrasto = useRef<{ id: string; x: number; moveu: boolean } | null>(null)
   const ignorarToque = useRef(false)
@@ -752,8 +755,9 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
             <div key={p.id} className="cel-mud__fazendo">
               <div className="cel-mud__fazendo-topo">
                 <span className="cel-mud__item-txt"><b>{tituloDaMudanca(p)}</b><span className="cel-mud__meta">{etiqueta(p)}</span></span>
-                {p.podeCancelar && <button type="button" className="cel-mud__mini" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.')}>Cancelar</button>}
+                {p.podeCancelar && !cancelando.includes(p.id) && <button type="button" className="cel-mud__mini" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.').then((ok) => { if (ok) setCancelando((x) => [...x, p.id]) })}>Cancelar</button>}
               </div>
+              {cancelando.includes(p.id) && <small className="cel-mud__travou" role="status">{ligado ? 'Cancelando… some daqui em alguns segundos.' : 'Cancelamento pedido. Acontece quando o notebook ligar.'}</small>}
               {p.fila === 'agora' && typeof p.pct === 'number'
                 ? <><div className={`cel-mud__barra${paradaPorVoce ? ' cel-mud__barra--parada' : ''}`} aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>{paradaPorVoce ? `Parada · ${p.pct}% · espera você na aba Obra` : `${p.etapa === 'testando' ? 'Testando agora' : 'Construindo agora'} · ${p.pct}%${p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}`}</small></>
                 : p.andamento === 'teste' || p.andamento === 'publicar' ? null : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: ${!ligado ? 'começa quando o notebook ligar' : `começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}`}` : paradaPorVoce ? 'Parada · espera você na aba Obra' : 'Sendo feita agora'}</small>}

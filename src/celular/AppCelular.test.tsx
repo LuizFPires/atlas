@@ -863,6 +863,9 @@ describe('tudo pelo celular', () => {
     expect(within(mud).queryByText(/Pedido feito na Ajuda do Atlas/)).not.toBeInTheDocument()
     await userEvent.click(within(fazendo).getByRole('button', { name: 'Cancelar' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'cancelar', id: 'p5' } })
+    // Luiz (26/12/2026 20h20): depois do toque o cartão ficava igual, com o botão, e parecia que não tinha cancelado.
+    expect(await within(fazendo).findByText('Cancelando… some daqui em alguns segundos.')).toBeInTheDocument()
+    expect(within(fazendo).queryByRole('button', { name: 'Cancelar' })).toBeNull()
     const prontas = within(mud).getByRole('group', { name: 'Publicar 2 mudanças' })
     expect(within(prontas).getByText('Pelo print')).toBeInTheDocument()
     expect(within(prontas).queryByRole('button', { name: 'Descartar' })).not.toBeInTheDocument()
