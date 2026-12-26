@@ -696,6 +696,24 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_implementar' } })
   })
 
+  // Luiz (26/12/2026 06h00, FIO): "Está assim desde ontem 'desenhando' e nada aconteceu". O notebook estava desligado desde as
+  // 21h42: quem desenha e constrói é ele. Com o notebook desligado, o celular diz isso em vez de "Desenhando" e de hora de começar.
+  test('notebook desligado: a lista e a fila dizem que esperam o notebook ligar, sem "Desenhando" nem hora velha', async () => {
+    const lista = [{ id: 'l-000000000b', titulo: 'Mudança', texto: 'Revisão de UX', estado: 'desenhando' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }]
+    const pedidos = [{ id: 'p011', nome: 'FIO volta a responder', status: 'em-andamento' as const, fila: 'fila' as const, posicao: 5, comecaEm: '2026-12-26T02:30:00.000Z', podeCancelar: true, podeDescartar: false }]
+    const api = criarApiCelularFixture({ ligado: false, notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos, lista } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = await screen.findByRole('region', { name: 'Mudanças' })
+    expect(within(mud).queryByText('Desenhando')).toBeNull()
+    expect(within(within(mud).getByRole('list', { name: 'Seus pedidos' })).getByText('Espera o notebook ligar')).toBeInTheDocument()
+    expect(within(mud).getByText(/O notebook está desligado: quem desenha e constrói é ele/)).toBeInTheDocument()
+    expect(within(mud).getByText(/5ª da fila: começa quando o notebook ligar/)).toBeInTheDocument()
+    expect(within(mud).queryByText(/por volta das/)).toBeNull()
+  })
+
   // Luiz (01/12/2026): o desenho de como vai ficar e o "Não ficou assim" também pelo celular.
   test('mudança com desenho: ajustar o desenho, desistir, pode construir; e "Não ficou assim" na que está para conferir', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }

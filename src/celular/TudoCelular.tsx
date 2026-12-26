@@ -579,11 +579,13 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
         <div className="cel-mud__grupo" role="group" aria-label="Lista de pedidos">
           <span className="cel-rotulo">Seus pedidos · {lista.length}</span>
           <span className="cel-sub">O Atlas prepara como vai ficar, um pedido por vez. Nada muda no sistema antes de você aprovar e tocar em Implementar.</span>
+          {/* Luiz (26/12/2026, FIO): "desenhando" desde a véspera com o notebook desligado. Quem desenha é o notebook: dizer isso. */}
+          {!ligado && lista.some((it) => it.estado === 'desenhando' || it.estado === 'fila') && <span className="cel-sub" role="status">O notebook está desligado: quem desenha e constrói é ele. Os pedidos continuam sozinhos quando ele ligar com o Atlas aberto.</span>}
           <ul className="cel-lista" aria-label="Seus pedidos">
             {lista.map((it) => (
               <li key={it.id}>
                 <button type="button" className="cel-mud__item" aria-expanded={itemAberto === it.id} onClick={() => { setItemAberto(itemAberto === it.id ? null : it.id); setAjusteItem(''); setVisorItem(null) }}>
-                  <span className="cel-mud__item-txt"><b>{it.titulo}</b><span className="cel-mud__meta"><small className={`cel-lp__chip cel-lp__chip--${it.estado}`}>{ROTULO_LISTA[it.estado]}</small></span></span>
+                  <span className="cel-mud__item-txt"><b>{it.titulo}</b><span className="cel-mud__meta"><small className={`cel-lp__chip cel-lp__chip--${it.estado}`}>{!ligado && (it.estado === 'desenhando' || it.estado === 'fila') ? 'Espera o notebook ligar' : ROTULO_LISTA[it.estado]}</small></span></span>
                 </button>
                 {itemAberto === it.id && (
                   <div className="cel-mud__lista-det">
@@ -619,7 +621,7 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
               </div>
               {p.fila === 'agora' && typeof p.pct === 'number'
                 ? <><div className={`cel-mud__barra${paradaPorVoce ? ' cel-mud__barra--parada' : ''}`} aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>{paradaPorVoce ? `Parada · ${p.pct}% · espera você na aba Obra` : `Sendo feita agora · ${p.pct}%${p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}`}</small></>
-                : p.andamento === 'teste' ? null : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}` : paradaPorVoce ? 'Parada · espera você na aba Obra' : 'Sendo feita agora'}</small>}
+                : p.andamento === 'teste' ? null : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: ${!ligado ? 'começa quando o notebook ligar' : `começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}`}` : paradaPorVoce ? 'Parada · espera você na aba Obra' : 'Sendo feita agora'}</small>}
               {p.andamento && !(paradaPorVoce && p.fila === 'agora') && <small className="cel-mud__travou">{TEXTO_ANDAMENTO[p.andamento]}</small>}
               {repetido(p) && <small className="cel-mud__travou">Repetido: é igual a outro pedido da lista. Pode cancelar este.</small>}
             </div>
