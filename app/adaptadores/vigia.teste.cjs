@@ -605,3 +605,11 @@ test('pergunta longa: o cartão recebe o começo e a pergunta inteira, sem as li
   assert.match(e.falaToda, /A senha entre a Omni e o FIO precisa ser trocada\.$/)
   assert.equal(e.opcoes[0].explica.length, 380)
 })
+
+test('o aviso recebe também o que a obra pede (não só "falta uma coisa")', async () => {
+  const m = montar(); const avisos = []
+  const v = criarVigia({ raiz: m.raiz, construcao: m.construcao, garantirKit: async () => {}, listar: async () => ['obra'], agora: () => new Date(Date.UTC(2026, 10, 24, 9, 0)), aoPrecisar: (...a) => avisos.push(a) })
+  m.parou('precisa-voce', 'Ligue o GitHub na tela de contas.')
+  await v.rodada()
+  assert.equal(avisos[0][0], 'obra'); assert.match(avisos[0][2], /Ligue o GitHub/)
+})

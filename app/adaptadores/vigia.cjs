@@ -131,7 +131,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
   const ler = (pasta) => { try { const v = lerJson(arq(pasta)); return v && typeof v === 'object' ? v : null } catch { return null } }
   const gravar = (pasta, v) => {
     try { gravarAtomico(arq(pasta), JSON.stringify(v) + '\n') } catch { /* sem registro: tenta na próxima */ }
-    if (v.situacao === 'precisa-voce') { try { aoPrecisar(pasta, v.motivo) } catch { /* aviso é extra */ } }
+    if (v.situacao === 'precisa-voce') { try { aoPrecisar(pasta, v.motivo, v.fala) } catch { /* aviso é extra */ } }
     if (v.situacao === 'precisa-voce' && Number(v.tentativa) > 0) {
       anotar(pasta, 'defeito', `O Atlas tentou ${v.tentativa} vezes e não conseguiu continuar sozinho. ${v.motivo || ''}`)
       // M41 (O4): as 10 conferências, uma vez, guardadas junto (sem avisar de novo).

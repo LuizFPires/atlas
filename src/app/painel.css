@@ -401,3 +401,5 @@
 /* Luiz (26/12/2026): a pergunta inteira, sem encher o cartão */
 .at-pn__ler { display: block; margin-top: 6px; padding: 0; border: 0; background: none; color: inherit; font: 600 13px var(--font-text); text-decoration: underline; cursor: pointer; }
 .at-pn__palco-base .at-pn__vigia-fala:has(.at-pn__ler) { max-height: 40vh; overflow: auto; }
+/* Luiz (26/12/2026): chegou pelo aviso do computador: a borda acende por um instante no que precisa de você */
+.at-pn__faixa--chegou, .at-trava.at-pn__faixa--chegou { outline: 3px solid var(--lime); outline-offset: 4px; }

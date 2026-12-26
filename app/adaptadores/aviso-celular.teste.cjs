@@ -2,7 +2,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { criarAvisoCelular, textoDoAviso } = require('./aviso-celular.cjs')
+const { criarAvisoCelular, textoDoAviso, criarAvisoDaObra } = require('./aviso-celular.cjs')
 
 const cofre = (g) => ({ ler: async () => (g ? JSON.stringify(g) : null) })
 
@@ -24,8 +24,8 @@ test('os textos dos avisos (cota voltou, parou, pronta) são de leigo e levam o 
   assert.deepEqual(textoDoAviso('voltou', 'Barbearia'), { titulo: 'A obra voltou a trabalhar', texto: 'A cota do Claude renovou e a obra Barbearia voltou a trabalhar sozinha.' })
   // Luiz, 09/12/2026 (opção C): quem avisa é o Claude, já dizendo que sabe resolver.
   const p = textoDoAviso('parou', 'Barbearia', 'Sem internet.')
-  assert.equal(p.titulo, 'O Claude viu um problema')
-  assert.match(p.texto, /^Vi um problema na obra Barbearia: Sem internet\. Toque para eu resolver\.$/)
+  assert.equal(p.titulo, 'Barbearia precisa de você')
+  assert.equal(p.texto, 'Sem internet. Toque para ver o que falta na obra Barbearia.')
   assert.equal(textoDoAviso('pronta', 'Barbearia').titulo, 'A obra ficou pronta')
 })
 
@@ -41,4 +41,23 @@ test('licença em inglês (M31): o aviso vai em inglês', async () => {
 // Grupo B (Luiz, 17/12/2026): aviso no celular quando as telas do protótipo ficam prontas.
 test('aviso de telas prontas: diz a obra e quantas telas', () => {
   assert.deepEqual(textoDoAviso('telas', 'Zoe Clinic', '40'), { titulo: 'As telas ficaram prontas', texto: 'As 40 telas do protótipo de Zoe Clinic estão prontas. Abra para navegar e pedir mudanças.' })
+})
+
+// Luiz (26/12/2026 08h34): "precisamos informar de qual obra se trata e, quando clicar, direcioná-lo direto ao problema".
+test('aviso do computador: diz a obra e o que fazer; clicar abre a obra certa', async () => {
+  const vistos = []; const abertas = []
+  class Falsa { static isSupported() { return true } constructor(o) { this.o = o; this.f = {}; vistos.push(this) } on(e, f) { this.f[e] = f } show() { this.mostrou = true } }
+  const avisar = criarAvisoDaObra({ Notification: Falsa, traduzir: async (titulo, texto) => ({ titulo, texto }), abrir: (o) => abertas.push(o) })
+  await avisar({ pasta: 'fio', nome: 'Fio' }, 'Só falta uma coisa que só você pode fazer.', 'Aqui no Atlas, toque em "Publicar a versão nova" e espere terminar. Depois, mande uma mensagem.')
+  assert.equal(vistos[0].o.title, 'Fio precisa de você')
+  assert.equal(vistos[0].o.body, 'Aqui no Atlas, toque em "Publicar a versão nova" e espere terminar. Clique para ir direto ao que falta.')
+  assert.equal(vistos[0].mostrou, true)
+  vistos[0].f.click()
+  assert.deepEqual(abertas, [{ pasta: 'fio', nome: 'Fio' }])
+  await avisar({ pasta: 'fio', nome: 'Fio' }, 'Sem o texto da obra.')
+  assert.match(vistos[1].o.body, /^Sem o texto da obra\./)
+})
+
+test('aviso no celular: o título também diz a obra', () => {
+  assert.equal(textoDoAviso('parou', 'Fio', 'x').titulo, 'Fio precisa de você')
 })

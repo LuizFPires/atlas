@@ -9,7 +9,7 @@ const { traduzirSe } = require('../traduzir.cjs')
 const TEXTOS = {
   voltou: (obra) => ({ titulo: 'A obra voltou a trabalhar', texto: `A cota do Claude renovou e a obra ${obra} voltou a trabalhar sozinha.` }),
   // Luiz, 09/12/2026 (opção C): quem avisa é o Claude, já oferecendo resolver.
-  parou: (obra, motivo) => ({ titulo: 'O Claude viu um problema', texto: `Vi um problema na obra ${obra}${motivo ? `: ${motivo}` : '.'} Toque para eu resolver.` }),
+  parou: (obra, motivo) => ({ titulo: `${obra} precisa de você`, texto: `${motivo ? `${motivo} ` : ''}Toque para ver o que falta na obra ${obra}.` }),
   pronta: (obra) => ({ titulo: 'A obra ficou pronta', texto: `A obra ${obra} ficou pronta. Abra o Atlas para publicar.` }),
   // Grupo B (Luiz, 17/12/2026): o primeiro desenho do protótipo terminou (o motivo leva o número de telas).
   telas: (obra, n) => ({ titulo: 'As telas ficaram prontas', texto: `As ${n || ''} telas do protótipo de ${obra} estão prontas. Abra para navegar e pedir mudanças.`.replace('As  telas', 'As telas') }),
@@ -49,4 +49,27 @@ function criarAvisoCelular({ cofre, hashComputador, api = process.env.ATLAS_API_
   }
 }
 
-module.exports = { criarAvisoCelular, textoDoAviso }
+/** A primeira frase do que a obra pede (com "aspas" inteiras), curta para caber no aviso. */
+const primeiraFrase = (t) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); const m = /^.{20,170}?[.!?](?=\s|$)/.exec(s); return m ? m[0] : s.length > 170 ? `${s.slice(0, s.lastIndexOf(' ', 169))}…` : s }
+
+/**
+ * Luiz (26/12/2026 08h34): o aviso do computador diz qual obra é e o que falta; o clique abre o Atlas nela, no que precisa ser
+ * decidido. deps: { Notification (Electron), traduzir(titulo, texto), abrir({ pasta, nome }) }.
+ */
+function criarAvisoDaObra({ Notification, traduzir, abrir }) {
+  const vivos = new Set() // sem uma referência, o Electron descarta o aviso e o clique se perde
+  return async (obra, motivo, fala) => {
+    try {
+      if (!Notification.isSupported()) return
+      const t = await traduzir(`${obra.nome} precisa de você`, `${primeiraFrase(fala) || motivo || ''} Clique para ir direto ao que falta.`.trim())
+      const n = new Notification({ title: t.titulo, body: t.texto })
+      vivos.add(n)
+      n.on('click', () => { vivos.delete(n); abrir({ pasta: obra.pasta, nome: obra.nome }) })
+      n.on('close', () => vivos.delete(n))
+      if (vivos.size > 20) vivos.delete(vivos.values().next().value)
+      n.show()
+    } catch { /* aviso é extra */ }
+  }
+}
+
+module.exports = { criarAvisoCelular, textoDoAviso, criarAvisoDaObra }
