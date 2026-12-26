@@ -43,6 +43,12 @@ function repoDaPasta(dirObra) {
   return null
 }
 
+/** Luiz (26/12/2026 07h48): a conta do GitHub onde a obra está guardada (o dono do repositório), para a tela dizer o nome dela. */
+function contaDoRepo(repo) {
+  const dono = typeof repo === 'string' ? repo.split('/')[0] : ''
+  return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(dono) ? dono : null
+}
+
 function idDaObra(repo) {
   return 'g' + crypto.createHash('sha256').update(String(repo).toLowerCase()).digest('hex').slice(0, 32)
 }
@@ -169,4 +175,4 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
   }
 }
 
-module.exports = { causaDoGit, CAUSAS_TRAZER, criarChamada, criarVez, idDaObra, repoDoRemoto, repoDaPasta, VALE_MS }
+module.exports = { contaDoRepo, causaDoGit, CAUSAS_TRAZER, criarChamada, criarVez, idDaObra, repoDoRemoto, repoDaPasta, VALE_MS }

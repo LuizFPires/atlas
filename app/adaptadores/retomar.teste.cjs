@@ -115,7 +115,8 @@ test('obra com a nuvem trabalhando agora: vem marcada; sem nuvem.json nem pergun
 
 // Luiz (26/12/2026 07h23, Igor): ao abrir de novo, a tela já vem com o aviso do que fazer, não com o botão que vai falhar.
 test('obra que não conseguiu trazer o que a nuvem fez: a parada já diz a causa; sem a espera, não diz', async () => {
-  const { raiz, construcao, retomar } = montar()
+  const { raiz, construcao, painel } = montar()
+  const retomar = criarRetomar({ raiz, painel, construcao, contaGithub: () => 'igor-exemplo' })
   fs.mkdirSync(path.join(raiz, 'o'))
   await construcao.iniciar('o', 'O', 'automatico', ETAPAS)
   construcao.encerrar()
@@ -125,6 +126,7 @@ test('obra que não conseguiu trazer o que a nuvem fez: a parada já diz a causa
   assert.equal((await retomar.obraEmAndamento()).impedida, undefined)
   fs.writeFileSync(path.join(at, 'esperando-vez.json'), '{}')
   assert.equal((await retomar.obraEmAndamento()).impedida, 'trazer-sem-github')
+  assert.equal((await retomar.obraEmAndamento()).contaGithub, 'igor-exemplo')
   fs.writeFileSync(path.join(at, 'vigia.json'), JSON.stringify({ codigo: 'obra-na-nuvem' }))
   assert.equal((await retomar.obraEmAndamento()).impedida, undefined)
 })

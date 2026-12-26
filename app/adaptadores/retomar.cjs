@@ -29,7 +29,7 @@ function nomeDoPlan(texto, pasta) {
 const mtime = (caminho) => { try { return fs.statSync(caminho).mtimeMs } catch { return 0 } }
 
 /** `deps`: { raiz, painel (real), cota? (PonteCota), construcao (para saber se a linha roda agora) } */
-function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuvem = null, naNuvemAgora = null }) {
+function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuvem = null, naNuvemAgora = null, contaGithub = null }) {
   return {
     /** Todas as obras paradas (M37: "Continuar todas" no F12), a mais recente primeiro. */
     async paradas() {
@@ -71,6 +71,8 @@ function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuve
             const v = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'vigia.json'))
             if (v && CAUSAS_TRAZER.includes(v.codigo)) impedida = v.codigo
           }
+          let conta = null
+          if (typeof contaGithub === 'function') { try { conta = contaGithub(pasta) || null } catch { conta = null } }
           achadas.push({
             quando,
             obra: {
@@ -79,6 +81,7 @@ function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuve
               paradaEm: quando ? new Date(quando).toISOString() : null,
               ...(nuvem ? { nuvem } : {}),
               ...(impedida ? { impedida } : {}),
+              ...(conta ? { contaGithub: conta } : {}),
               ...(agoraNaNuvem ? { naNuvemAgora: true } : {}),
             },
           })

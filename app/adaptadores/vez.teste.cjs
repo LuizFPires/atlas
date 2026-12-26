@@ -217,3 +217,9 @@ test('falha ao buscar do GitHub: diz a causa certa (GitHub desligado, sem intern
     assert.equal(r.erro.slice(0, 12), detalhe.slice(0, 12))
   }
 })
+
+test('conta do GitHub da obra: o dono do repositório; endereço estranho não vira nome', () => {
+  const { contaDoRepo } = require('./vez.cjs')
+  assert.equal(contaDoRepo('igor-exemplo/gestao'), 'igor-exemplo')
+  for (const x of [null, '', 'a b/c', '<x>/y', '-']) assert.equal(contaDoRepo(x), null)
+})

@@ -39,3 +39,8 @@
 .at-rt__aviso ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 16px; line-height: 1.4; color: var(--text); }
 .at-rt__aviso li::marker { font-weight: 700; color: var(--aviso-txt); }
 .at-rt__aviso ~ .at-rt__btn { margin-top: 0; }
+/* Luiz (26/12/2026 07h48): qual conta é, sem deixar dúvida */
+.at-rt__conta { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--card-b); background: var(--card); }
+.at-rt__conta span { font: 500 11px var(--font-mono); letter-spacing: 0.1em; color: var(--mute2); }
+.at-rt__aviso .at-rt__conta b { font: 700 18px var(--font-mono); color: var(--text); overflow-wrap: anywhere; }
+.at-rt__ok--conta { color: var(--lime); font-size: 16px; }

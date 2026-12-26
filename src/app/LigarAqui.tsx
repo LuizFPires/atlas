@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Esperando } from '../ui/Progresso'
 import { Botao, Icone } from '../ui'
 import { textoDaTrava, comMotivo } from './explicar-trava'
@@ -14,7 +14,7 @@ import './ligar-contas.css'
  * liga o Supabase… fica menos confuso"). Mesmo caminho da tela "Ligar as contas" (PonteLigarContas): GitHub e Vercel por código,
  * Supabase pela chave. O site usado é o mesmo aberto ao lado.
  */
-export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstado, sondagemMs = 3000 }: {
+export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstado, sondagemMs = 3000, usuario = null, comecar = false }: {
   ponte: PonteLigarContas
   /** 'fly' (29/11/2026): cartão e chave, no mesmo site ao lado. */
   conta: ContaLigavel | 'fly' | Gateway
@@ -26,7 +26,12 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
   /** Para a tela saber onde está a ação (o botão aqui ou o site ao lado) e acender a borda certa. */
   onEstado?: (e: 'pendente' | 'esperando' | 'erro') => void
   sondagemMs?: number
+  /** A conta certa (o dono do repositório da obra): a tela diz o nome e avisa se a pessoa entrar com outra. */
+  usuario?: string | null
+  /** Já começa: pede o código e abre o site, sem mais um botão. */
+  comecar?: boolean
 }) {
+  const [outra, setOutra] = useState<string | null>(null)
   const [estado, setEstado] = useState<'pendente' | 'esperando' | 'erro'>('pendente')
   const [codigo, setCodigo] = useState<string | null>(null)
   const [copiado, setCopiado] = useState(false)
@@ -48,16 +53,18 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     if (estado !== 'esperando' || vercelPorChave || conta === 'supabase' || conta === 'fly' || conta === 'asaas' || conta === 'stripe') return
     const t = setInterval(() => {
       void ponte.estado(conta).then(async (e) => {
-        if (e === 'ligado') { const s = await ponte.situacao().catch(() => null); onLigado(s?.[conta].usuario ?? null) }
+        if (e === 'ligado') { const s = await ponte.situacao().catch(() => null)
+          const entrou = s?.[conta].usuario ?? null
+          if (usuario && entrou && entrou.toLowerCase() !== usuario.toLowerCase()) { setOutra(entrou); setEstado('pendente') } else onLigado(entrou) }
         else if (e === 'erro') setEstado('erro')
       }, () => {})
     }, sondagemMs)
     return () => clearInterval(t)
-  }, [estado, conta, ponte, sondagemMs, onLigado])
+  }, [estado, conta, ponte, sondagemMs, onLigado, usuario, vercelPorChave])
   useEffect(() => () => { if (conta !== 'fly' && conta !== 'asaas' && conta !== 'stripe') void ponte.cancelar(conta).catch(() => {}) }, [ponte, conta])
 
   const ligar = async () => {
-    setAviso('')
+    setAviso(''); setOutra(null)
     setEstado('esperando')
     setDesde(Date.now())
     if (conta === 'supabase') { setColarChave(false); try { await (ponte.supabaseEntrar ? ponte.supabaseEntrar(onde()) : ponte.abrirChaves(onde())) } catch { /* o plano B resolve */ } return }
@@ -72,6 +79,14 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
       setCodigo(r.codigo); setCopiado(ok)
     } catch (e) { setEstado('erro'); setAviso(comMotivo(e, 'Não consegui começar a ligação agora. Confira a internet e tente de novo.')) }
   }
+
+  const ligarRef = useRef(ligar)
+  useEffect(() => { ligarRef.current = ligar })
+  useEffect(() => {
+    if (!comecar) return
+    const t = setTimeout(() => { void ligarRef.current() }, 0) // depois de a área do site existir na tela
+    return () => clearTimeout(t)
+  }, [comecar])
 
   const enviarChave = async () => {
     setAviso(''); setTestando(true)
@@ -141,9 +156,17 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     <section className="at-claude__passo at-contas__ligar" aria-label={`Ligar ${nome} a este computador`}>
       {/* Mesmo jeito dos passos de criar (Luiz, 29/11/2026: "um padrão único para todas as etapas"). */}
       <div className="at-claude__prog"><span className="at-claude__prog-n">ÚLTIMO PASSO · LIGAR</span><span className="at-contas__selo at-contas__selo--voce">VOCÊ</span></div>
-      {estado !== 'esperando' ? (
+      {usuario && <div className="at-ligar__conta"><span>CONTA DO GITHUB DESTA OBRA</span><b>{usuario}</b></div>}
+      {outra && usuario ? (
         <>
-          <span className="at-claude__faca">Conta pronta! Agora ligue {nome} a este computador.</span>
+          <p className="at-ativ__erro" role="alert">{`Você entrou com a conta ${outra}, mas esta obra está guardada na conta ${usuario}.`}</p>
+          <span className="at-ativ__txt">Antes de tentar de novo, saia da outra conta no site do GitHub: toque na sua foto e em Sign out (Sair).</span>
+          <Botao className="at-contas__chama" onClick={() => void ligar()}>Entrar com a conta certa</Botao>
+          <button type="button" className="at-ativ__link" onClick={() => onLigado(outra)}>Seguir com esta conta mesmo</button>
+        </>
+      ) : estado !== 'esperando' ? (
+        <>
+          <span className="at-claude__faca">{usuario ? <>Ligue de novo {nome} a este computador.</> : <>Conta pronta! Agora ligue {nome} a este computador.</>}</span>
           <span className="at-ativ__txt">{conta === 'fly' ? 'É a permissão para o Atlas colocar o robô no ar e cuidar dele.' : conta === 'asaas' || conta === 'stripe' ? 'É a permissão para o seu sistema criar as cobranças e saber quem pagou. O dinheiro continua só na sua conta.' : 'É a permissão para o Atlas guardar, anotar e publicar daqui.'}</span>
           <Botao className="at-contas__chama" onClick={() => void ligar()}>{estado === 'erro' ? 'Tentar de novo' : `Ligar ${nome} →`}</Botao>
         </>
@@ -218,7 +241,8 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
           {paginaDoCodigo(conta, urlSite) === 'codigo' ? (
             <span>{copiado ? <>Já copiamos o código. No site ao lado, toque no <b>campo aceso</b>, cole (<b>{palavras().sistema === 'o Mac' ? '⌘ + V' : 'Ctrl + V'}</b>) e toque em <b>Continue</b>.</> : <>No site ao lado, escreva este código no <b>campo aceso</b> e toque em <b>Continue</b>.</>}</span>
           ) : paginaDoCodigo(conta, urlSite) === 'github-entrar' ? (
-            <span role="note">Primeiro, entre no <b>GitHub</b> no site ao lado, com o seu e-mail e senha do GitHub. Depois o site mostra o campo do código abaixo.</span>
+            usuario ? <span role="note">Primeiro, no site ao lado, entre com a conta <b>{usuario}</b> e a senha dela. Esqueceu a senha? Toque em <b>Forgot password?</b> no site. Depois aparece o campo do código abaixo.</span>
+            : <span role="note">Primeiro, entre no <b>GitHub</b> no site ao lado, com o seu e-mail e senha do GitHub. Depois o site mostra o campo do código abaixo.</span>
           ) : (
             <span role="note">Primeiro, entre na sua conta da Vercel no site ao lado: toque em <b>Continue with GitHub</b>, que é o jeito mais rápido. Depois o site mostra o campo do código abaixo.</span>
           )}

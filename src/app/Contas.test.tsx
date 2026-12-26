@@ -484,3 +484,34 @@ test('código: enquanto o site pede para entrar, a tela manda entrar primeiro; n
   expect(screen.queryByRole("note")).toBeNull()
   expect(screen.getByText(/campo aceso/)).toBeInTheDocument()
 })
+
+// Luiz (26/12/2026 07h48): "o usuário pode ficar na dúvida de qual conta é". A tela diz o nome da conta e já abre o site no lugar certo.
+test('religar o GitHub da obra: começa sozinho, diz qual conta é e volta sozinho quando liga', async () => {
+  const onContinuar = vi.fn()
+  let ouvinte: ((p: PaginaNavegador) => void) | null = null
+  const n = { abrir: vi.fn(async () => {}), posicionar: vi.fn(async () => {}), mostrar: vi.fn(async () => {}), voltar: vi.fn(async () => {}), recarregar: vi.fn(async () => {}), fora: vi.fn(async () => {}), fechar: vi.fn(async () => {}), aoMudarPagina: vi.fn((f: typeof ouvinte) => { ouvinte = f; return () => {} }), aoContaPronta: () => () => {} } as unknown as import('./ponte-navegador').PonteNavegador
+  const f = { ...criarLigarContasFixture(['supabase', 'hosp']), contaDaObra: async () => 'igor-exemplo' }
+  const confirmar = f.confirmar
+  render(<TemaProvider><Contas contas={criarContasFixture()} ligar={f} navegador={n} apenas={['github']} jaExistem direto daObra="obra" onContinuar={onContinuar} sondagemMs={20} /></TemaProvider>)
+  expect(await screen.findByText('4F2A-9C1B')).toBeInTheDocument()
+  act(() => ouvinte?.({ url: 'https://github.com/login?return_to=%2Flogin%2Fdevice', pronta: true }))
+  expect(screen.getByRole('note')).toHaveTextContent('igor-exemplo')
+  f.situacao = async () => ({ github: { ligado: true, usuario: 'igor-exemplo' }, hosp: { ligado: true, usuario: null }, supabase: { ligado: true, usuario: null } })
+  confirmar('github')
+  await waitFor(() => expect(onContinuar).toHaveBeenCalledTimes(1))
+})
+
+test('ligou com outra conta do GitHub: diz qual entrou e qual é a certa, e não segue sozinho', async () => {
+  const onContinuar = vi.fn()
+  const f = { ...criarLigarContasFixture(['supabase', 'hosp']), contaDaObra: async () => 'igor-exemplo' }
+  render(<TemaProvider><Contas contas={criarContasFixture()} ligar={f} apenas={['github']} jaExistem direto daObra="obra" onContinuar={onContinuar} sondagemMs={20} /></TemaProvider>)
+  expect(await screen.findByText('4F2A-9C1B')).toBeInTheDocument()
+  f.situacao = async () => ({ github: { ligado: true, usuario: 'outra-conta' }, hosp: { ligado: true, usuario: null }, supabase: { ligado: true, usuario: null } })
+  f.confirmar('github')
+  const aviso = await screen.findByRole('alert')
+  expect(aviso).toHaveTextContent('outra-conta'); expect(aviso).toHaveTextContent('igor-exemplo')
+  expect(onContinuar).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Entrar com a conta certa' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Seguir com esta conta mesmo' }))
+  await waitFor(() => expect(onContinuar).toHaveBeenCalledTimes(1))
+})

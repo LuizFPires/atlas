@@ -233,3 +233,12 @@ test('esperando a nuvem devolver: diz até que horas (no máximo 10 minutos)', a
   const hora = `${fim.getHours()}h${String(fim.getMinutes()).padStart(2, '0')}`
   expect(await screen.findByRole('status')).toHaveTextContent(new RegExp(`no máximo até as ${hora}`))
 })
+
+// Luiz (26/12/2026 07h48): qual conta é, com o nome na tela.
+test('GitHub desligado: o aviso mostra o nome da conta; voltou ligado, o Continuar já está na tela', () => {
+  const { rerender } = render(<TemaProvider><Retomar obra={{ ...parada, impedida: 'trazer-sem-github', contaGithub: 'igor-exemplo' }} retomar={falhaSempre('x')} onContinuou={() => {}} onAgoraNao={() => {}} esperaNuvemMs={60_000} /></TemaProvider>)
+  expect(screen.getByRole('alert')).toHaveTextContent('igor-exemplo')
+  rerender(<TemaProvider><Retomar key="volta" githubLigado obra={{ ...parada, impedida: 'trazer-sem-github', contaGithub: 'igor-exemplo' }} retomar={falhaSempre('x')} onContinuou={() => {}} onAgoraNao={() => {}} esperaNuvemMs={60_000} /></TemaProvider>)
+  expect(screen.getByRole('button', { name: 'Continuar obra' })).toBeEnabled()
+  expect(screen.getByText(/GitHub ligado/)).toBeInTheDocument()
+})

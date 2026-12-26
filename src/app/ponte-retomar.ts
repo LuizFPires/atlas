@@ -28,6 +28,8 @@ export interface ObraParada {
   naNuvemAgora?: boolean
   /** Luiz (26/12/2026): a última tentativa não trouxe o que a nuvem fez; a tela já abre dizendo o que fazer. */
   impedida?: CausaTrazer
+  /** O nome da conta do GitHub onde a obra está guardada. */
+  contaGithub?: string
 }
 
 export interface PonteRetomar {

@@ -181,6 +181,7 @@ const estadoDaObra = (() => {
   const rodar = (args, o) => { env ??= envMinimo({ ...envGitIsolado(path.join(app.getPath('userData'), 'git-isolado'), caminhoGh()) }); return rodarGitCom(env)(args, o) }
   return criarEstadoDaObra({ rodarGit: rodar })
 })()
+const contaGithubDa = (pasta) => { try { return require('./adaptadores/vez.cjs').contaDoRepo(repoDaPasta(dirDaObraVez(pasta))) } catch { return null } }
 const vezDaObra = criarVez({ cofre, hashComputador: async () => hash(), ligada: nuvemLigada, estado: estadoDaObra, dirDe: dirDaObraVez, repoDe: (pasta) => { try { return repoDaPasta(dirDaObraVez(pasta)) } catch { return null } } })
 const construcao = criarConstrucao({ vez: vezDaObra, contatoDoDono, aoFim: (pasta, motivo) => aoFimDaLinha(pasta, motivo), idioma: () => idiomaDoDono, autorDosCommits: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()), fila: filaObras, pausarObra: (pasta) => painel.pausar(pasta), recursos: recursosClaude, diario, aoAviso: (tipo, pasta) => avisarNoCelular(tipo, pasta), envContas: () => contasCli.envDaLinha(process.env.PATH || process.env.Path || ''), modelo: () => modelo.argsDaLinha(planoClaude), raiz: obras.raiz(), modos, claudeEstado: estadoClaude, pluginDir: (pasta) => kit.diretorio(pasta) || process.env.ATLAS_KIT_PLUGIN || null, comandosDoKit: (pasta) => kit.comandos(pasta), exigirPlugin: true, dadosApp: app.getPath('userData') }) // userData: o MESMO da cota (registro de parada por cota fora da obra)
 // Vigia (24/11/2026): linha que parou sem avançar é religada sozinha (2, 5 e 15 min, com o kit garantido) e, se não der, o painel avisa.
@@ -219,7 +220,7 @@ const celular = criarCelular({ dados: require('node:path').join(app.getPath('use
 const importar = criarImportar({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal })
 // "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas (cópia em Atlas\Obras; o original não muda). Ver sistema-existente.cjs.
 const sistemaExistente = require('./adaptadores/sistema-existente.cjs').criarSistemaExistente({ raiz: obras.raiz(), dialog, janela: () => janelaPrincipal, gh: require('./adaptadores/construcao.cjs').caminhoGh() })
-const retomar = criarRetomar({ raiz: obras.raiz(), painel, cota, construcao, fila: filaObras, planoDaNuvem: (pasta) => estadoDaObra.planoRemoto(dirDaObraVez(pasta)), naNuvemAgora: async (pasta) => { const v = await vezDaObra.ver(pasta); return !!(v && v.com === 'nuvem') } })
+const retomar = criarRetomar({ contaGithub: contaGithubDa, raiz: obras.raiz(), painel, cota, construcao, fila: filaObras, planoDaNuvem: (pasta) => estadoDaObra.planoRemoto(dirDaObraVez(pasta)), naNuvemAgora: async (pasta) => { const v = await vezDaObra.ver(pasta); return !!(v && v.com === 'nuvem') } })
 // Bloco "criação de projeto": o Claude destes passos é só leitor (projeto-comum.cjs); o git isolado é o mesmo da construção.
 const disparo = criarDisparo({ idioma: lerIdiomaDoDono, recursos: recursosClaude, modelo: () => modelo.args(), raiz: obras.raiz(), dadosApp: require('node:path').join(app.getPath('userData'), 'git-isolado'), claudeEstado: estadoClaude })
 // Economia (24/11/2026): estilo, nomes e Ajuda são pedidos curtos; usam o Opus só no plano Max (no Pro, Sonnet). O protótipo segue o escolhido.
@@ -301,6 +302,9 @@ const ajuda = criarAjuda({
   capturar: async () => { const site = await navegador.capturar(); if (site && site.length) return site; if (!janelaPrincipal) throw new Error('sem-janela'); return (await janelaPrincipal.webContents.capturePage()).toPNG() },
   // Luiz, 25/12/2026: a Ajuda confere o servidor da obra (funções publicadas e chamadas das últimas 24 h) antes de dizer a causa.
   // A chave do Supabase fica no processo principal: a Ajuda recebe só o resumo.
+  // Luiz, 26/12/2026: quais contas estão ligadas neste computador (a Ajuda não sabia que o GitHub do Igor tinha saído).
+  contas: () => contasCli.situacao(),
+  contaGithub: contaGithubDa,
   servidor: require('./adaptadores/servidor-da-obra.cjs').criarServidorDaObra({
     dirDe: (pasta) => require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta)),
     token: async () => contasCli.chaveSupabase() || null,
@@ -1064,6 +1068,7 @@ app.whenReady().then(async () => { try { const s = await resend.situacao(); if (
 handle('atlas:contas:chaveSupabase', async (chave) => { const r = await contasCli.guardarChaveSupabase(String(chave ?? '')); if (r && r.ok) copiarChavesNoArDepois(); return r })
 handle('atlas:contas:cancelar', (conta) => contasCli.cancelar(String(conta)))
 // Conta religada (27/11/2026): fecha as travas "conta desligada" das contas que voltaram e a obra parada por elas continua sozinha.
+handle('atlas:contas:daObra', (pasta) => contaGithubDa(String(pasta)))
 handle('atlas:contas:aposLigar', async (pasta) => {
   pasta = String(pasta)
   const s = await contasCli.situacao()

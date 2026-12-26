@@ -22,6 +22,8 @@ interface Props {
   onDeixarNaNuvem?: (obra: ObraParada) => void
   /** O GitHub saiu do computador: abre a tela das contas e volta para cá. */
   onLigarGithub?: () => void
+  /** Voltou da tela das contas com o GitHub ligado: o Continuar já aparece. */
+  githubLigado?: boolean
   /** Não trouxe o que a nuvem fez: quem mostra a tela guarda, para o aviso continuar depois de ligar a conta. */
   onImpedida?: (obra: ObraParada, causa: CausaTrazer) => void
   /** Fez o que o aviso pediu e não resolveu: a Ajuda recebe a obra e o motivo. */
@@ -31,11 +33,12 @@ interface Props {
   esperaNuvemMs?: number
 }
 
+const PASSO_CONTA = 'Entre com a conta do GitHub onde a sua obra está guardada.'
 /** Luiz (26/12/2026 07h23): o que falta fazer antes de continuar, um passo por linha. */
 const AVISOS: Record<CausaTrazer, { titulo: string; porque: string; passos: string[] }> = {
   'trazer-sem-github': {
     titulo: 'O GitHub saiu deste computador.', porque: 'O que a nuvem fez na sua obra está guardado lá. Ligue de novo para o Atlas buscar.',
-    passos: ['Toque em Ligar o GitHub.', 'Entre com a mesma conta de antes e confirme o código.', 'Volte aqui e toque em Já fiz isso.'],
+    passos: ['Toque em Ligar o GitHub: o site abre aqui mesmo, ao lado.', PASSO_CONTA, 'Cole o código (o Atlas já copiou para você) e toque em Continue. O Atlas volta para cá sozinho.'],
   },
   'trazer-sem-internet': {
     titulo: 'Este computador está sem internet.', porque: 'O Atlas precisa dela para buscar o que a nuvem fez na sua obra.',
@@ -74,7 +77,7 @@ const hm = (ms: number) => { const d = new Date(ms); return `${d.getHours()}h${S
  * F12: ao ligar o computador o Atlas abre aqui. UM botão claro ("Continuar obra"): um clique religa a linha de produção e leva ao
  * painel rodando (no máximo 2 cliques, exigência do milestone). "Agora não" só leva a Minhas obras; nada é perdido.
  */
-export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgoraNao, onDeixarNaNuvem, onLigarGithub, onImpedida, onAjuda, agora = () => new Date(), esperaNuvemMs = 30_000 }: Props) {
+export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgoraNao, onDeixarNaNuvem, onLigarGithub, githubLigado = false, onImpedida, onAjuda, agora = () => new Date(), esperaNuvemMs = 30_000 }: Props) {
   const [ligando, setLigando] = useState(false)
   const [falhou, setFalhou] = useState('')
   // Luiz, 11/12/2026 05h25: obra com a nuvem não é erro. Guarda desde quando espera, mostra a barra e tenta de novo sozinha.
@@ -84,7 +87,7 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
   // Luiz (26/12/2026 07h23, Igor em ciclo): não trouxe o que a nuvem fez. O "Continuar obra" sai; entra o aviso com os passos, e ele
   // só volta depois do "Já fiz isso".
   const jaImpedida = [obra, ...outras].find((o) => o.impedida)
-  const [aviso, setAviso] = useState<{ obra: ObraParada; causa: CausaTrazer; fez: boolean; vezes: number } | null>(jaImpedida?.impedida ? { obra: jaImpedida, causa: jaImpedida.impedida, fez: false, vezes: 0 } : null)
+  const [aviso, setAviso] = useState<{ obra: ObraParada; causa: CausaTrazer; fez: boolean; vezes: number } | null>(jaImpedida?.impedida ? { obra: jaImpedida, causa: jaImpedida.impedida, fez: githubLigado && jaImpedida.impedida === 'trazer-sem-github', vezes: 0 } : null)
   const continuarRef = useRef<() => Promise<void>>(async () => {})
   useEffect(() => {
     if (nuvemDesde === null) return
@@ -188,7 +191,8 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
               <div className="at-rt__aviso" role="alert">
                 <b><Icone nome="alerta" tamanho={18} />{barrado.vezes > 0 ? 'Ainda não deu. Confira os passos de novo:' : 'Antes de continuar, faça isto:'}</b>
                 <p>{textoAviso.porque}</p>
-                <ol>{textoAviso.passos.map((p) => <li key={p}>{p}</li>)}</ol>
+                {barrado.causa === 'trazer-sem-github' && barrado.obra.contaGithub && <div className="at-rt__conta"><span>CONTA DO GITHUB DESTA OBRA</span><b>{barrado.obra.contaGithub}</b></div>}
+                <ol>{textoAviso.passos.map((p) => <li key={p}>{p === PASSO_CONTA && barrado.obra.contaGithub ? `Entre com a conta ${barrado.obra.contaGithub} e a senha dela.` : p}</li>)}</ol>
               </div>
               {ligarGithub && <Botao className="at-rt__btn" onClick={ligarGithub}>Ligar o GitHub</Botao>}
               <Botao className="at-rt__btn" variante={ligarGithub ? 'secundario' : 'principal'} onClick={() => setAviso({ ...barrado, fez: true })}><Icone nome="check" tamanho={18} />Já fiz isso</Botao>
@@ -196,6 +200,7 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
             </>
           ) : (
             <>
+          {aviso?.fez && aviso.causa === 'trazer-sem-github' && githubLigado && <span className="at-rt__ok at-rt__ok--conta" role="status"><Icone nome="check" tamanho={16} /> GitHub ligado. Agora é só continuar.</span>}
           {emNuvem && nuvemDesde === null && <p className="at-rt__nota">O computador ficou parado, então a nuvem pegou a obra e ela segue sozinha. Você não precisa esperar nada.</p>}
           {emNuvem && nuvemDesde === null && (
             <Botao className="at-rt__btn" onClick={() => onDeixarNaNuvem!(obra)}><Icone nome="nuvem" tamanho={18} />Deixar na nuvem</Botao>
