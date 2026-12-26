@@ -17,6 +17,8 @@ const SEM_FOTO: Record<string, string> = {
   'sem-navegador': 'o Atlas não achou um navegador (Chrome ou Edge) neste computador',
   'nao-fotografou': 'o Atlas abriu o sistema, mas não conseguiu chegar nessas telas',
 }
+/** Até aqui os nomes cabem numa linha; com mais telas, viram uma lista que abre num botão (Luiz, 26/12/2026 16h16). */
+const CABEM = 5
 const TAMANHO = { celular: { l: 390, a: 844 }, computador: { l: 1280, a: 800 } } as const
 /** O desenho em HTML, no tamanho de verdade do aparelho, reduzido para caber no quadro (iframe sem script). */
 function Desenho({ doc, aparelho, titulo }: { doc: string; aparelho: 'celular' | 'computador'; titulo: string }) {
@@ -26,11 +28,12 @@ function Desenho({ doc, aparelho, titulo }: { doc: string; aparelho: 'celular' |
   useEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const o = new ResizeObserver(() => { if (el.clientWidth > 0) setEscala(Math.min(1, el.clientWidth / l)) })
+    // Cabe inteiro no quadro, em largura e altura (nunca menor que a metade: aí o quadro rola).
+    const o = new ResizeObserver(() => { if (el.clientWidth > 0) setEscala(Math.min(1, (el.clientWidth - 4) / l, el.clientHeight > 0 ? Math.max(0.5, (el.clientHeight - 4) / a) : 1)) })
     o.observe(el)
     return () => o.disconnect()
-  }, [l])
-  return <div ref={ref} className="at-ct__desenho" style={{ height: Math.round(a * escala) }}><iframe title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} style={{ width: l, height: a, transform: `scale(${escala})` }} /></div>
+  }, [l, a])
+  return <div ref={ref} className="at-ct__moldura"><div className="at-ct__desenho" style={{ width: Math.round(l * escala), height: Math.round(a * escala) }}><iframe title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} style={{ width: l, height: a, transform: `scale(${escala})` }} /></div></div>
 }
 
 interface Props {
@@ -58,13 +61,14 @@ export function CarrosselTelas({ pedido, previa, decisoes, soVer = false, onDeci
   const [indo, setIndo] = useState(false)
   const [erro, setErro] = useState('')
   const [vista, setVista] = useState<'ambos' | 'antes' | 'depois'>('ambos')
+  const [lista, setLista] = useState(false)
   const caixa = useRef<HTMLDivElement>(null)
   const { gravando, alternar } = useVoz((falado) => { setTexto((t) => [t, falado].filter(Boolean).join(' ')); setFalta(false) })
-  const ir = (k: number) => { if (k < 0 || k >= n) return; setI(k); setFim(false); setPedindo(false); setTexto(''); setFalta(false); setErro('') }
+  const ir = (k: number) => { if (k < 0 || k >= n) return; setI(k); setFim(false); setLista(false); setPedindo(false); setTexto(''); setFalta(false); setErro('') }
   const teclas = useRef<(e: KeyboardEvent) => void>(() => {})
   useEffect(() => {
     teclas.current = (e) => {
-      if (e.key === 'Escape') { onFechar(); return }
+      if (e.key === 'Escape') { if (lista) setLista(false); else onFechar(); return }
       if (fim || (e.target instanceof HTMLElement && /^(TEXTAREA|INPUT)$/.test(e.target.tagName))) return
       if (e.key === 'ArrowLeft') ir(i - 1)
       if (e.key === 'ArrowRight') ir(i + 1)
@@ -117,26 +121,29 @@ export function CarrosselTelas({ pedido, previa, decisoes, soVer = false, onDeci
           <h2 aria-live="polite">{fim ? 'Você viu todas as telas' : <>Tela {i + 1} de {n}: {nome}</>}</h2>
         </div>
         {!soVer && <span className="at-ct__placar">{ok} {ok === 1 ? 'aprovada' : 'aprovadas'} · {dif} para ajustar · {n - ok - dif} para ver</span>}
+        {n > CABEM && <button type="button" className="at-ct__sec" aria-expanded={lista} aria-label={`Ver a lista das ${n} telas`} onClick={() => setLista((v) => !v)}>Todas as telas</button>}
         <button type="button" className="at-ct__sec" onClick={onFechar}>Fechar</button>
       </header>
-      {n > 1 && (
-        <div className="at-ct__abas" role="group" aria-label="Telas desta mudança">
+      {n > CABEM && !soVer && <div className="at-ct__andou" role="progressbar" aria-label="Telas que você já decidiu" aria-valuemin={0} aria-valuemax={n} aria-valuenow={ok + dif}><i style={{ width: `${(ok / n) * 100}%` }} /><i className="at-ct__andou-dif" style={{ width: `${(dif / n) * 100}%` }} /></div>}
+      {lista && <div className="at-ct__fundo" onClick={() => setLista(false)} />}
+      {n > 1 && (n <= CABEM || lista) && (
+        <div className={n > CABEM ? 'at-ct__lista' : 'at-ct__abas'} role="group" aria-label="Telas desta mudança">
           {telas.map((x, k) => {
             const d = decisoes[x.id]?.d
-            return <button key={x.id} type="button" className={`at-ct__aba${k === i && !fim ? ' at-ct__aba--agora' : ''}${d ? ` at-ct__aba--${d}` : ''}`} aria-current={k === i && !fim ? 'true' : undefined} onClick={() => ir(k)}><i aria-hidden="true" />{textoDaObra(x.nome, 60)}{!soVer && <small>{d === 'aprovada' ? 'aprovada' : d === 'ajustar' ? 'ajustar' : 'ver'}</small>}</button>
+            return <button key={x.id} type="button" ref={lista && k === i ? (el) => el?.scrollIntoView?.({ block: 'center' }) : undefined} className={`at-ct__aba${k === i && !fim ? ' at-ct__aba--agora' : ''}${d ? ` at-ct__aba--${d}` : ''}`} aria-current={k === i && !fim ? 'true' : undefined} onClick={() => ir(k)}><i aria-hidden="true" />{n > CABEM && <span className="at-ct__num">{k + 1}</span>}<span>{textoDaObra(x.nome, 60)}</span>{!soVer && <small>{d === 'aprovada' ? 'aprovada' : d === 'ajustar' ? 'ajustar' : 'ver'}</small>}</button>
           })}
         </div>
       )}
       {!fim && <>
-        {previa.semFoto && t.tipo === 'desenho' && <p className="at-ct__aviso">Não consegui fotografar o seu sistema: {SEM_FOTO[previa.semFoto] ?? SEM_FOTO['nao-fotografou']}. Por isso a comparação é entre dois desenhos.</p>}
-        {temPar && (
+        {temPar && <div className="at-ct__barra">
           <div className="at-ct__vistas" role="group" aria-label="O que mostrar">
             {(['ambos', 'antes', 'depois'] as const).map((v) => <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}>{v === 'ambos' ? 'Lado a lado' : v === 'antes' ? `Só ${rotuloAntes.toLowerCase()}` : 'Só como vai ficar'}</button>)}
           </div>
-        )}
+          {previa.semFoto && t.tipo === 'desenho' && <p className="at-ct__aviso">Não consegui fotografar o seu sistema: {SEM_FOTO[previa.semFoto] ?? SEM_FOTO['nao-fotografou']}. Por isso a comparação é entre dois desenhos.</p>}
+        </div>}
         <div className="at-ct__palco">
           <button type="button" className="at-ct__seta" aria-label="Tela anterior" disabled={i === 0} onClick={() => ir(i - 1)}><Icone nome="seta-esquerda" tamanho={24} /></button>
-          <div key={t.id} className={`at-ct__par${temPar && vista !== 'ambos' ? ' at-ct__par--um' : ''}`}>
+          <div key={t.id} className={`at-ct__par${t.aparelho === 'celular' ? ' at-ct__par--celular' : ''}${temPar && vista !== 'ambos' ? ' at-ct__par--um' : ''}`}>
             {!(temPar && vista === 'depois') && <figure><figcaption><b>{rotuloAntes}</b>{notaAntes && <span>{notaAntes}</span>}</figcaption>{esquerda}</figure>}
             {!(temPar && vista === 'antes') && <figure className="at-ct__depois"><figcaption><b>Como vai ficar</b><span>Desenho. Nada foi construído ainda</span></figcaption>{quadro(t.depois, `${nome}: como vai ficar`)}</figure>}
           </div>

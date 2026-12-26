@@ -999,7 +999,8 @@ test('% do pedido em andamento: com a obra parada, o tempo não empurra o númer
   assert.equal(r.pct, 20, 'parada: não anda')
   fs.appendFileSync(path.join(raiz, 'obra', '.canteiro', 'eventos.jsonl'), `${ev('2026-11-12T10:24:00Z')}\n`)
   ;[r] = await em('2026-11-12T10:25:00Z').revisoes('obra')
-  assert.equal(r.pct, 83, 'voltou a se mexer: conta até agora')
+  // Luiz (FIO, 26/12/2026 16h17): 1h30 parada esperando uma ação dele contou como trabalho (38% com 5 minutos de obra).
+  assert.equal(r.pct, 23, 'voltou a se mexer: os 20 min parada não contam (4 + 2 + 1 = 7 de 30)')
 })
 
 // Luiz (26/12/2026 08h33, FIO): "O Atlas não conseguiu abrir o sistema para conferir esta mudança. E aí? O que o usuário precisa
@@ -1023,4 +1024,18 @@ test('testar as prontas: uma por vez, espera o fiscal de uma terminar para come�
   assert.equal(fimH.p001.prova, 'sem-prova'); assert.equal(fimH.p001.tentouTestar, true); assert.equal(fimH.p001.motivoTeste, 'nao-montou')
   assert.equal(fimH.p002.prova, 'abriu')
   assert.equal(fimH.p003.prova, undefined)
+})
+
+test('pedido que ficou parado e voltou: não vira "demorando" pelo tempo em que ninguém trabalhou', async () => {
+  const m = montar()
+  let hora = '2026-11-12T10:00:00Z'
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date(hora) })
+  await p.executar('obra', PEDIDO, PLANO) // 30 min previstos
+  fs.mkdirSync(path.join(m.raiz, 'obra', '.canteiro'), { recursive: true })
+  const ev = (iso) => JSON.stringify({ ts: Date.parse(iso), ev: 'PreToolUse', agente: 'coordenador', alvo: 'x' })
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.canteiro', 'eventos.jsonl'), `${ev('2026-11-12T12:00:00Z')}\n${ev('2026-11-12T12:05:00Z')}\n`)
+  hora = '2026-11-12T12:06:00Z'
+  const [h] = await p.historico('obra')
+  assert.equal(h.andamento, undefined); assert.ok(h.terminaEm)
+  assert.ok(h.pct < 35, String(h.pct))
 })

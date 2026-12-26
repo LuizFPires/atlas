@@ -73,3 +73,22 @@ test('já aprovado: só olha, sem botões de decidir; Esc fecha', async () => {
   await user.keyboard('{Escape}')
   expect(onFechar).toHaveBeenCalled()
 })
+
+// Luiz (FIO, 26/12/2026 16h16): "os títulos das telas ocupou quase a tela toda" (51 telas).
+test('muitas telas: os nomes ficam numa lista que abre num botão; escolher leva até a tela e fecha a lista', async () => {
+  const muitas = Array.from({ length: 51 }, (_, k) => tela(`t${k + 1}`, `Tela ${k + 1} do FIO`))
+  const { user, onFechar } = montar({ previa: { ...PREVIA, real: { ...PREVIA.real!, telas: muitas } }, inicio: { t1: { d: 'aprovada' }, t3: { d: 'ajustar', quer: 'maior' } } })
+  expect(screen.queryByRole('button', { name: /Tela 40 do FIO/ })).toBeNull()
+  expect(screen.getByRole('progressbar', { name: 'Telas que você já decidiu' })).toHaveAttribute('aria-valuenow', '2')
+  await user.click(screen.getByRole('button', { name: 'Ver a lista das 51 telas' }))
+  const lista = screen.getByRole('group', { name: 'Telas desta mudança' })
+  expect(within(lista).getAllByRole('button')).toHaveLength(51)
+  expect(within(lista).getByRole('button', { name: /^2\D/ })).toHaveAttribute('aria-current', 'true')
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('group', { name: 'Telas desta mudança' })).toBeNull()
+  expect(onFechar).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Ver a lista das 51 telas' }))
+  await user.click(screen.getByRole('button', { name: /Tela 40 do FIO/ }))
+  expect(screen.getByRole('heading', { name: 'Tela 40 de 51: Tela 40 do FIO' })).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Telas desta mudança' })).toBeNull()
+})
