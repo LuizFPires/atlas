@@ -52,3 +52,13 @@ test('sem navegador no computador ou pasta de fora: "nao-abriu", nunca erro solt
   assert.deepEqual(await criarAbrirSistema({ raiz, capturar: async () => { throw new Error('sem-navegador') } })('barbearia'), { estado: 'nao-abriu', motivo: 'sem-navegador' })
   assert.deepEqual(await criarAbrirSistema({ raiz, capturar })('../fora'), { estado: 'nao-abriu', motivo: 'pasta-invalida' })
 })
+
+// Luiz (26/12/2026, FIO): a conferência montava sem o banco e o print era a tela "ainda não está ligado ao banco".
+test('monta com as configurações públicas do banco; se não der para ler, monta assim mesmo', async () => {
+  const { raiz, dir } = obra({ build: `node -e "require('fs').writeFileSync('visto.txt', process.env.VITE_SUPABASE_URL || 'sem')"` })
+  await criarAbrirSistema({ raiz, capturar, configurar: async () => ({ VITE_SUPABASE_URL: 'https://banco.supabase.co' }) })('barbearia')
+  assert.equal(fs.readFileSync(path.join(dir, 'visto.txt'), 'utf8'), 'https://banco.supabase.co')
+  const r = await criarAbrirSistema({ raiz, capturar, configurar: async () => { throw new Error('sem rede') } })('barbearia')
+  assert.equal(r.estado, 'abriu')
+  assert.equal(fs.readFileSync(path.join(dir, 'visto.txt'), 'utf8'), 'sem')
+})

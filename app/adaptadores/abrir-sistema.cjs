@@ -37,10 +37,10 @@ const textoVisivel = (html) => String(html || '').replace(/<(script|style|noscri
  *   { estado: 'com-erro', motivo, print } abriu, mas a tela veio vazia
  *   { estado: 'nao-abriu', motivo }       sem-comando | nao-montou | nao-ligou | sem-navegador | pasta-invalida
  */
-function criarAbrirSistema({ raiz, capturar, plataforma = process.platform, env = process.env, limites = {} }) {
+function criarAbrirSistema({ raiz, capturar, plataforma = process.platform, env: envBase = process.env, limites = {}, configurar = null }) {
   const LIM = { montar: 4 * 60_000, subir: 40_000, ...limites }
   const npm = plataforma === 'win32' ? 'npm.cmd' : 'npm'
-  const opcoes = (cwd) => ({ cwd, env, windowsHide: true, shell: plataforma === 'win32', detached: plataforma !== 'win32', stdio: 'ignore' })
+  const opcoes = (cwd, env = envBase) => ({ cwd, env, windowsHide: true, shell: plataforma === 'win32', detached: plataforma !== 'win32', stdio: 'ignore' })
   const ateSair = (proc, ms) => new Promise((ok) => {
     const t = setTimeout(() => { derrubar(proc, plataforma); ok(null) }, ms)
     proc.once('error', () => { clearTimeout(t); ok(null) })
@@ -54,7 +54,10 @@ function criarAbrirSistema({ raiz, capturar, plataforma = process.platform, env 
     let scripts = null
     try { scripts = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).scripts } catch { scripts = null }
     if (!scripts || typeof scripts.build !== 'string' || typeof scripts.preview !== 'string') return { estado: 'nao-abriu', motivo: 'sem-comando' }
-    if ((await ateSair(childProcess.spawn(npm, ['run', 'build'], opcoes(dir)), LIM.montar)) !== 0) return { estado: 'nao-abriu', motivo: 'nao-montou' }
+    // Com as configurações públicas do banco (Luiz, 26/12/2026, FIO): sem elas o print da conferência era "ainda não está ligado ao banco".
+    let publicas = {}
+    if (configurar) { try { publicas = (await configurar(dir)) || {} } catch { publicas = {} } }
+    if ((await ateSair(childProcess.spawn(npm, ['run', 'build'], opcoes(dir, { ...envBase, ...publicas })), LIM.montar)) !== 0) return { estado: 'nao-abriu', motivo: 'nao-montou' }
     let porta
     try { porta = await portaLivre() } catch { return { estado: 'nao-abriu', motivo: 'nao-ligou' } }
     const url = `http://localhost:${porta}/`

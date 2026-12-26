@@ -3,6 +3,7 @@
 // ele gostar, ele dispara para implementação."
 // Cada pedido mostra o andamento (na fila, desenhando com barra, pronto para ver, aprovado). Tocar abre a prévia (antes e
 // depois) com Aprovar, Pedir ajuste e Tirar da lista. "Implementar N aprovados" manda para a obra. Nada muda antes disso.
+import { pctDoDesenho } from './andamento-desenho'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { textoDaTrava } from './explicar-trava'
 import { textoDaObra } from './ponte-cota'
@@ -19,7 +20,6 @@ const ROTULO: Record<EstadoItemLista, string> = {
   erro: 'Não deu para desenhar',
 }
 /** Quanto leva, em média, para desenhar um pedido (entender + prévia). A barra anda pelo tempo e para em 95%. */
-const DESENHO_MS = 4 * 60_000
 
 interface Props {
   pasta: string
@@ -70,6 +70,12 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
     const t = setInterval(() => void ler(), andando ? intervaloMs : intervaloMs * 4)
     return () => clearInterval(t)
   }, [ler, andando, intervaloMs])
+  // Com os itens vindos de fora (`dados`), ninguém lê aqui: o relógio do % precisa andar sozinho (ficava parado em 6%).
+  useEffect(() => {
+    if (!dados || !andando) return
+    const t = setInterval(() => setAgora(Date.now()), Math.min(1000, intervaloMs))
+    return () => clearInterval(t)
+  }, [dados, andando, intervaloMs])
 
   const abrir = async (it: ItemLista) => {
     setErro(''); setRecado(''); setAjustando(false); setAjuste(''); setConfirmarTirar(false)
@@ -114,19 +120,20 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
       {itens.length > 0 && (
         <ul className="at-lp__lista" aria-label="Seus pedidos">
           {itens.map((it, i) => {
-            const pct = it.estado === 'desenhando' ? Math.min(95, Math.max(5, Math.round(((agora - Date.parse(it.desde)) / DESENHO_MS) * 100) || 5)) : 0
+            const pct = it.estado === 'desenhando' ? pctDoDesenho(it.desde, agora) : 0
             const aberta = aberto?.id === it.id
             return (
               <li key={it.id} className={`at-lp__item at-lp__item--${it.estado}${aberta ? ' at-lp__item--aberto' : ''}`}>
-                <button type="button" className="at-lp__linha" aria-expanded={aberta} disabled={!['pronto', 'aprovado', 'erro', 'bloqueado'].includes(it.estado)} onClick={() => void abrir(it)}>
+                <button type="button" className="at-lp__linha" aria-expanded={aberta} onClick={() => void abrir(it)}>
                   <span className="at-lp__n">{i + 1}</span>
                   <span className="at-lp__titulo">{textoDaObra(it.titulo, 60)}</span>
                   <span className={`at-lp__chip at-lp__chip--${it.estado}`}>{ROTULO[it.estado]}{it.estado === 'desenhando' ? ` · ${pct}%` : ''}</span>
                 </button>
                 {it.estado === 'desenhando' && <span className="at-lp__barra" role="progressbar" aria-label={`Desenhando ${textoDaObra(it.titulo, 60)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
                 {aberta && aberto && (
-                  <div className="at-lp__det" role="region" aria-label={`Como vai ficar: ${textoDaObra(it.titulo, 60)}`}>
-                    {aberto.texto && <p className="at-lp__pediu">Você pediu: “{textoDaObra(aberto.texto, 300)}”</p>}
+                  <div className="at-lp__det" role="region" aria-label={it.estado === 'fila' || it.estado === 'desenhando' ? `O que você pediu: ${textoDaObra(it.titulo, 60)}` : `Como vai ficar: ${textoDaObra(it.titulo, 60)}`}>
+                    {aberto.texto && <p className="at-lp__pediu">Você pediu: “{textoDaObra(aberto.texto, 2000)}”</p>}
+                    {!!aberto.arquivos?.length && <p className="at-lp__pediu">{aberto.arquivos.length === 1 ? 'Arquivo junto:' : 'Arquivos juntos:'} {aberto.arquivos.map((n) => textoDaObra(n, 120)).join(', ')}</p>}
                     {aberto.ajustes.length > 0 && <p className="at-lp__pediu">Ajustes: {aberto.ajustes.map((a) => `“${textoDaObra(a, 120)}”`).join(', ')}</p>}
                     {it.estado === 'bloqueado' && <p className="at-lp__aviso">Este pedido o Atlas não faz (vai contra as regras de uso). Tire da lista.</p>}
                     {it.estado === 'erro' && <p className="at-lp__aviso">Não consegui desenhar como vai ficar. Peça um ajuste contando de outro jeito, ou tire da lista.</p>}
@@ -137,7 +144,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                     {ajustando ? (
                       <div className="at-lp__ajuste">
                         <label htmlFor={`aj-${it.id}`}>O que mudar no desenho</label>
-                        <textarea id={`aj-${it.id}`} rows={3} value={ajuste} disabled={fazendo} onChange={(e) => { setAjuste(e.target.value); setFaltaAjuste(false) }} placeholder="Ex.: o logo menor e à esquerda" />
+                        <textarea id={`aj-${it.id}`} rows={3} value={ajuste} disabled={fazendo} onChange={(e) => { setAjuste(e.target.value); setFaltaAjuste(false) }} />
                         {faltaAjuste && <span className="at-lp__erro" role="alert">Conte o que mudar no desenho.</span>}
                         <div className="at-lp__acoes">
                           <button type="button" className="at-lp__ok" disabled={fazendo} onClick={() => redesenhar(it.id)}>Redesenhar →</button>

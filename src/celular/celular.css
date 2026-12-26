@@ -622,3 +622,16 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-falar__plano { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; }
 .cel-falar__selo { align-self: flex-start; padding: 3px 9px; border-radius: 999px; font: 600 11px 'Geist', sans-serif; color: #F2B84B; background: #3D3010; }
 .cel-falar__virar { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; }
+/* Luiz (26/12/2026 06h23): o pedido da lista abre embaixo (não de lado) e mostra tudo o que foi pedido; deslizar para a esquerda
+   revela o Tirar atrás do cartão. */
+.cel-lista li.cel-mud__lista-li { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.cel-mud__desliza { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--cardB); }
+.cel-mud__desliza .cel-mud__item { position: relative; z-index: 1; border: 0; border-radius: 0; background: var(--card); transition: width .18s ease; touch-action: pan-y; }
+.cel-mud__desliza .cel-mud__item--deslizado { width: calc(100% - 104px); }
+.cel-mud__tirar-atras { position: absolute; inset: 0 0 0 auto; width: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: #c2410c; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; visibility: hidden; }
+.cel-mud__desliza:has(.cel-mud__item--deslizado) .cel-mud__tirar-atras { visibility: visible; }
+.cel-mud__tirar-atras svg { width: 20px; height: 20px; }
+.cel-mud__pediu { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--cardB); border-radius: 12px; }
+.cel-mud__pediu-txt { margin: 0; max-height: 45vh; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; color: var(--text); }
+.cel-mud__confirma { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--cardB); border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { .cel-mud__desliza .cel-mud__item { transition: none; } }

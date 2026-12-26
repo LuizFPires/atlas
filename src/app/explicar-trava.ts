@@ -128,6 +128,9 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'sem-raio-x': { houve: 'A planilha ainda não foi lida.', fazer: 'Volte um passo e mande a planilha de novo.' },
   'sem-etapas': { houve: 'Ainda não há etapas para mostrar.', fazer: 'Nada a fazer: elas aparecem quando a construção começar.' },
   'sem-teste': { houve: 'Esta obra ainda não tem um teste para abrir.', fazer: 'Nada a fazer: ele aparece quando a construção terminar uma etapa.' },
+  'teste-sem-conta': { houve: 'A versão de teste precisa do banco da obra, e a conta do Supabase não está ligada neste computador.', fazer: 'Religue a conta e toque em “Ver como ficou” de novo. O sistema no ar não foi mexido.', conta: 'supabase' },
+  'teste-sem-banco': { houve: 'Não consegui ler no Supabase as configurações do banco para montar a versão de teste.', fazer: 'Confira a internet e toque em “Ver como ficou” de novo em um minuto. O sistema no ar não foi mexido.' },
+  'teste-nao-montou': { houve: 'A versão de teste não montou neste computador. Pode ser que o Atlas esteja no meio de um ajuste no código.', fazer: 'Espere a obra terminar o passo de agora e toque de novo. Se repetir, toque em Chamar o Claude. O sistema no ar não foi mexido.' },
   'nao-abriu': { houve: 'Não consegui abrir o sistema para teste neste computador.', fazer: 'Tente de novo. Se repetir, toque em Chamar o Claude.' },
   'cancelado': { houve: 'O pedido foi cancelado.', fazer: 'Comece de novo quando quiser.' },
 
