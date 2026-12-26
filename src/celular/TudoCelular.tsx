@@ -18,6 +18,7 @@ import type { PedidoResumo, TipoPedido } from './api'
 import { TEXTO_ANDAMENTO, type EstadoItemLista } from '../app/ponte-posobra'
 import { jaMarcada, juntarRepetidas, resultadoDoTeste, ROTULO_SITUACAO, situacaoDoTeste } from '../app/mudancas-prontas'
 import { Alca } from './Alca'
+import { conferirChave } from './conferir-chave'
 
 export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 
@@ -26,11 +27,13 @@ export const SITE_CODIGO = { github: 'https://github.com/login/device', hosp: 'h
 export const SITE_CHAVE_SUPABASE = 'https://supabase.com/dashboard/account/tokens'
 /** Fly.io (29/11/2026): só aparece quando uma obra pede. Criar a conta (com o GitHub), pôr o cartão e criar a chave. */
 export const SITE_FLY = 'https://fly.io/app/sign-up'
+/** A página do GitHub já abre com o nome e as permissões certas marcadas (26/12/2026). */
+export const SITE_CHAVE_GITHUB = 'https://github.com/settings/tokens/new?description=Atlas&scopes=repo,workflow,read:org,gist'
 export const SITE_CHAVE_VERCEL = 'https://vercel.com/account/settings/tokens'
 /** Pagamento da obra (30/11/2026): a conta é do dono; ele escolhe uma das duas. */
 export const SITE_ASAAS = 'https://www.asaas.com/onboarding/createAccount'
 export const SITE_STRIPE = 'https://dashboard.stripe.com/register'
-/** A chave só vai com o notebook ligado: a fechadura dele muda quando o Atlas reabre, e a chave trancada com a antiga não abriria. */
+/** Atlas antigo no computador: a fechadura muda quando ele reabre, então a chave só vai com ele ligado. O novo guarda a fechadura no cofre. */
 const SO_LIGADO = 'O notebook está desligado. Ligue o notebook (com o Atlas aberto) e mande a chave de novo: ela só vai com ele ligado, para chegar trancada com a fechadura certa.'
 const NOME_CONTA = { github: 'GitHub (o cofre do código)', hosp: 'Vercel (a vitrine)', supabase: 'Supabase (o caderno de dados)' } as const
 
@@ -91,10 +94,44 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
   const [colarSb, setColarSb] = useState(false)
   const c = notebook?.contas
   const login = notebook?.login ?? null
+  // Igor (26/12/2026 11h58): "queria que fosse possível direto pelo celular, com o computador ligado ou não."
+  const podeMandar = ligado || !!notebook?.fechaduraFixa
+  const [chaveGithub, setChaveGithub] = useState('')
+  const [conferindo, setConferindo] = useState(false)
+  const [guardadas, setGuardadas] = useState<Record<string, string | null>>({}) // conta → de quem é (o site confirmou agora)
+  const [refazer, setRefazer] = useState<Record<string, boolean>>({})
+  const idGithub = useId()
+  const chaveEsperando = (k: string) => k in guardadas || !!notebook?.chavesEsperando?.includes(k)
+  /** Confere no site, tranca com o cadeado do computador e manda. true = foi. */
+  const trancarEMandar = async (conta: 'github' | 'vercel', t: string) => {
+    if (!podeMandar) { setErro(SO_LIGADO); return false }
+    if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return false }
+    setConferindo(true)
+    try {
+      const v = await conferirChave(conta, t)
+      const nome = conta === 'github' ? 'O GitHub' : 'A Vercel'
+      if (!v.ok) { setErro(v.motivo === 'permissoes' ? 'Faltam permissões nessa chave. Crie outra pelo botão “Abrir o site do GitHub”, sem mudar o que já vem marcado.' : `${nome} não aceitou essa chave. Copie de novo no site ou crie outra.`); return false }
+      const foi = await fazer('chave_conta', { conta, cifra: await cifrarParaNotebook(notebook.chave, t) }, 'A chave foi, trancada: só o seu notebook abre.')
+      if (foi) { setGuardadas((x) => ({ ...x, [conta]: v.usuario })); setRefazer((x) => ({ ...x, [conta]: false })) }
+      return foi
+    } finally { setConferindo(false) }
+  }
+  const mandarChaveGithub = async () => {
+    const t = chaveGithub.trim()
+    if (!/^gh[po]_[A-Za-z0-9]{30,251}$/.test(t)) { setErro('Essa não parece a chave do GitHub: ela começa com ghp_. Copie de novo no site.'); return }
+    if (await trancarEMandar('github', t)) setChaveGithub('')
+  }
+  const naoDeu = (k: string) => (notebook?.chavesErro?.[k] ? <span className="cel-sub cel-erro" role="alert">{notebook.chavesErro[k]}</span> : null)
+  const avisoGuardada = (k: string) => (
+    <>
+      <span className="cel-sub" role="status"><span className="cel-ponto cel-ponto--vivo" />{guardadas[k] ? <>Conta <b>{guardadas[k]}</b> confirmada. </> : null}{ligado ? 'A chave está guardada. O computador termina de ligar em até 20 segundos.' : 'A chave está guardada e trancada. O computador termina de ligar sozinho quando abrir o Atlas: você não precisa fazer mais nada.'}</span>
+      <button type="button" className="cel-link" onClick={() => setRefazer((x) => ({ ...x, [k]: true }))}>Mandar outra chave</button>
+    </>
+  )
   const mandarChave = async () => {
     const t = chave.trim()
     if (!/^sbp_[A-Za-z0-9]{20,}$/.test(t)) { setErro('Essa chave não tem o formato do Supabase: ela começa com sbp_. Copie de novo no site.'); return }
-    if (!ligado) { setErro(SO_LIGADO); return }
+    if (!podeMandar) { setErro(SO_LIGADO); return }
     if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
     const cifra = await cifrarParaNotebook(notebook.chave, t)
     await fazer('chave_conta', { conta: 'supabase', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
@@ -103,7 +140,7 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
   const mandarChavePag = async () => {
     const t = chavePag.trim()
     if (!/^((sk|rk)_(test|live)_[A-Za-z0-9]{20,}|\$aact_[A-Za-z0-9_=+/:.-]{20,})$/.test(t)) { setErro('Essa não parece a chave secreta do Asaas ($aact_…) nem do Stripe (sk_…). Copie de novo no site.'); return }
-    if (!ligado) { setErro(SO_LIGADO); return }
+    if (!podeMandar) { setErro(SO_LIGADO); return }
     if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
     const cifra = await cifrarParaNotebook(notebook.chave, t)
     await fazer('chave_conta', { conta: 'pagamento', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
@@ -112,16 +149,12 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
   const mandarChaveVercel = async () => {
     const t = chaveVercel.trim()
     if (!/^[A-Za-z0-9_-]{20,200}$/.test(t)) { setErro('Essa não parece a chave da Vercel. Ela é um código comprido de letras e números. Copie de novo pelo botão Copy do site.'); return }
-    if (!ligado) { setErro(SO_LIGADO); return }
-    if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
-    const cifra = await cifrarParaNotebook(notebook.chave, t)
-    await fazer('chave_conta', { conta: 'vercel', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
-    setChaveVercel('')
+    if (await trancarEMandar('vercel', t)) setChaveVercel('')
   }
   const mandarChaveFly = async () => {
     const t = chaveFly.trim()
     if (!/^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(t)) { setErro('Essa chave não tem o formato do Fly.io: ela começa com FlyV1 fm2_. Copie de novo no site.'); return }
-    if (!ligado) { setErro(SO_LIGADO); return }
+    if (!podeMandar) { setErro(SO_LIGADO); return }
     if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
     const cifra = await cifrarParaNotebook(notebook.chave, t)
     await fazer('chave_conta', { conta: 'fly', cifra }, 'A chave foi, trancada: só o seu notebook abre.')
@@ -151,14 +184,17 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
               <span className="cel-forte">{NOME_CONTA[k]}</span>
               {c[k].ligado
                 ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada{c[k].usuario ? ` como ${c[k].usuario}` : ''}</span>
+                : chaveEsperando(k === 'hosp' ? 'vercel' : k) && !refazer[k === 'hosp' ? 'vercel' : k]
+                  ? avisoGuardada(k === 'hosp' ? 'vercel' : k)
                 : k === 'hosp' && notebook?.vercelChave
                   ? <>
+                      {naoDeu('vercel')}
                       <span className="cel-sub cel-usar__txt">1. Abra o site e toque em Create Token. 2. Nome: Atlas nuvem. Scope: Full Account. 3. Toque em Create, depois em Copy, e cole aqui.</span>
                       <div className="cel-validade" role="note" aria-label="Atenção à validade da chave"><b>ATENÇÃO À VALIDADE</b><span>Em Expiration, escolha <b>No expiration</b> (sem validade). Com uma data, a chave vence nesse dia e colocar no ar pelo celular para até você trocar a chave. O Atlas avisa antes.</span></div>
                       <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_VERCEL} target="_blank" rel="noopener noreferrer">Abrir o site da Vercel ↗</a>
-                      <div className="cel-campo"><label htmlFor={idVercel} className="cel-rotulo">Chave da Vercel</label><input id={idVercel} value={chaveVercel} onChange={(e) => setChaveVercel(e.target.value)} autoComplete="off" spellCheck={false} placeholder="Cole a chave aqui" /></div>
-                      {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
-                      <button type="button" className="cel-botao" disabled={indo || !chaveVercel.trim() || !ligado} onClick={() => void mandarChaveVercel()}>Mandar a chave da Vercel para o notebook</button>
+                      <div className="cel-campo"><label htmlFor={idVercel} className="cel-rotulo">Chave da Vercel</label><input id={idVercel} value={chaveVercel} onChange={(e) => setChaveVercel(e.target.value)} autoComplete="off" spellCheck={false} /></div>
+                      {!podeMandar && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                      <button type="button" className="cel-botao" disabled={indo || conferindo || !chaveVercel.trim() || !podeMandar} onClick={() => void mandarChaveVercel()}>{conferindo ? 'Conferindo na Vercel…' : 'Ligar a Vercel com esta chave'}</button>
                     </>
                 : login?.conta === k
                   ? <>
@@ -169,13 +205,23 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
                         <a className="cel-botao" href={SITE_CODIGO[k]} target="_blank" rel="noopener noreferrer">Abrir o site ↗</a>
                       </div>
                     </>
+                  : k === 'github' && !ligado && notebook?.githubChave && notebook.fechaduraFixa
+                    ? <>
+                        {naoDeu('github')}
+                        <span className="cel-sub cel-usar__txt">1. Abra o site e entre na sua conta do GitHub. A página já vem preenchida. 2. Em Expiration, escolha No expiration. 3. Desça até o fim, toque em Generate token, copie a chave e cole aqui.</span>
+                        <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_GITHUB} target="_blank" rel="noopener noreferrer">Abrir o site do GitHub ↗</a>
+                        <div className="cel-campo"><label htmlFor={idGithub} className="cel-rotulo">Chave do GitHub</label><input id={idGithub} value={chaveGithub} onChange={(e) => setChaveGithub(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} /></div>
+                        <button type="button" className="cel-botao" disabled={indo || conferindo || !chaveGithub.trim()} onClick={() => void mandarChaveGithub()}>{conferindo ? 'Conferindo no GitHub…' : 'Ligar o GitHub com esta chave'}</button>
+                      </>
+                  : !ligado
+                    ? <span className="cel-sub">O computador está desligado, e a versão do Atlas nele ainda não liga esta conta assim. Ligue o computador e abra o Atlas uma vez: ele se atualiza e, daí em diante, dá para ligar daqui com ele desligado.</span>
                   : <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('ligar_conta', { conta: k }, 'Pedido enviado: o código aparece aqui.')}>Ligar {k === 'github' ? 'o GitHub' : 'a Vercel'}</button>}
             </section>
           ))}
           {c && (
             <section className="cel-cartao cel-contas__item" aria-label={NOME_CONTA.supabase}>
               <span className="cel-forte">{NOME_CONTA.supabase}</span>
-              {c.supabase.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada</span> : notebook?.entrarSupabase && !colarSb ? (
+              {c.supabase.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada</span> : notebook?.entrarSupabase && !colarSb && (ligado || !notebook.fechaduraFixa) ? (
                 notebook.supabase ? <>
                   <span className="cel-sub">1. Toque em “Entrar no Supabase” e entre na sua conta. 2. O site mostra um código curto. 3. Volte aqui, digite o código e mande. Você não cria chave nenhuma.</span>
                   <a className="cel-botao cel-botao--sec" href={notebook.supabase.url} target="_blank" rel="noopener noreferrer">Entrar no Supabase ↗</a>
@@ -191,9 +237,9 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
               ) : <>
                 <span className="cel-sub">1. Abra o site e crie uma chave (Generate new token). 2. Copie e cole aqui. Ela vai trancada: só o seu notebook abre.</span>
                 <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_SUPABASE} target="_blank" rel="noopener noreferrer">Abrir o site do Supabase ↗</a>
-                <div className="cel-campo"><label htmlFor={idChave} className="cel-rotulo">Chave do Supabase</label><input id={idChave} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} placeholder="sbp_…" /></div>
-                {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
-                <button type="button" className="cel-botao" disabled={indo || !chave.trim() || !ligado} onClick={() => void mandarChave()}>Mandar a chave para o notebook</button>
+                <div className="cel-campo"><label htmlFor={idChave} className="cel-rotulo">Chave do Supabase</label><input id={idChave} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} /></div>
+                {!podeMandar && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                <button type="button" className="cel-botao" disabled={indo || !chave.trim() || !podeMandar} onClick={() => void mandarChave()}>Mandar a chave para o notebook</button>
               </>}
             </section>
           )}
@@ -203,9 +249,9 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
               {c.fly?.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada</span> : <>
                 <span className="cel-sub">Uma obra sua tem um robô que trabalha sozinho, e ele mora aqui. 1. Abra o site e entre com o GitHub (Sign up with GitHub). 2. Coloque um cartão: o plano grátis dá US$ 5 de uso por mês e o robô usa cerca de US$ 2,19. 3. Crie uma chave (Create token), copie e cole aqui.</span>
                 <a className="cel-botao cel-botao--sec" href={SITE_FLY} target="_blank" rel="noopener noreferrer">Abrir o site do Fly.io ↗</a>
-                <div className="cel-campo"><label htmlFor={idFly} className="cel-rotulo">Chave do Fly.io</label><input id={idFly} value={chaveFly} onChange={(e) => setChaveFly(e.target.value)} autoComplete="off" spellCheck={false} placeholder="FlyV1 fm2_…" /></div>
-                {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
-                <button type="button" className="cel-botao" disabled={indo || !chaveFly.trim() || !ligado} onClick={() => void mandarChaveFly()}>Mandar a chave do Fly.io para o notebook</button>
+                <div className="cel-campo"><label htmlFor={idFly} className="cel-rotulo">Chave do Fly.io</label><input id={idFly} value={chaveFly} onChange={(e) => setChaveFly(e.target.value)} autoComplete="off" spellCheck={false} /></div>
+                {!podeMandar && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                <button type="button" className="cel-botao" disabled={indo || !chaveFly.trim() || !podeMandar} onClick={() => void mandarChaveFly()}>Mandar a chave do Fly.io para o notebook</button>
               </>}
             </section>
           )}
@@ -218,8 +264,8 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
                 <a className="cel-botao cel-botao--sec" href={SITE_ASAAS} target="_blank" rel="noopener noreferrer">Abrir o site do Asaas ↗</a>
                 <a className="cel-botao cel-botao--sec" href={SITE_STRIPE} target="_blank" rel="noopener noreferrer">Abrir o site do Stripe ↗</a>
                 <div className="cel-campo"><label htmlFor={idPag} className="cel-rotulo">Chave do pagamento</label><input id={idPag} value={chavePag} onChange={(e) => setChavePag(e.target.value)} autoComplete="off" spellCheck={false} placeholder="$aact_… ou sk_…" /></div>
-                {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
-                <button type="button" className="cel-botao" disabled={indo || !chavePag.trim() || !ligado} onClick={() => void mandarChavePag()}>Mandar a chave do pagamento para o notebook</button>
+                {!podeMandar && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
+                <button type="button" className="cel-botao" disabled={indo || !chavePag.trim() || !podeMandar} onClick={() => void mandarChavePag()}>Mandar a chave do pagamento para o notebook</button>
               </>}
             </section>
           )}

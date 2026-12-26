@@ -33,7 +33,7 @@ export interface Projeto {
   telas_token: string | null
   atualizado_em: string
 }
-export interface PedidoResumo { id: string; tipo: TipoPedido; obra_id: string; estado: 'pendente' | 'entregue' | 'feito' | 'erro'; mensagem: string; criado_em: string; /** Mudança (10/12/2026) ou ideia nova (21/12/2026) esperando o notebook. */ texto?: string }
+export interface PedidoResumo { id: string; tipo: TipoPedido; obra_id: string; estado: 'pendente' | 'entregue' | 'feito' | 'erro'; mensagem: string; criado_em: string; /** Mudança (10/12/2026) ou ideia nova (21/12/2026) esperando o notebook. */ texto?: string; /** Chave trancada esperando o computador: de qual conta (26/12/2026). */ conta?: string }
 /** M96: quem está com a obra agora (computador do dono, nuvem do GitHub dele ou ninguém). */
 export interface LugarDaObra {
   com: 'computador' | 'nuvem' | null; desde: string | null
@@ -135,7 +135,7 @@ export function lerEstado(d: Record<string, unknown>): EstadoCelular {
     momentos: Object.fromEntries((Array.isArray(d.momentos) ? d.momentos : []).flatMap((x) => { const m = lerMomento(x); return m ? [m] : [] })),
     atividades: lerAtividades(d.atividades),
     prototipos: lerPrototipos(d.prototipos),
-    notebook: lerNotebook((Array.isArray(d.momentos) ? d.momentos : []).find((x) => x && typeof x === 'object' && (x as { obra_id?: unknown }).obra_id === ID_NOTEBOOK)),
+    notebook: comChaves(lerNotebook((Array.isArray(d.momentos) ? d.momentos : []).find((x) => x && typeof x === 'object' && (x as { obra_id?: unknown }).obra_id === ID_NOTEBOOK)), pedidos),
     testes: Object.fromEntries((Array.isArray(d.testes) ? d.testes : []).flatMap((t) => { const id = t && typeof t === 'object' ? (t as { obra_id?: unknown }).obra_id : null; const r = lerResumoTeste(t); return typeof id === 'string' && r ? [[id, r]] : [] })),
     nuvem: Object.fromEntries((Array.isArray(d.nuvem) ? d.nuvem : []).flatMap((x) => {
       if (!x || typeof x !== 'object' || typeof (x as { obra_id?: unknown }).obra_id !== 'string') return []
@@ -501,6 +501,15 @@ function lerTrava(x: unknown): TravaObra | null {
 }
 
 /** Confere o que o notebook publicou sobre ele mesmo (contas, login, chave, tampa). */
+/** As chaves trancadas que o celular mandou: as que esperam o computador e a que ele não conseguiu usar (o último pedido de cada conta). */
+export function comChaves(n: NotebookCelular | null, pedidos: readonly PedidoResumo[]): NotebookCelular | null {
+  if (!n) return n
+  const ultimo = new Map<string, PedidoResumo>()
+  for (const p of pedidos) if (p.tipo === 'chave_conta' && typeof p.conta === 'string' && (ultimo.get(p.conta)?.criado_em ?? '') < String(p.criado_em)) ultimo.set(p.conta, p)
+  const chavesEsperando: string[] = []; const chavesErro: Record<string, string> = {}
+  for (const [k, p] of ultimo) { if (p.estado === 'erro') { if (p.mensagem) chavesErro[k] = String(p.mensagem).slice(0, 280) } else chavesEsperando.push(k) }
+  return { ...n, ...(chavesEsperando.length ? { chavesEsperando } : {}), ...(Object.keys(chavesErro).length ? { chavesErro } : {}) }
+}
 export function lerNotebook(x: unknown): NotebookCelular | null {
   if (!x || typeof x !== 'object') return null
   const o = x as Record<string, unknown>
@@ -524,6 +533,9 @@ export function lerNotebook(x: unknown): NotebookCelular | null {
     chave: lerChavePublica(o.chave),
     // Supabase sem chave: só o endereço oficial de entrada passa (nunca um link qualquer vindo do servidor).
     ...(o.entrarSupabase === true ? { entrarSupabase: true } : {}),
+    // 26/12/2026: estes avisos do notebook eram jogados fora aqui, e a chave da Vercel nunca aparecia no celular de verdade.
+    ...(o.vercelChave === true ? { vercelChave: true } : {}), ...(o.githubChave === true ? { githubChave: true } : {}), ...(o.fechaduraFixa === true ? { fechaduraFixa: true } : {}),
+    ...(o.noarPergunta === true ? { noarPergunta: true as const } : {}),
     ...(o.supabase && typeof o.supabase === 'object' && typeof (o.supabase as { url?: unknown }).url === 'string' && /^https:\/\/supabase\.com\/dashboard\/cli\/login\?[A-Za-z0-9_=&%.-]{20,600}$/.test((o.supabase as { url: string }).url) ? { supabase: { url: (o.supabase as { url: string }).url } } : {}),
     tampa: typeof o.tampa === 'boolean' ? o.tampa : null,
     versao: typeof o.versao === 'string' && /^\d+\.\d+\.\d+$/.test(o.versao) ? o.versao : null,

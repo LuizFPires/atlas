@@ -375,6 +375,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
     const pedidos: [string, object, object][] = [
       ['ligar_conta', { conta: 'github', x: 1 }, { conta: 'github' }],
       ['chave_conta', { conta: 'supabase', cifra: CIFRA }, { conta: 'supabase', cifra: CIFRA }],
+      ['chave_conta', { conta: 'github', cifra: CIFRA }, { conta: 'github', cifra: CIFRA }],
       ['ocorrencia', { id: 3, acao: 'resolver', cifra: CIFRA }, { id: 3, acao: 'resolver', cifra: CIFRA }],
       ['ocorrencia', { id: 3, acao: 'adiar', cifra: CIFRA }, { id: 3, acao: 'adiar' }],
       ['trava', { id: 7, acao: 'publico' }, { id: 7, acao: 'publico' }],
@@ -444,7 +445,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['ligar_conta', { conta: 'supabase' }],
       ['chave_conta', { conta: 'supabase', chave: 'sbp_123' }],
       ['chave_conta', { conta: 'supabase', cifra: { ...CIFRA, c: 'não é base64' } }],
-      ['chave_conta', { conta: 'github', cifra: CIFRA }],
+      ['chave_conta', { conta: 'aws', cifra: CIFRA }],
       ['chave_conta', { conta: 'vercel', chave: 'x'.repeat(24) }],
       ['chave_conta', { conta: 'supabase', etapa: 'codigo', codigo: '' }],
       ['chave_conta', { conta: 'noar', sim: 'sim' }],

@@ -1026,6 +1026,8 @@ handle('atlas:contas:supabaseEntrar', async (b) => {
 handle('atlas:contas:supabaseSozinho', () => (leitorSupabase ? leitorSupabase.situacao() : { ligado: false }))
 handle('atlas:contas:supabaseEndereco', () => supabaseLogin.iniciar().url)
 handle('atlas:contas:supabaseCodigo', async (codigo) => { const r = await supabaseLogin.confirmar(String(codigo ?? '').slice(0, 80)); if (r && r.ok) copiarChavesNoArDepois(); return r })
+// GitHub por chave (26/12/2026): vem do celular, trancada, também com o computador desligado na hora em que a pessoa mandou.
+handle('atlas:contas:chaveGithub', async (chave) => contasCli.guardarChaveGithub(String(chave ?? '')))
 // Fly.io (29/11/2026): o cartão e a chave abrem no mesmo site ao lado; o endereço é fixo aqui, a tela só diz qual página.
 handle('atlas:contas:abrirFly', (pagina, b) => {
   const u = { cartao: 'https://fly.io/dashboard/personal/billing', chave: 'https://fly.io/dashboard/personal/tokens' }[String(pagina)]

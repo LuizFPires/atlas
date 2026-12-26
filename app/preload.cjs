@@ -167,6 +167,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     abrirFly: (pagina, b) => chamar('atlas:contas:abrirFly', String(pagina), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
     chaveFly: (chave) => chamar('atlas:contas:chaveFly', String(chave ?? '')),
     abrirVercel: (b) => chamar('atlas:contas:abrirVercel', { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
+    chaveGithub: (chave) => chamar('atlas:contas:chaveGithub', String(chave ?? '')),
     chaveVercel: (chave) => chamar('atlas:contas:chaveVercel', String(chave ?? '')),
     chavePagamento: (chave) => chamar('atlas:contas:chavePagamento', String(chave ?? '')),
     situacaoPagamento: () => chamar('atlas:contas:pagamento'),

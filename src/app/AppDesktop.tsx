@@ -99,6 +99,7 @@ import { CHAVE_ENCERRADO, ContextoLicenca, useLicencaNoApp } from './licenca-no-
 import { ContextoAssinante, ContextoPlanoAtlas, libera, type RecursoPlano } from './plano-atlas'
 import { AvisoPlano } from './AvisoPlano'
 import { AcessoEncerrado } from './AcessoEncerrado'
+import { chaveDoCofre } from './cifra-celular'
 import { criarExecutorRemoto, criarMemoriaRemotoLocal, ligarCelularRemoto } from './celular-remoto'
 import { criarCanalRemotoApi } from './celular-canal'
 import { ComprarAtlas, type PedidoCompraNoApp } from './ComprarAtlas'
@@ -573,7 +574,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
       setFotoCelular(foto)
       setPainelAjuda((a) => a ?? { contexto: { origem: 'menu', ...(pasta ? { pasta } : {}) }, n: Date.now() })
     }
-    const ex = criarExecutorRemoto({ ideia: ponteIdeia, melhoria: ponteMelhoria, obras: ponteObras, prototipo: pontePrototipo, estilo: ponteEstilo, batismo: ponteBatismo, construcao: pontesModo.construcao, modos: pontesModo.modos, painel: pontePainel, arquivos: ponteArquivos, aoFotoAjuda, testar: ponteTestar, ajuda: ponteAjuda, contas: ponteLigar ?? undefined, nuvem: ponteNuvem, ocorrencias: ponteOcorrencias, travas: ponteTravas, noAr: ponteNoAr, posobra: pontePosObra, licenca: ponteLicenca, cota: ponteCota, tampa: ponte.tampa, atualizacao: ponte.atualizacao, appsProntos: ponte.appsProntos }, canal, criarMemoriaRemotoLocal())
+    const ex = criarExecutorRemoto({ ideia: ponteIdeia, melhoria: ponteMelhoria, obras: ponteObras, prototipo: pontePrototipo, estilo: ponteEstilo, batismo: ponteBatismo, construcao: pontesModo.construcao, modos: pontesModo.modos, painel: pontePainel, arquivos: ponteArquivos, aoFotoAjuda, testar: ponteTestar, ajuda: ponteAjuda, contas: ponteLigar ?? undefined, nuvem: ponteNuvem, ocorrencias: ponteOcorrencias, travas: ponteTravas, noAr: ponteNoAr, posobra: pontePosObra, licenca: ponteLicenca, cota: ponteCota, tampa: ponte.tampa, atualizacao: ponte.atualizacao, appsProntos: ponte.appsProntos, chave: () => chaveDoCofre(ponte.cofre) }, canal, criarMemoriaRemotoLocal())
     return ligarCelularRemoto(ex)
   }, [remotoLigado, ponte, ponteIdeia, ponteObras, pontePrototipo, ponteEstilo, ponteBatismo, pontesModo, pontePainel, ponteArquivos, ponteAjuda, ponteTestar, ponteLigar, ponteOcorrencias, ponteTravas, ponteNoAr, pontePosObra, ponteLicenca, ponteCota, ponteMelhoria, ponteNuvem])
 

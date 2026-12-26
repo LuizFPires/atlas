@@ -17,7 +17,7 @@ import { criarOcorrenciasFixture, OCORRENCIA_EXEMPLO } from './ponte-ocorrencia'
 import { criarTravasFixture } from './ponte-travas'
 import { criarNoArFixture } from './ponte-no-ar'
 import { criarLicencaFixture, criarPosObraFixture, type PedidoPosObra } from './ponte-posobra'
-import { cifrarBytesParaNotebook, cifrarParaNotebook, criarChaveDoNotebook } from './cifra-celular'
+import { chaveDoCofre, cifrarBytesParaNotebook, cifrarParaNotebook, criarChaveDoNotebook } from './cifra-celular'
 
 const JPG = 'data:image/jpeg;base64,/9j/4AAQ'
 const relato = 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado no caderno.'
@@ -537,7 +537,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     const pasta = (await m.pontes.obras.criarSubpasta('barbearia')).pasta
     return { ...m, ex, momentos, notebooks, contas, aposLigar, ocorrencias, travas, noAr, posobra, licenca, tampa, par, pasta }
   }
-  const ped = (n: number, tipo: PedidoRemoto['tipo'], dados: Record<string, unknown> = {}, obra_id = 'barbearia') => pedido({ id: String(n).repeat(32), tipo, obra_id, dados })
+  const ped = (n: number, tipo: PedidoRemoto['tipo'], dados: Record<string, unknown> = {}, obra_id = 'barbearia') => pedido({ id: String(n).repeat(32), tipo, obra_id, dados, criado_em: new Date().toISOString() })
 
   // Luiz, 11/12/2026 09h26: a obra andando no celular. O notebook manda a equipe de agora, o último sinal, os andares e o que falta.
   test('o momento da obra leva o "ao vivo": equipe, sinal, andares com as tarefas e quanto falta', async () => {
@@ -656,6 +656,37 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect((await t.contas.situacao()).fly?.ligado).toBe(true)
     expect(t.notebooks.at(-1)!.pedidas).toEqual([])
     localStorage.clear()
+  })
+
+  // Igor (26/12/2026 11h58): ligar o GitHub pelo celular com o computador desligado.
+  test('GitHub por chave: mandada com o computador desligado, abre depois de o Atlas fechar e abrir (a fechadura mora no cofre)', async () => {
+    const m = new Map<string, string>()
+    const cofre = { ler: async (c: string) => m.get(c) ?? null, guardar: async (c: string, v: string) => { m.set(c, v) } }
+    const antes = await chaveDoCofre(cofre)
+    expect(antes.fixa).toBe(true)
+    const cifra = await cifrarParaNotebook(antes.publica, 'ghp_' + 'a'.repeat(36))
+    const t = await completo()
+    const fila = [[ped(1, 'chave_conta', { conta: 'github', cifra })]]
+    const notebooks: NotebookCelular[] = []
+    const ex = criarExecutorRemoto({ ...t.pontes, contas: { ...t.contas, aposLigar: t.aposLigar }, chave: () => chaveDoCofre(cofre) }, { ...t.canal, notebook: async (n) => { notebooks.push(n) }, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)!.estado).toBe('feito')
+    expect((await t.contas.situacao()).github.ligado).toBe(true)
+    expect(notebooks.at(-1)).toEqual(expect.objectContaining({ githubChave: true, fechaduraFixa: true }))
+    expect(JSON.stringify(notebooks)).not.toContain('"d"')
+  })
+  test('cofre indisponível: fechadura só da memória, sem prometer que dá com o computador desligado', async () => {
+    const par = await chaveDoCofre({ ler: async () => { throw new Error('cofre-indisponivel') }, guardar: async () => {} })
+    expect(par.fixa).toBeUndefined()
+    expect(await par.abrir(await cifrarParaNotebook(par.publica, 'oi'))).toBe('oi')
+  })
+  test('pedido velho de "Ligar o GitHub" (o computador estava desligado) não começa login nenhum', async () => {
+    const t = await completo([[pedido({ id: '9'.repeat(32), tipo: 'ligar_conta', obra_id: '_notebook', dados: { conta: 'github' }, criado_em: new Date(Date.now() - 3600_000).toISOString() })], []])
+    const ligar = vi.spyOn(t.contas, 'ligar')
+    const ex = criarExecutorRemoto({ ...t.pontes, contas: t.contas, chave: async () => t.par }, t.canal, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(ligar).not.toHaveBeenCalled()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro', mensagem: expect.stringMatching(/ficou velho/) }))
   })
 
   test('Vercel por chave (Luiz, 11/12/2026): a chave colada no celular vai cifrada e liga a Vercel no notebook', async () => {

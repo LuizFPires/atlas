@@ -228,7 +228,7 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
         if (!/^[A-Za-z0-9-]{4,80}$/.test(codigo)) throw invalido()
         return { conta: 'supabase', etapa: 'codigo', codigo }
       }
-      if (!['supabase', 'fly', 'pagamento', 'vercel'].includes(dados.conta as string)) throw invalido()
+      if (!['supabase', 'fly', 'pagamento', 'vercel', 'github'].includes(dados.conta as string)) throw invalido()
       return { conta: dados.conta, cifra: cifra(dados.cifra) }
     case 'ocorrencia': {
       const id = dados.id
@@ -366,6 +366,8 @@ const textoEsperando = (p: Pedido) => {
   if (p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && typeof d.texto === 'string') return { texto: String(d.texto).slice(0, 300) }
   // 21/12/2026: a ideia esperando o notebook volta com o texto (é do próprio dono), para o celular perguntar "é a mesma ideia?".
   if (p.tipo === 'obra_nova' && p.estado === 'pendente' && typeof d.relato === 'string') return { texto: String(d.relato).slice(0, 300) }
+  // 26/12/2026: a chave trancada esperando o computador ligar. Só o nome da conta volta; nunca o embrulho.
+  if (p.tipo === 'chave_conta' && p.estado !== 'feito' && d.cifra && typeof d.conta === 'string') return { conta: d.conta }
   return {}
 }
 const pedidoParaFora = (p: Pedido) => ({ id: p.id, tipo: p.tipo, obra_id: p.obra_id, estado: p.estado, mensagem: p.mensagem, criado_em: p.criado_em.toISOString(), ...textoEsperando(p) })

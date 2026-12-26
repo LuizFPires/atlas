@@ -43,7 +43,7 @@ import { quandoTirada, telasParaVer } from './telas-para-ver'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
 import type { PonteTampa } from './Aprovar'
-import { b64, criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra } from './cifra-celular'
+import { b64, criarChaveDoNotebook, type ChavePublicaNotebook, type Cifra, type ParDoNotebook } from './cifra-celular'
 
 
 /** Uma parada do diário que vai para o painel do Luiz (travas recentes no admin). */
@@ -147,6 +147,13 @@ export interface NotebookCelular {
   supabase?: { url: string }
   /** Vercel por chave (11/12/2026): o notebook aceita a chave colada (serve também à nuvem). */
   vercelChave?: boolean
+  /** GitHub por chave (26/12/2026), e a fechadura que não muda: dá para mandar com o computador desligado. */
+  githubChave?: boolean
+  fechaduraFixa?: boolean
+  /** Só no celular: contas com chave trancada esperando o computador abrir o Atlas. */
+  chavesEsperando?: string[]
+  /** Só no celular: a última chave que o computador não conseguiu usar, com o motivo. */
+  chavesErro?: Record<string, string>
   /** Luiz, 11/12/2026 20h24: o dono usa a nuvem e ainda não respondeu se libera o colocar no ar por ela. */
   noarPergunta?: true
 }
@@ -266,7 +273,7 @@ export interface PontesRemoto {
   /** Atualização do Atlas (a mesma do aviso "Versão nova" do computador). */
   atualizacao?: { pronta(): Promise<string | null>; instalar(): Promise<boolean>; situacao?(): Promise<{ versaoAtual: string } | null> }
   /** Para cifrar as chaves que vêm do celular (testes injetam um par conhecido). */
-  chave?: () => Promise<{ publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string>; abrirBytes(c: Cifra): Promise<Uint8Array> }>
+  chave?: () => Promise<ParDoNotebook>
 }
 
 const OCUPADO: Record<TipoPedido, string> = {
@@ -328,8 +335,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   }
   const lembrar = (obraId: string, o: ObraLigada) => memoria.gravar({ ...memoria.ler(), [obraId]: o })
 
-  // Tudo pelo celular (Luiz, 28/11/2026). O par de chaves fica só na memória (Atlas reaberto = par novo).
-  let par: { publica: ChavePublicaNotebook; abrir(c: Cifra): Promise<string>; abrirBytes(c: Cifra): Promise<Uint8Array> } | null = null
+  // Tudo pelo celular (Luiz, 28/11/2026). O par de chaves mora no cofre do sistema (26/12/2026); sem cofre, só na memória.
+  let par: ParDoNotebook | null = null
   const minhaChave = async () => (par ??= await (p.chave ?? criarChaveDoNotebook)())
   /** Arquivos mandados trancados pelo celular (parada ou pedido de mudança): baixa, destranca aqui e guarda na pasta da obra.
    *  Devolve os nomes guardados. Se um não abrir, nada segue e o celular manda de novo. */
@@ -680,6 +687,9 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       case 'ligar_conta': {
         if (!p.contas) throw new ErroLeigo(ATUALIZE)
         const conta = ped.dados.conta === 'hosp' ? 'hosp' : 'github'
+        // Igor (26/12/2026): 10 toques com o computador desligado viravam 10 logins em fila, um derrubando o código do outro.
+        if (Date.now() - Date.parse(ped.criado_em) > 15 * 60_000) throw new ErroLeigo('Este pedido ficou velho. Toque em Ligar de novo: o código aparece na hora.')
+        if (login?.conta === conta && Date.now() - login.desde < 2 * 60_000) return publicarNotebook(true)
         const r = await p.contas.ligar(conta, SEM_PAINEL)
         login = { conta, codigo: r.codigo, desde: Date.now() }
         loginErro = null
@@ -700,6 +710,12 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           const g = await p.contas.chavePagamento(await abrirCifra(ped.dados.cifra))
           if (!g.ok) throw new ErroLeigo(g.motivo === 'formato' ? 'Essa não parece a chave secreta do Asaas ($aact_…) nem do Stripe (sk_…). Copie de novo no site.' : g.motivo === 'recusada' ? 'O site do pagamento recusou essa chave. Gere uma nova e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
           esquecerContas(['pagamento'])
+          return contasLigadas()
+        }
+        if (ped.dados.conta === 'github') {
+          if (!p.contas.chaveGithub) throw new ErroLeigo(ATUALIZE)
+          const g = await p.contas.chaveGithub(await abrirCifra(ped.dados.cifra))
+          if (!g.ok) throw new ErroLeigo(g.motivo === 'permissoes' ? 'Essa chave do GitHub não tem as permissões que o Atlas precisa. Crie outra pelo botão "Abrir o site do GitHub", sem mudar o que já vem marcado.' : g.motivo === 'formato' ? 'Essa não parece a chave do GitHub (começa com ghp_). Copie de novo no site.' : g.motivo === 'recusada' ? 'O GitHub não aceitou essa chave. Crie outra no site e mande de novo.' : 'O notebook está sem internet agora. Tente de novo daqui a pouco.')
           return contasLigadas()
         }
         if (ped.dados.conta === 'vercel') {
@@ -1161,7 +1177,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const semChave = !!(p.contas?.supabaseEndereco && p.contas?.supabaseCodigo)
     const cfgNuvem = p.nuvem?.liberarNoAr ? await p.nuvem.config().catch(() => null) : null
     const noarPergunta = !!(cfgNuvem && cfgNuvem.ligada && !cfgNuvem.noarPerguntado)
-    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(noarPergunta ? { noarPergunta: true as const } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
+    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(p.contas?.chaveGithub ? { githubChave: true } : {}), ...(ch?.fixa ? { fechaduraFixa: true } : {}), ...(noarPergunta ? { noarPergunta: true as const } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)

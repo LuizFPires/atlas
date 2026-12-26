@@ -8813,6 +8813,62 @@ var require_contas_cli = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					};
 				}
 			},
+			/** GitHub por chave (Igor, 26/12/2026 11h58: ligar pelo celular com o computador desligado). A chave chega trancada; aqui o próprio
+			*  gh confere quem é e as permissões ANTES de entrar (um login que já existe não se perde) e guarda no cofre dele. */
+			async guardarChaveGithub(bruta) {
+				const chave = String(bruta ?? "").trim();
+				if (!/^gh[po]_[A-Za-z0-9]{30,251}$/.test(chave)) return {
+					ok: false,
+					motivo: "formato"
+				};
+				const r = await rodarCom(gh(), [
+					"api",
+					"--include",
+					"user",
+					"--hostname",
+					"github.com"
+				], {
+					GH_TOKEN: chave,
+					GH_PROMPT_DISABLED: "1"
+				});
+				const txt = String(r.saida || "");
+				const status = /HTTP\/[\d.]+\s+(\d{3})/.exec(txt);
+				if (!status) return {
+					ok: false,
+					motivo: "sem-internet"
+				};
+				if (status[1] === "401" || status[1] === "403") return {
+					ok: false,
+					motivo: "recusada"
+				};
+				if (r.codigo !== 0 || status[1] !== "200") return {
+					ok: false,
+					motivo: "sem-internet"
+				};
+				const escopos = ((/^x-oauth-scopes:\s*(.*)$/im.exec(txt) || [])[1] || "").split(",").map((x) => x.trim());
+				if (!["repo", "workflow"].every((x) => escopos.includes(x)) || !escopos.some((x) => /^(read|write|admin):org$/.test(x))) return {
+					ok: false,
+					motivo: "permissoes"
+				};
+				if ((await rodarCom(gh(), [
+					"auth",
+					"login",
+					"--hostname",
+					"github.com",
+					"--git-protocol",
+					"https",
+					"--with-token"
+				], { GH_PROMPT_DISABLED: "1" }, 3e4, { entrada: chave + "\n" })).codigo !== 0) return {
+					ok: false,
+					motivo: "sem-internet"
+				};
+				estados.github = "ligado";
+				const login = /"login":\s*"([A-Za-z0-9-]{1,60})"/.exec(txt);
+				return {
+					ok: true,
+					usuario: login ? login[1] : null
+				};
+			},
 			/** Vercel (Luiz, 11/12/2026 20h36): testa a chave na própria Vercel (quem é o dono) e só então guarda no cofre. */
 			async guardarChaveVercel(bruta) {
 				const chave = String(bruta ?? "").trim();
