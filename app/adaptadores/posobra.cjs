@@ -739,7 +739,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         // Com a obra trabalhando, o pedido espera na fila e o vigia aplica quando a linha parar: a correção pela Ajuda (Luiz,
         // 01/12/2026) e, desde a revisão geral (02/12/2026), qualquer pedido de mudança (antes dava "ja-rodando").
         // Luiz (25/12/2026): com a obra terminando um passo na nuvem, idem (antes dava erro obra-na-nuvem e o pedido se perdia).
-        if (!e || !/^(ja-rodando|obra-na-nuvem|main-atrasada)$/.test(String(e.message))) throw e
+        if (!e || !/^(ja-rodando|obra-na-nuvem|main-atrasada|trazer-[a-z-]+)$/.test(String(e.message))) throw e
         const fila = lerFila(pasta)
         if (fila.length >= 5) throw e
         garantirSubpasta(raiz, pasta, 'posobra')
@@ -768,7 +768,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const comoCorrecao = primeira.correcao !== false
       try { await registrar(pasta, p, pl, { correcao: comoCorrecao, revisao: primeira.revisao === true && !comoCorrecao, ...(primeira.desenho ? { desenho: primeira.desenho } : {}) }) } catch (e) {
         // Passageiro (obra trabalhando, Claude fora, cota): fica na fila e tenta de novo. O resto não vai passar: sai e avisa.
-        if (e && /^(ja-rodando|obra-na-nuvem|main-atrasada|claude-)/.test(String(e.message))) throw e
+        if (e && /^(ja-rodando|obra-na-nuvem|main-atrasada|trazer-|claude-)/.test(String(e.message))) throw e
         gravarAtomico(arquivoFila(pasta), JSON.stringify(resto) + '\n')
         throw new Error('correcao-nao-entrou')
       }

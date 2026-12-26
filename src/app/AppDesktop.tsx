@@ -70,7 +70,7 @@ import { criarPoliticaFixture, politicaIndisponivel, type PontePolitica } from '
 import type { Selecao } from './publicar-dados'
 import { SemObra } from './SemObra'
 import { Retomar } from './Retomar'
-import { criarRetomarFixture, retomarIndisponivel, religarLinha, type ObraParada, type PonteRetomar } from './ponte-retomar'
+import { criarRetomarFixture, retomarIndisponivel, religarLinha, type CausaTrazer, type ObraParada, type PonteRetomar } from './ponte-retomar'
 import { criarPainelFixture, painelIndisponivel, type PontePainel } from './ponte-painel'
 import { criarOcorrenciasFixture, ocorrenciasIndisponivel, type PonteOcorrencias } from './ponte-ocorrencia'
 import { cotaIndisponivel, criarCotaFixture, type PonteCota } from './ponte-cota'
@@ -622,9 +622,21 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   }
   if (tela === TELA_CLAUDE) return com(<Claude claude={ponteClaude} onContinuar={() => { const v = voltarDoClaude.current; voltarDoClaude.current = null; setTela(v ?? TELA_CELULAR) }} onPedirAjuda={() => abrirAjuda({ origem: 'menu', onde: 'a conexão com o Claude' })} />)
   // Caminho novo (23/11/2026): as contas saíram da instalação e vêm antes de começar a construção (fluxo 'contas'). --tela=F04 ainda abre.
+  // Luiz (26/12/2026 07h23): o aviso do Retomar sobrevive à ida até a tela das contas, e a Ajuda recebe o motivo.
+  const avisoDoRetomar = {
+    onLigarGithub: ponteLigar ? () => setReligandoConta(true) : undefined,
+    onImpedida: (o: ObraParada, causa: CausaTrazer) => {
+      const por = (x: ObraParada) => (x.pasta === o.pasta ? { ...x, impedida: causa } : x)
+      setParadaF12((p) => (p ? por(p) : p)); setOutrasF12((l) => l.map(por))
+    },
+    onAjuda: (o: ObraParada, causa: CausaTrazer) => abrirAjuda({ origem: 'erro', obra: o.nome, pasta: o.pasta, onde: 'a tela de continuar a obra', erro: { titulo: 'A obra não continuou neste computador', detalhe: causa } }),
+  }
+  const voltarAoRetomar = () => { if (paradaF12) voltarDasContas(paradaF12.pasta); else setReligandoConta(false) }
+  const contasDoRetomar = ponteLigar ? <Contas contas={ponteContas} ligar={ponteLigar} resend={ponteResend} jaExistem rotuloFim="Tudo ligado · Voltar à obra →" navegador={modoFixture() ? undefined : ponte.navegador} onVoltar={voltarAoRetomar} onContinuar={voltarAoRetomar} onPedirAjuda={pedirAjudaPasso} /> : null
   if (tela === TELA_CONTAS) return com(<Contas contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={() => setTela(TELA_CELULAR)} onPedirAjuda={pedirAjudaPasso} />)
   if (tela === TELA_CELULAR) return com(<Celular celular={ponteCelular} onVoltar={() => setTela(TELA_CLAUDE)} onConcluir={() => setTela(TELA_NUVEM)} />)
   if (tela === TELA_NUVEM) return com(<OndeTrabalha nuvem={ponteNuvem} onVoltar={() => { if (nuvemDepois) { setNuvemDepois(false); setTela('F05') } else setTela(TELA_CELULAR) }} onConcluir={() => { setNuvemDepois(false); setTela('F05') }} />)
+  if (tela === TELA_RETOMAR && paradaF12 && religandoConta && ponteLigar) return com(contasDoRetomar)
   if (tela === TELA_RETOMAR && paradaF12) {
     return com(
       <Retomar
@@ -635,6 +647,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
         onContinuou={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra'); setTela('F05') }}
         onDeixarNaNuvem={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra'); setTela('F05') }}
         onAgoraNao={() => setTela('F05')}
+        {...avisoDoRetomar}
       />,
     )
   }
@@ -718,8 +731,9 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'obras' && fluxo === 'contas' && ponteLigar && !outrasContas && situacaoContas && todasLigadas(situacaoContas)) conteudo = <ContasProntas situacao={situacaoContas} onContinuar={() => setFluxo('aprovar')} onOutras={() => setOutrasContas(true)} />
   // Criar e ligar juntos (Luiz, 29/11/2026): a tela das contas já liga cada uma; ao terminar, segue direto.
   else if (ativo === 'obras' && fluxo === 'contas') conteudo = <Contas porQue={outrasContas ? null : motivoDasContas(situacaoContas)} contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} onContinuar={() => setFluxo('aprovar')} onPedirAjuda={pedirAjudaPasso} />
+  else if (ativo === 'retomar' && paradaF12 && religandoConta && ponteLigar) conteudo = contasDoRetomar
   else if (ativo === 'retomar') conteudo = paradaF12
-    ? <Retomar obra={paradaF12} outras={outrasF12} nome={dono || undefined} retomar={ponteRetomar} onContinuou={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra') }} onDeixarNaNuvem={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra') }} onAgoraNao={() => setAtivo('obras')} />
+    ? <Retomar obra={paradaF12} outras={outrasF12} nome={dono || undefined} retomar={ponteRetomar} onContinuou={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra') }} onDeixarNaNuvem={(o) => { setObraAtual({ nome: o.nome, pasta: o.pasta }); setFluxo('lista'); setAtivo('obra') }} onAgoraNao={() => setAtivo('obras')} {...avisoDoRetomar} />
     : <SemObra rotulo="COMO RETOMAR" titulo="Nenhuma obra parada agora." texto="Se o computador desligar ou a cota do Claude acabar, a obra para no ponto em que estava. Quando você abrir o Atlas pelo ícone, ele mostra a obra aqui, com um botão só: Continuar obra." onIrObras={() => setAtivo('obras')} />
   // Luiz, 18/12/2026 16h40: dentro da obra, o protótipo tem uma linha só no topo, como o painel (abas e Testar a ideia nela).
   else if (ativo === 'prototipo' && obraAtual) conteudo = <Prototipo obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setAtivo('obras')} onConcluir={() => { setAtivo('obras'); setFluxo('batismo') }}

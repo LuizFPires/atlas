@@ -65,6 +65,19 @@ function criarChamada({ cofre, hashComputador, api = process.env.ATLAS_API_URL, 
   }
 }
 
+/**
+ * Por que não deu para trazer do GitHub (Igor, 26/12/2026: o GitHub tinha saído do computador e a tela mandava fechar programas).
+ * Só o código fixo vai à tela; o erro do git vai ao diário e à Ajuda.
+ */
+function causaDoGit(erro) {
+  const t = String(erro || '')
+  if (/could not read (username|password)|authentication failed|terminal prompts disabled|repository .*not found|invalid (username|credentials)|bad credentials|returned error: 40[13]|gh auth login/i.test(t)) return 'trazer-sem-github'
+  if (/could not resolve|failed to connect|couldn't connect|connection (timed out|was reset|refused)|network is unreachable|operation timed out|recv failure|unable to access/i.test(t)) return 'trazer-sem-internet'
+  if (/index\.lock|\.lock'|unable to (unlink|create|write)|permission denied|being used by another process|device or resource busy/i.test(t)) return 'main-atrasada'
+  return 'trazer-falhou'
+}
+const CAUSAS_TRAZER = ['trazer-sem-github', 'trazer-sem-internet', 'main-atrasada', 'trazer-falhou']
+
 /** deps: { cofre, hashComputador, api, buscar, ligada (a nuvem está ligada nesta licença?), repoDe (pasta -> 'dono/repo'|null), agora,
  *  estado (estado-obra.cjs: trazer/guardar/puxar), dirDe (pasta -> pasta completa da obra) } */
 function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, ligada = () => false, repoDe = () => null, agora = () => new Date(), estado = null, dirDe = (p) => p }) {
@@ -99,10 +112,12 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
           const p = await estado.puxar(dirDe(pasta))
           // TALKIN (15/12/2026): a main daqui ficou para trás da do GitHub e não deu para trazer. Ligar agora faria a linha refazer
           // o que a nuvem já fez (e criar uma segunda versão por cima). Não libera; tenta de novo no minuto seguinte.
-          if (p && p.atrasada === true) r = { pega: false, com: 'computador', devolver: false, trazendo: true, motivo: 'main-atrasada' }
+          if (p && p.atrasada === true) r = { pega: false, com: 'computador', devolver: false, trazendo: true, motivo: 'main-atrasada', causa: 'main-atrasada' }
         } catch (e) {
           // Igor (25/12/2026): não é "main atrasada"; é o git que falhou ao buscar. Guarda o erro (curto) para a tela e a Ajuda.
-          r = { pega: false, com: 'computador', devolver: false, trazendo: true, motivo: 'trazer-falhou', erro: String((e && e.message) || e || '').replace(/\s+/g, ' ').slice(0, 300) }
+          // O texto do git vem em `detalhe`; a mensagem é só o código ("estado-git"), que não diz nada.
+          const erro = String((e && (e.detalhe || e.message)) || e || '').replace(/\s+/g, ' ').slice(0, 300)
+          r = { pega: false, com: 'computador', devolver: false, trazendo: true, motivo: 'trazer-falhou', causa: causaDoGit(erro), erro }
         }
       }
       guardada.set(pasta, { ...r, em: agora().getTime() })
@@ -154,4 +169,4 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
   }
 }
 
-module.exports = { criarChamada, criarVez, idDaObra, repoDoRemoto, repoDaPasta, VALE_MS }
+module.exports = { causaDoGit, CAUSAS_TRAZER, criarChamada, criarVez, idDaObra, repoDoRemoto, repoDaPasta, VALE_MS }

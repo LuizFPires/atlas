@@ -197,3 +197,23 @@ test('erro ao buscar do GitHub não é "main atrasada": motivo trazer-falhou com
   assert.equal(r.motivo, 'trazer-falhou')
   assert.match(v.situacao('agenda').erro, /dubious ownership/)
 })
+
+// Igor (26/12/2026 07h23): "Continuar obra" falhava sempre e a tela mandava fechar programas; o GitHub tinha saído do computador.
+test('falha ao buscar do GitHub: diz a causa certa (GitHub desligado, sem internet, pasta em uso, outra) e guarda o erro de verdade do git', async () => {
+  const casos = [
+    ["fatal: could not read Username for 'https://github.com': terminal prompts disabled", 'trazer-sem-github'],
+    ["remote: Repository not found.\nfatal: repository 'https://github.com/a/b/' not found", 'trazer-sem-github'],
+    ["fatal: Authentication failed for 'https://github.com/a/b/'", 'trazer-sem-github'],
+    ["fatal: unable to access 'https://github.com/a/b/': Could not resolve host: github.com", 'trazer-sem-internet'],
+    ["fatal: Unable to create 'C:/x/.git/index.lock': File exists.", 'main-atrasada'],
+    ["error: unable to unlink old 'src/a.ts': Permission denied", 'main-atrasada'],
+    ['fatal: detected dubious ownership in repository', 'trazer-falhou'],
+  ]
+  for (const [detalhe, causa] of casos) {
+    const estado = { trazer: async () => {}, guardar: async () => {}, puxar: async () => { const e = new Error('estado-git'); e.detalhe = detalhe; throw e } }
+    const v = criarVez(base({ buscar: servidorFalso({ pegar: { pega: true, com: 'computador', devolver: false } }).buscar, estado, dirDe: (p) => `/obras/${p}` }))
+    const r = await v.pedir('agenda')
+    assert.equal(r.causa, causa, detalhe)
+    assert.equal(r.erro.slice(0, 12), detalhe.slice(0, 12))
+  }
+})

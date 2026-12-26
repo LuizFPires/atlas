@@ -15,9 +15,10 @@
 'use strict'
 const fs = require('node:fs')
 const { caminhoSeguro } = require('../seguro.cjs')
-const { NOME_PASTA, lerTexto } = require('./obra-fs.cjs')
+const { NOME_PASTA, lerTexto, lerJson } = require('./obra-fs.cjs')
 const { comoDado } = require('./plan-md.cjs')
 const { lerPlanoDoTexto } = require('./painel.cjs')
+const { CAUSAS_TRAZER } = require('./vez.cjs')
 
 /** Nome da obra = o que vem depois de "# PLAN — " (DADO: normalizado para uma linha). */
 function nomeDoPlan(texto, pasta) {
@@ -63,6 +64,13 @@ function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuve
           if (typeof naNuvemAgora === 'function' && fs.existsSync(caminhoSeguro(raiz, pasta, '.atlas', 'nuvem.json'))) {
             try { agoraNaNuvem = (await naNuvemAgora(pasta)) === true } catch { /* sem servidor: o caminho de antes */ }
           }
+          // Luiz (26/12/2026, Igor em ciclo): a última tentativa não conseguiu trazer o que a nuvem fez. A tela já abre dizendo o que
+          // fazer, em vez do "Continuar obra" que vai falhar de novo.
+          let impedida = null
+          if (fs.existsSync(caminhoSeguro(raiz, pasta, '.atlas', 'esperando-vez.json'))) {
+            const v = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'vigia.json'))
+            if (v && CAUSAS_TRAZER.includes(v.codigo)) impedida = v.codigo
+          }
           achadas.push({
             quando,
             obra: {
@@ -70,6 +78,7 @@ function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuve
               etapa: prox ? { n: prox.n, nome: comoDado(prox.titulo, 80).join(' ').slice(0, 60) || 'Etapa' } : null,
               paradaEm: quando ? new Date(quando).toISOString() : null,
               ...(nuvem ? { nuvem } : {}),
+              ...(impedida ? { impedida } : {}),
               ...(agoraNaNuvem ? { naNuvemAgora: true } : {}),
             },
           })

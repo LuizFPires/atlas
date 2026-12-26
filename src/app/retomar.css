@@ -32,3 +32,10 @@
 .at-rt__nuvem p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--mute); }
 .at-rt__barra { height: 6px; border-radius: 99px; background: var(--card-b); overflow: hidden; }
 .at-rt__barra i { display: block; height: 100%; background: var(--lime); border-radius: 99px; transition: width 0.6s ease; }
+/* Luiz (26/12/2026): o que fazer antes de continuar (no lugar do botão que ia falhar) */
+.at-rt__aviso { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border: 1.5px solid var(--aviso); border-radius: 16px; background: color-mix(in srgb, var(--aviso) 10%, transparent); }
+.at-rt__aviso b { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--aviso-txt); }
+.at-rt__aviso p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--mute); }
+.at-rt__aviso ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-size: 16px; line-height: 1.4; color: var(--text); }
+.at-rt__aviso li::marker { font-weight: 700; color: var(--aviso-txt); }
+.at-rt__aviso ~ .at-rt__btn { margin-top: 0; }

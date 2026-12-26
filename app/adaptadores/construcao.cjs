@@ -533,7 +533,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       // ZOE CLINIC (18/12/2026): com a vez, mas sem conseguir trazer o que a nuvem fez: não é "a nuvem está terminando".
       let sit = null
       try { sit = typeof vez.situacao === 'function' ? vez.situacao(pasta) : null } catch { sit = null }
-      throw new Error(sit && sit.trazendo ? 'main-atrasada' : 'obra-na-nuvem')
+      throw new Error(sit && sit.trazendo ? (sit.causa || 'main-atrasada') : 'obra-na-nuvem')
     }
     try { fs.unlinkSync(caminhoSeguro(raiz, pasta, '.atlas', 'esperando-vez.json')) } catch { /* não havia */ }
     garantirSemConfigDeProjeto(cwd, { permitirGit: !nova }) // config de projeto suspeita: não roda (obra nova: .git de fora também não)
