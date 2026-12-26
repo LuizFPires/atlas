@@ -1,12 +1,13 @@
 import { explicarParada, type ParadaExplicada } from './parada-obra'
 import { juntarRepetidas, textoDaEscolha } from './mudancas-prontas'
+import type { EsperaVoce } from './ponte-ocorrencia'
 import { CartaoFazendo, CartaoPublicar } from './QuadroMudancas'
 import type { EstadoObra } from './ponte-painel'
 import { BloqueioPolitica } from './BloqueioPolitica'
 import { textoDaTrava } from './explicar-trava'
 import { motivoDoTravamento } from './motivo-travou'
 import { politicaIndisponivel, type PontePolitica, type ResultadoPolitica } from './ponte-politica'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icone, Microfone, useVoz } from '../ui'
 import { Trabalhando } from '../ui/Trabalhando'
 import { textoDaObra } from './ponte-cota'
@@ -47,6 +48,8 @@ interface Props {
   nuvemTentarMs?: number
   /** Veio do "Ver a proposta" do Claude: já manda o pedido para montar Como vai ficar (sem mexer na obra). */
   comecarJa?: boolean
+  /** O que espera o dono (livro de ocorrências), mesmo com a obra trabalhando em outra parte. */
+  esperas?: { ler: () => Promise<EsperaVoce[]>; feito: (id: number) => Promise<void> }
   /** Veio de um botão "pedir mudança": já abre o formulário. */
   abrirPedido?: boolean
   onPedidoAberto?: () => void
@@ -83,7 +86,7 @@ function horaGuardado(iso: string): string {
   return hoje ? fmt({ hour: '2-digit', minute: '2-digit' }) : fmt({ day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
-export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000, comecarJa = false, estadoObra, abrirPedido = false, onPedidoAberto }: Props) {
+export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000, comecarJa = false, estadoObra, esperas, abrirPedido = false, onPedidoAberto }: Props) {
   // Contas novas que esta mudança pede e ainda não estão ligadas (o aviso some quando liga).
   const [faltaConta, setFaltaConta] = useState<ContaNova[]>([])
   const [avisoHist, setAvisoHist] = useState('')
@@ -195,6 +198,12 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   useEffect(() => {
     posobra.historico(obra.pasta).then((h) => { if (vivo.current) setHistorico(h) }, () => {})
   }, [posobra, obra.pasta, idsDaLista, versaoLista])
+  // Luiz (26/12/2026 18h12): "como o usuário saberia disso sem você avisar?" O que espera o dono aparece sempre em "Com você".
+  const [pedeVoce, setPedeVoce] = useState<EsperaVoce[]>([])
+  const lerEsperas = useRef(esperas?.ler)
+  useEffect(() => { lerEsperas.current = esperas?.ler })
+  const olharEsperas = useCallback(async () => { const l = await lerEsperas.current?.().catch(() => null); if (l && vivo.current) setPedeVoce(l) }, [])
+  useEffect(() => { const t0 = setTimeout(() => void olharEsperas(), 0); const t = setInterval(() => void olharEsperas(), 10_000); return () => { clearTimeout(t0); clearInterval(t) } }, [olharEsperas, obra.pasta])
   // Luiz (24/12/2026): com pedido andando, a % e a previsão do cartão Em andamento se atualizam sozinhas.
   const temAndando = historico.some((h) => h.status === 'em-andamento' || h.prova === 'conferindo')
   const [parada, setParada] = useState<ParadaExplicada | null>(null)
@@ -445,8 +454,8 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   const naFilaHist = andandoHist.filter((h) => !daVez.includes(h)).sort((a, b) => (a.posicao ?? 99) - (b.posicao ?? 99))
   const noArHist = historico.filter((h) => h.status === 'no-ar')
   const guardadoAVista = !!guardado && !explicado && !entendendo && !feito && !(pendente && guardado.plano)
-  const comVoce = (juntarRepetidas(prontas).length ? 1 : 0) + faltaPublicar.length + listaItens.filter((x) => (SO_PARA_VER as readonly string[]).includes(x.estado)).length + (parada?.voce ? daVez.length : 0) + (guardadoAVista ? 1 : 0)
-  const comAtlas = (parada?.voce ? 0 : daVez.length) + naFilaHist.length + listaItens.filter((x) => (SO_ANDANDO as readonly string[]).includes(x.estado)).length
+  const comVoce = (juntarRepetidas(prontas).length ? 1 : 0) + faltaPublicar.length + pedeVoce.length + listaItens.filter((x) => (SO_PARA_VER as readonly string[]).includes(x.estado)).length + (parada?.voce && !pedeVoce.length ? daVez.length : 0) + (guardadoAVista ? 1 : 0)
+  const comAtlas = (parada?.voce && !pedeVoce.length ? 0 : daVez.length) + naFilaHist.length + listaItens.filter((x) => (SO_ANDANDO as readonly string[]).includes(x.estado)).length
   const mostraForm = formAberto || entendendo || !!plano || !!feito || !!erro || desenhando || (pendente && !previa)
   // Os botões de decisão da prévia, no cartão (o carrossel decide tela por tela).
   const decisao = previa && (
@@ -600,7 +609,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
       <div className="at-qm">
         <section className="at-qm__lado" aria-label="Com você">
           <div className="at-qm__tit"><h2>Com você</h2><span>{comVoce === 0 ? 'nada espera você agora' : comVoce === 1 ? '1 coisa espera você' : `${comVoce} coisas esperam você`}</span></div>
-          {parada?.voce && daVez.map((h) => <CartaoFazendo key={h.id} h={h} parada={parada} agora={agora} onVerObra={onAcompanhar} />)}
+          {parada?.voce && !pedeVoce.length && daVez.map((h) => <CartaoFazendo key={h.id} h={h} parada={parada} agora={agora} onVerObra={onAcompanhar} />)}
           {guardadoAVista && guardado && (
           <section className="at-pos__guardado" aria-label="Pedido guardado">
             <span className="at-pos__rotulo">PEDIDO GUARDADO · {horaGuardado(guardado.criadoEm)}</span>
@@ -620,6 +629,18 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
               {avisoPub && <p role="alert">{avisoPub}</p>}
             </article>
           ))}
+          {pedeVoce.map((e, k) => (
+            <article key={e.id} className="at-qm__cartao at-qm__cartao--vez" aria-label="O Atlas espera você">
+              <div><h3>O Atlas espera você</h3><p>É rápido, e o resto da obra continua enquanto isso.</p></div>
+              <ol className="at-qm__faca">{e.passos.map((x) => <li key={x}>{textoDaObra(x, 220)}</li>)}</ol>
+              <div className="at-qm__acoes">
+                {e.comChave
+                  ? <button type="button" className={k === 0 && !faltaPublicar.length ? 'at-qm__ok' : 'at-qm__sec'} onClick={onAcompanhar}>Abrir o passo a passo</button>
+                  : <button type="button" className={k === 0 && !faltaPublicar.length ? 'at-qm__ok' : 'at-qm__sec'} disabled={abrindo !== null} onClick={() => void agirHist('teste', async () => { await esperas!.feito(e.id); await olharEsperas() })}>Já fiz e funcionou</button>}
+                {onAjuda && <button type="button" className="at-qm__sec" onClick={() => onAjuda({ onde: `o que o Atlas pediu: ${e.passos.join(' ')}`.slice(0, 400) })}>Não deu certo</button>}
+              </div>
+            </article>
+          ))}
           <CartaoPublicar prontas={prontas} ocupado={abrindo} acoes={(h) => <>
             {naoFicouDe?.id !== h.id && confirmar !== h.id && (
               <div className="at-qm__acoes">
@@ -637,7 +658,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         </section>
         <section className="at-qm__lado" aria-label="Com o Atlas">
           <div className="at-qm__tit"><h2>Com o Atlas</h2><span>{comAtlas === 0 ? 'nada sendo feito agora' : `${parada && daVez.length ? 'parado' : 'trabalhando'} em ${comAtlas === 1 ? '1 pedido' : `${comAtlas} pedidos`}`}</span></div>
-          {!parada?.voce && daVez.map((h) => h.andamento === 'teste' ? fichaHist(h) : (
+          {(!parada?.voce || pedeVoce.length > 0) && daVez.map((h) => h.andamento === 'teste' ? fichaHist(h) : (
             <CartaoFazendo key={h.id} h={h} parada={parada} sinal={sinal} agora={agora}>
               {h.podeCancelar && !!posobra.cancelar && confirmar !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando} onClick={() => { setConfirmar(h.id); setRecadoHist(''); setAvisoHist('') }} aria-label={`Cancelar ${textoDaObra(h.nome, 60)}`}>Cancelar</button>}
               {extrasHist(h, 'Cancelar')}

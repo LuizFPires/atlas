@@ -1,4 +1,10 @@
 {
+  "Na primeira vez, cria o banco em São Paulo. Depois, usa sempre o mesmo, com os seus dados.": "The first time, it creates the database in São Paulo. After that, it always uses the same one, with your data.",
+  "O Atlas espera você": "Atlas is waiting for you",
+  "É rápido, e o resto da obra continua enquanto isso.": "It is quick, and the rest of the project goes on meanwhile.",
+  "Abrir o passo a passo": "Open the step-by-step",
+  "Já fiz e funcionou": "Done, and it worked",
+  "Não deu certo": "It did not work",
   "Pedido enviado: o Atlas publica o que está pronto.": "Request sent: Atlas publishes what is ready.",
   "Falta publicar": "Not published yet",
   "Falta publicar: {0}": "Not published yet: {0}",

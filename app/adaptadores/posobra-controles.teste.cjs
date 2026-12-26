@@ -197,3 +197,59 @@ test('publicar agora com o Atlas fechado no meio: recuperar() devolve a obra na 
   assert.equal(ev.religar, 1)
   assert.deepEqual(await p2.recuperar('obra'), { ok: true, nada: true })
 })
+
+// Luiz (FIO, 26/12/2026 18h17): a Vercel escreve no .gitignore ao publicar; a branch já tinha a mesma mudança, o git recusou voltar, e
+// a obra ficou parada na main, sem os pedidos na tela ("Já no ar: 0 mudanças").
+function semIgnorarPedidos(m) {
+  const { cwd } = m
+  fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(cwd, '.git', 'info', 'exclude'), '.atlas/\n')
+  fs.writeFileSync(path.join(cwd, '.gitignore'), 'node_modules/\n')
+  sh(cwd, 'commit', '-q', '-am', 'gitignore sem posobra')
+  const topo = sh(cwd, 'rev-parse', 'HEAD:.gitignore')
+  sh(cwd, 'stash', '-q'); sh(cwd, 'checkout', '-q', 'main'); fs.writeFileSync(path.join(cwd, '.gitignore'), 'node_modules/\n'); sh(cwd, 'commit', '-q', '-am', 'gitignore'); sh(cwd, 'checkout', '-q', 'feat/m2-filtro')
+  void topo
+  fs.writeFileSync(path.join(cwd, '.atlas', 'no-ar.json'), JSON.stringify({ nome: 'x', endereco: 'https://x.vercel.app' }))
+  fs.writeFileSync(path.join(cwd, '.gitignore'), 'node_modules/\n.vercel\n') // a publicação anterior já tinha escrito
+}
+const vercelEscreve = (cwd) => fs.writeFileSync(path.join(cwd, '.gitignore'), 'node_modules/\n.vercel\n')
+test('publicar: os pedidos continuam na tela durante a publicação, e a obra volta mesmo com a Vercel mexendo no .gitignore', async () => {
+  const m = montar(); const { cwd, ev, mk } = m
+  semIgnorarPedidos(m)
+  let fase = 'parado'; let durante = null
+  const noAr = { iniciar: async () => { durante = histDe(cwd).length; vercelEscreve(cwd); fase = 'rodando' }, estado: () => ({ fase }) }
+  const p = mk({ noAr, esperar: async () => { await new Promise((r) => setTimeout(r, 1)) } })
+  await p.publicarAgora('obra')
+  assert.equal(durante, 3, 'a lista de pedidos não some')
+  fase = 'noar'
+  await esperarAte(() => ev.religar === 1)
+  assert.equal(branch(cwd), 'feat/m2-filtro')
+  assert.equal(fs.readFileSync(path.join(cwd, 'b.txt'), 'utf8'), 'em andamento\n')
+  assert.equal(histDe(cwd).length, 3)
+  assert.equal(sh(cwd, 'stash', 'list'), '')
+  assert.ok(!fs.existsSync(path.join(cwd, '.atlas', 'pausa-publicar.json')))
+})
+test('obra que já ficou presa na main (versão antiga guardou os pedidos junto): recuperar traz tudo de volta sem perder nada', async () => {
+  const m = montar({ rodando: false }); const { cwd, ev, mk } = m
+  semIgnorarPedidos(m)
+  sh(cwd, 'add', '-A'); sh(cwd, 'commit', '-q', '-m', 'Atlas: pausa (trabalho em andamento guardado)'); sh(cwd, 'checkout', '-q', 'main')
+  assert.ok(!fs.existsSync(path.join(cwd, 'posobra', 'historico.json')))
+  vercelEscreve(cwd)
+  fs.mkdirSync(path.join(cwd, 'posobra'), { recursive: true }); fs.writeFileSync(path.join(cwd, 'posobra', 'historico.json'), JSON.stringify({ versao: 1, pedidos: [] })) // a tela vazia gravou por cima
+  fs.writeFileSync(path.join(cwd, '.atlas', 'pausa-publicar.json'), JSON.stringify({ branch: 'feat/m2-filtro', base: 'main', wip: true, religar: true }))
+  const p = mk({ noAr: { estado: () => ({ fase: 'noar' }) } })
+  assert.deepEqual(await p.recuperar('obra'), { ok: true, continuou: true })
+  assert.equal(branch(cwd), 'feat/m2-filtro')
+  assert.equal(histDe(cwd).length, 3); assert.ok(fs.existsSync(path.join(cwd, 'b.txt')))
+  assert.equal(ev.religar, 1)
+  assert.match(sh(cwd, 'stash', 'list'), /Atlas: sobrou da publicação/, 'o que estava na main fica guardado, nunca apagado')
+})
+test('recuperar não mexe enquanto a publicação está em andamento', async () => {
+  const m = montar(); const { cwd, mk } = m
+  fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(cwd, '.atlas', 'no-ar.json'), JSON.stringify({ nome: 'x', endereco: 'https://x.vercel.app' }))
+  const p = mk({ noAr: { iniciar: async () => {}, estado: () => ({ fase: 'achados' }) }, esperar: () => new Promise(() => {}) })
+  await p.publicarAgora('obra')
+  assert.deepEqual(await p.recuperar('obra', { sozinho: true }), { ok: false, publicando: true })
+  assert.equal(branch(cwd), 'main')
+})

@@ -40,6 +40,7 @@
 .at-qm__barra span { display: block; height: 100%; border-radius: 99px; background: var(--lime); }
 .at-qm__cartao--parado .at-qm__barra span { background: var(--aviso); }
 .at-qm__porque { display: flex; flex-direction: column; gap: 8px; }
+.at-qm__faca { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; line-height: 1.5; }
 .at-qm__passos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 16px; color: var(--mute); }
 .at-qm__passos li { display: flex; align-items: center; gap: 12px; }
 .at-qm__passos svg { color: var(--lime-txt); width: 20px; }

@@ -647,3 +647,15 @@ test('não segue sozinha: tudo depende de você, é uma pergunta, passo a passo 
   const p = esperandoVoce(); fs.writeFileSync(path.join(p.raiz, 'obra', '.atlas', 'estado.json'), JSON.stringify({ pausada: true })); await p.vigia.rodada()
   assert.equal(p.pedidos.length, 0)
 })
+
+test('obra presa depois de publicar: o vigia devolve sozinho, antes de qualquer outra coisa', async () => {
+  const m = montar()
+  const devolvidas = []
+  const vigia = criarVigia({ raiz: m.raiz, construcao: m.construcao, garantirKit: async () => {}, listar: async () => ['obra'], devolver: async (p) => { devolvidas.push(p); return { ok: true, continuou: true } } })
+  m.parou('pausada')
+  await vigia.rodada()
+  assert.deepEqual(devolvidas, [], 'sem nada preso, não chama')
+  fs.writeFileSync(path.join(m.raiz, 'obra', '.atlas', 'pausa-publicar.json'), '{}')
+  await vigia.rodada()
+  assert.deepEqual(devolvidas, ['obra'])
+})

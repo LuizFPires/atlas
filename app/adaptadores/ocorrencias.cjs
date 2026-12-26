@@ -161,6 +161,16 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date(), 
       return null
     },
 
+    /** Tudo o que espera o dono (com o passo a passo de leigo), mesmo com a obra trabalhando em outra parte. A que se resolve publicando
+     *  tem cartão próprio ("falta publicar", posobra.historico) e a técnica, sem passo de leigo, não vira pedido. */
+    async paraVoce(pasta) {
+      const d = lerLivro(pasta)
+      if (!d) return []
+      return d.ocorrencias.filter((o) => exigeCliente(o) && !(o.destino === 'atlas' && /public/i.test(`${str(o.motivo)} ${str(o.pessoa)}`)))
+        .map((o) => ({ o, t: ocorrenciaDoKit(o) })).filter(({ t }) => t && !t.semPasso && t.passos.length).slice(0, 5)
+        .map(({ o, t }) => ({ id: o.id, passos: t.passos.map((p) => p.titulo), comChave: !!(t.campo || receitaDaParada(o)) }))
+    },
+
     async avisar(pasta, id) {
       const { o } = achar(pasta, id)
       const t = ocorrenciaDoKit(o)

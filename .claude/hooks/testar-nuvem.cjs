@@ -5762,7 +5762,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const ESPERA_SEM_AVANCO_MS = 3e5;
 	const MAX_SEM_AVANCO = 2;
 	const MOTIVO_SEM_AVANCO = "A obra terminou dois turnos seguidos sem avançar. Para não gastar sua cota à toa, o Atlas parou de religar sozinho.";
-	function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => /* @__PURE__ */ new Date(), aoPrecisar = () => {}, diario = null, diagnosticar = null, preCondicoes = null, fila = null, comecarDaFila = null, correcoes = null, conferencia = null }) {
+	function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => /* @__PURE__ */ new Date(), aoPrecisar = () => {}, diario = null, diagnosticar = null, preCondicoes = null, fila = null, comecarDaFila = null, correcoes = null, conferencia = null, devolver = null }) {
 		/** O que falta para valer a pena religar (internet, Claude, disco). null = pode. Nunca lança. */
 		const falta = async (pasta) => {
 			if (!preCondicoes) return null;
@@ -5826,6 +5826,13 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const v = ler(pasta);
 			const t = agora().getTime();
 			if (!l || typeof l !== "object") return;
+			if (devolver && require("node:fs").existsSync(path.join(dir, ".atlas", "pausa-publicar.json"))) {
+				try {
+					const r = await devolver(pasta);
+					if (r && r.ok && !r.nada) anotar(pasta, "retomada", "Depois de publicar, a obra voltou para onde estava.");
+				} catch {}
+				return;
+			}
 			const arqDecisao = path.join(dir, ".atlas", "decisao-pendente.json");
 			const pendente = lerJson(arqDecisao);
 			if (pendente && typeof pendente.decisao === "string" && pendente.decisao && l.estado !== "rodando" && !construcao.linha.rodando(pasta)) {

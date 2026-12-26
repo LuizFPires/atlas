@@ -383,17 +383,32 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     if (atual === base) return { branch: null, base, wip: false }
     let wip = false
     if ((await gOk(pasta, ['status', '--porcelain'])) !== '') {
+      // A lista de pedidos (posobra/, fora do git) fica onde está: guardada junto, a tela dizia "0 mudanças" até a obra voltar (FIO, 26/12/2026).
+      const pedidosNoGit = (await gOk(pasta, ['ls-files', '--', 'posobra'])) !== ''
       await gOk(pasta, ['add', '-A'])
-      await gOk(pasta, [...autorGit(autor()), 'commit', '--no-verify', '-m', MSG_PAUSA])
-      wip = true
+      if (!pedidosNoGit) await g(pasta, ['reset', '-q', '--', 'posobra'])
+      if ((await g(pasta, ['diff', '--cached', '--quiet'])).codigo !== 0) {
+        await gOk(pasta, [...autorGit(autor()), 'commit', '--no-verify', '-m', MSG_PAUSA])
+        wip = true
+      }
     }
     await gOk(pasta, ['checkout', base])
     return { branch: atual, base, wip }
   }
   async function voltarParaBranch(pasta, reg) {
     if (!reg || !reg.branch) return
-    await gOk(pasta, ['checkout', reg.branch])
-    if (reg.wip && (await g(pasta, ['log', '-1', '--format=%s'])).saida === MSG_PAUSA) await gOk(pasta, ['reset', '--soft', 'HEAD~1'])
+    // A publicação pode deixar arquivo mexido na base (a Vercel escreve no .gitignore) e o git recusa trocar de branch: guarda a sobra
+    // (nunca apaga) e tenta de novo; se ainda houver arquivo solto no caminho, guarda também os soltos.
+    if ((await g(pasta, ['checkout', reg.branch])).codigo !== 0) {
+      const guardar = async (soltos) => {
+        await g(pasta, [...autorGit(autor()), 'stash', 'push', ...(soltos ? ['--include-untracked'] : []), '-m', 'Atlas: sobrou da publicação'])
+        return (await g(pasta, ['checkout', reg.branch])).codigo === 0
+      }
+      const soIgnore = (await g(pasta, ['status', '--porcelain', '--untracked-files=no'])).saida.replace(/^M\s+/, '') === '.gitignore'
+      if (await guardar(false)) { if (soIgnore) await g(pasta, ['stash', 'drop']) }
+      else { if (!(await guardar(true))) throw new Error('git-falhou') }
+    }
+    if (reg.wip && (await g(pasta, ['log', '-1', '--format=%s'])).saida === MSG_PAUSA) await gOk(pasta, ['reset', '-q', 'HEAD~1'])
   }
   /** Ainda há pedido do pós-obra com tarefa por fazer? */
   const temFila = (pasta) => {
@@ -1261,10 +1276,11 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     },
 
     /** Devolve a obra ao ponto de antes do "Publicar agora" (se ficou pendente: o Atlas fechou no meio) e religa a linha. */
-    async recuperar(pasta) {
+    async recuperar(pasta, { sozinho = false } = {}) {
       pasta = String(pasta)
       const reg = lerJson(arquivoPausa(pasta))
       if (!reg) return { ok: true, nada: true }
+      if (sozinho && emUso.has(pasta)) return { ok: false, publicando: true } // o vigia nunca atravessa uma publicação
       try { const f = noAr && noAr.estado(pasta).fase; if (f === 'rodando') return { ok: false, publicando: true } } catch { /* sem estado: segue */ }
       await voltarParaBranch(pasta, reg)
       fs.rmSync(arquivoPausa(pasta), { force: true })

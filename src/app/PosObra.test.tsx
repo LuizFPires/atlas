@@ -819,3 +819,17 @@ test('pronta esperando publicar: fica em "Com você" com o botão, e a que está
   await user.click(within(cartao).getByRole('button', { name: 'Publicar agora' }))
   expect(onColocarNoAr).toHaveBeenCalledWith(undefined, true)
 })
+
+test('o que espera o dono aparece em "Com você" mesmo com a obra trabalhando em outra parte; "Já fiz" avisa a obra', async () => {
+  const historico = async () => [{ id: 'p2', nome: 'Revisão do painel', data: 'hoje', status: 'em-andamento' as const, podeCancelar: true, podeDescartar: false, fila: 'agora' as const, pct: 5 }]
+  let lista = [{ id: 9, passos: ['Mande "teste" no WhatsApp do FIO.', 'Veja o selo no Cadastro.'], comChave: false }]
+  const resolver = vi.fn(async () => { lista = [] })
+  const { user } = montar({ fechado: true, posobra: { ...semLista(criarPosObraFixture()), historico }, esperas: { ler: async () => lista, feito: resolver } })
+  const voce = screen.getByRole('region', { name: 'Com você' })
+  const cartao = await within(voce).findByRole('article', { name: 'O Atlas espera você' })
+  expect(within(cartao).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['Mande "teste" no WhatsApp do FIO.', 'Veja o selo no Cadastro.'])
+  expect(within(voce).getByText('1 coisa espera você')).toBeInTheDocument()
+  await user.click(within(cartao).getByRole('button', { name: 'Já fiz e funcionou' }))
+  expect(resolver).toHaveBeenCalledWith(9)
+  await waitFor(() => expect(within(voce).queryByRole('article', { name: 'O Atlas espera você' })).toBeNull())
+})
