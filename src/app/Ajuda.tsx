@@ -101,13 +101,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const reqId = useRef(0)
   const { gravando, alternar, suportado } = useVoz((t) => { setTexto((a) => [a, t].filter(Boolean).join(' ')); setFalado(true) })
 
-  // "Chamar o Claude": a Ajuda abre já ouvindo. Uma vez por abertura (o painel é recriado a cada abertura).
-  const ouviu = useRef(false)
-  useEffect(() => {
-    if (!contexto.ouvir || !suportado || ouviu.current) return
-    ouviu.current = true
-    alternar()
-  }, [contexto.ouvir, suportado, alternar])
+  // Luiz (25/12/2026 21h12): o microfone só grava quando a pessoa toca nele. A Ajuda não abre mais já ouvindo (nem pelo
+  // "Chamar o Claude"): ouvir o ambiente sem a pessoa pedir não pode acontecer.
   // Opção C (Luiz, 09/12/2026): aberta por "Resolver agora" / "Me explica", o pedido já vai sozinho. Uma vez por abertura.
   const pediu = useRef(false)
   useEffect(() => {
@@ -120,8 +115,9 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   useEffect(() => {
     if (toqueVoz === toqueVisto.current) return
     toqueVisto.current = toqueVoz
-    if (suportado) alternar()
-  }, [toqueVoz, suportado, alternar])
+    // O botão do menu só PARA uma gravação em curso (e manda escrever); nunca liga o microfone (Luiz, 25/12/2026).
+    if (suportado && gravando) alternar()
+  }, [toqueVoz, suportado, alternar, gravando])
 
   useEffect(() => { fim.current?.scrollIntoView?.({ block: 'end' }) }, [msgs, ocupado])
 
