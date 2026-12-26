@@ -129,8 +129,8 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
               <li key={it.id} className={`at-lp__item at-lp__item--${it.estado}${aberta ? ' at-lp__item--aberto' : ''}`}>
                 <button type="button" className="at-lp__linha" aria-expanded={aberta} onClick={() => void abrir(it)}>
                   <span className="at-lp__n">{i + 1}</span>
-                  <span className="at-lp__titulo">{textoDaObra(it.titulo, 60)}</span>
-                  <span className={`at-lp__chip at-lp__chip--${it.estado}`}>{ROTULO[it.estado]}{it.estado === 'desenhando' ? ` · ${pct}%` : ''}</span>
+                  <span className="at-lp__titulo">{so && it.estado === 'pronto' ? <>Aprovar o desenho: <b>{textoDaObra(it.titulo, 60)}</b></> : textoDaObra(it.titulo, 60)}</span>
+                  <span className={`at-lp__chip at-lp__chip--${it.estado}`}>{so && it.estado === 'pronto' ? 'Ver o desenho' : ROTULO[it.estado]}{it.estado === 'desenhando' ? ` · ${pct}%` : ''}</span>
                 </button>
                 {it.estado === 'desenhando' && <span className="at-lp__barra" role="progressbar" aria-label={`Desenhando ${textoDaObra(it.titulo, 60)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
                 {it.estado === 'desenhando' && it.andamento && <span className="at-lp__andamento">{textoDaObra(it.andamento.txt, 120)}</span>}

@@ -1001,3 +1001,26 @@ test('% do pedido em andamento: com a obra parada, o tempo não empurra o númer
   ;[r] = await em('2026-11-12T10:25:00Z').revisoes('obra')
   assert.equal(r.pct, 83, 'voltou a se mexer: conta até agora')
 })
+
+// Luiz (26/12/2026 08h33, FIO): "O Atlas não conseguiu abrir o sistema para conferir esta mudança. E aí? O que o usuário precisa
+// fazer?" Agora há um botão: o Atlas testa as que faltam, uma por vez, e diz o resultado (ou o motivo).
+test('testar as prontas: uma por vez, espera o fiscal de uma terminar para começar a outra; a já testada fica de fora', async () => {
+  const m = montar()
+  let t = Date.parse('2026-11-12T10:00:00Z')
+  const abriu = []; const resultado = [{ estado: 'nao-abriu', motivo: 'nao-montou' }, { estado: 'abriu' }]
+  let maxJuntas = 0; let roda = false; let fim = { estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T09:00:00.000Z' }
+  const conferidas = []
+  const construcao = { linha: { rodando: () => roda, religar: (_p, o) => { assert.equal(roda, false); conferidas.push(o.conferir.pedido); roda = true; maxJuntas++; setTimeout(() => { roda = false; maxJuntas--; fim = { estado: 'parou', motivo: 'concluiu', fimEm: new Date(t += 1000).toISOString() } }, 15) }, ultimoFim: () => fim } }
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date(t += 1), esperar: () => new Promise((r) => setTimeout(r, 5)), abrirSistema: async () => { abriu.push(1); return resultado.shift() } })
+  fs.mkdirSync(path.join(m.raiz, 'obra', 'posobra'), { recursive: true })
+  const h = (id, x = {}) => ({ id, nome: id, criadoEm: '2026-11-01T10:00:00.000Z', prontoEm: '2026-11-01T11:00:00.000Z', minutos: 20, status: 'para-conferir', milestone: 2, ...x })
+  fs.writeFileSync(path.join(m.raiz, 'obra', 'posobra', 'historico.json'), JSON.stringify({ versao: 1, pedidos: [h('p001'), h('p002', { conferencia: { em: '2026-11-01T11:00:00.000Z', abriu: 'nao-abriu', turno: null } }), h('p003', { status: 'no-ar' })] }))
+  assert.deepEqual(await p.testarProntas('obra'), { testando: 2 })
+  assert.deepEqual((await p.historico('obra')).filter((x) => x.status === 'para-conferir').map((x) => x.prova), ['conferindo', 'conferindo'])
+  for (let i = 0; i < 300 && (await p.historico('obra')).some((x) => x.prova === 'conferindo'); i++) await new Promise((r) => setTimeout(r, 5))
+  const fimH = Object.fromEntries((await p.historico('obra')).map((x) => [x.id, x]))
+  assert.deepEqual(conferidas, ['p001', 'p002']); assert.equal(abriu.length, 2); assert.equal(maxJuntas, 0)
+  assert.equal(fimH.p001.prova, 'sem-prova'); assert.equal(fimH.p001.tentouTestar, true); assert.equal(fimH.p001.motivoTeste, 'nao-montou')
+  assert.equal(fimH.p002.prova, 'abriu')
+  assert.equal(fimH.p003.prova, undefined)
+})

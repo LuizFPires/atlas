@@ -15,6 +15,7 @@ test('no app: "Pedir mudança" dentro da obra usa a obra aberta, pede licença e
   render(<TemaProvider><AppDesktop ponte={criarPonteFixture(['--tela=F12'], cofre)} retomar={criarRetomarFixture(OBRA_PARADA_EXEMPLO)} posobra={posobra} licenca={licenca} /></TemaProvider>)
   await user.click(await screen.findByRole('button', { name: 'Continuar obra' }))
   await user.click(await screen.findByRole('button', { name: 'Pedidos' }))
+  await user.click(await screen.findByRole('button', { name: 'Pedir uma mudança' }))
   await user.type(await screen.findByRole('textbox'), 'Trocar a cor do botão')
   await user.click(screen.getByRole('button', { name: 'Enviar para o Claude' }))
   await user.click(await screen.findByRole('button', { name: 'Pode fazer' }))

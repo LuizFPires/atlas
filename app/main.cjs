@@ -817,6 +817,7 @@ handle('atlas:posobra:listaPedidos', (pasta) => posobra.listaPedidos(String(past
 handle('atlas:posobra:adicionarPedido', async (pasta, pedido) => { await garantirObra(String(pasta)); return posobra.adicionarPedido(String(pasta), pedido) })
 handle('atlas:posobra:verPedido', (pasta, id) => posobra.verPedido(String(pasta), String(id)))
 handle('atlas:posobra:aprovarPedido', (pasta, id) => posobra.aprovarPedido(String(pasta), String(id)))
+handle('atlas:posobra:testarProntas', async (pasta) => { await garantirObra(String(pasta)); return posobra.testarProntas(String(pasta)) })
 handle('atlas:posobra:decidirTela', (pasta, id, tela, decisao, quer) => posobra.decidirTela(String(pasta), String(id), String(tela), decisao === 'aprovada' || decisao === 'ajustar' ? decisao : null, String(quer ?? '').slice(0, 2000)))
 handle('atlas:posobra:ajustarPedido', async (pasta, id, texto) => { await garantirObra(String(pasta)); return posobra.ajustarPedido(String(pasta), String(id), String(texto ?? '').slice(0, 2000)) })
 handle('atlas:posobra:tirarPedido', (pasta, id) => posobra.tirarPedido(String(pasta), String(id)))

@@ -33,7 +33,7 @@
 .at-lp__ajuste textarea { border-radius: 10px; border: 1px solid var(--lime); background: transparent; color: var(--text); padding: 10px; font: 15px var(--font-text); }
 .at-lp__erro { margin: 0; color: #f2b84b; font-size: 14px; }
 .at-lp__recado { margin: 0; font-size: 14px; color: var(--text); }
-.at-lp__andamento { padding: 0 14px 12px; margin-top: -6px; font-size: 14px; color: var(--mute); }
+.at-lp__andamento { display: block; padding: 0 14px 12px; margin-top: -6px; font-size: 14px; color: var(--mute); }
 .at-lp__telas { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .at-lp__telas ul { list-style: none; margin: 0; padding: 0; width: 100%; }
 .at-lp__telas li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }

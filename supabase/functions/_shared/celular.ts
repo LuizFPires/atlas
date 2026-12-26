@@ -282,7 +282,7 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
         return { etapa: 'entender', texto, ...(refs.length ? { referencias: refs } : {}), ...(arquivos.length ? { arquivos } : {}) }
       }
       // Etapas sem dado (Luiz, 10/12/2026: o celular já mandava estas e eram recusadas aqui).
-      if (['fazer', 'desistir', 'continuar_guardado', 'descartar_guardado', 'lista_implementar'].includes(dados.etapa as string)) return { etapa: dados.etapa }
+      if (['fazer', 'desistir', 'continuar_guardado', 'descartar_guardado', 'lista_implementar', 'testar_prontas'].includes(dados.etapa as string)) return { etapa: dados.etapa }
       if (dados.etapa === 'desenho_ajustar') return { etapa: 'desenho_ajustar', texto: textoLivre(dados.texto, 1, 2000) }
       const idDe = (re: RegExp) => { if (typeof dados.id !== 'string' || !re.test(dados.id)) throw invalido(); return dados.id }
       if (dados.etapa === 'descartar' || dados.etapa === 'cancelar' || dados.etapa === 'ver') return { etapa: dados.etapa, id: idDe(/^[\w.-]{1,64}$/) }
