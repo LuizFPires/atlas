@@ -160,6 +160,10 @@ test('trava conhecida de uma conta: o painel devolve a trava (só dados limpos) 
   const e = await painel.ler('obra')
   assert.equal(e.parada, null)
   assert.deepEqual(e.trava, { id: 1, tipo: 'github-minutos', servico: 'GitHub', liberaEm: '2026-12-01T03:00:00.000Z' })
+  // Luiz (26/12/2026 06h56): deixou o GitHub público e o aviso continuou. O painel conta que está público.
+  fs.mkdirSync(path.join(raiz, 'obra', '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'visibilidade.json'), JSON.stringify({ versao: 1, publico: true, desde: '2026-11-26T09:55:53.024Z' }))
+  assert.equal((await painel.ler('obra')).trava.publico, true)
 })
 
 const roteiro = (raiz, r) => { fs.mkdirSync(path.join(raiz, 'obra', '.claude'), { recursive: true }); fs.writeFileSync(path.join(raiz, 'obra', '.claude', 'roteiro.json'), JSON.stringify(r)) }

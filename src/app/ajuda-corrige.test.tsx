@@ -93,3 +93,15 @@ test('na Ajuda: pedido novo (design) mostra "Ver a proposta", nunca "Pode corrig
   expect(corrigir).not.toHaveBeenCalled()
   expect(onFechar).toHaveBeenCalled()
 })
+
+// Luiz (26/12/2026 07h45, Igor foi ao ChatGPT): a pendência se resolve por aqui. A Ajuda dá o botão que liga a conta.
+test('a obra está presa porque o GitHub saiu: a Ajuda mostra "Ligar o GitHub" e não oferece "Pode corrigir"', async () => {
+  const onLigarConta = vi.fn()
+  const ajuda: PonteAjuda = { ...criarAjudaFixture(), conversar: async () => ({ texto: 'O GitHub saiu deste computador.', passos: ['Toque em Ligar o GitHub.'], ligar: 'GitHub', barrada: true }) }
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={ctx} corrigir={async () => ({ nome: 'x' })} onLigarConta={onLigarConta} onFechar={() => {}} /></TemaProvider>)
+  await digitar('por que parou?')
+  await userEvent.click(await screen.findByRole('button', { name: 'Ligar o GitHub' }))
+  expect(onLigarConta).toHaveBeenCalledWith('GitHub')
+  expect(screen.queryByRole('button', { name: 'Pode corrigir' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Fiz, deu certo/ })).toBeNull()
+})

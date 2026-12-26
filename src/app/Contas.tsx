@@ -25,6 +25,10 @@ interface Props {
   contas: PonteContas
   /** Luiz, 08/12/2026: uma conta caiu — qual, por quê e que as outras continuam ligadas (ContasProntas.motivoDasContas). */
   porQue?: string | null
+  /** Pasta da obra que está religando: a tela diz qual é a conta do GitHub dela. */
+  daObra?: string
+  /** Luiz (26/12/2026): veio de "Ligar o GitHub": o site já abre com o código, e ao ligar volta sozinho. */
+  direto?: boolean
   /** Segue para F04b (acompanhar pelo celular). */
   onContinuar: () => void
   /** De quanto em quanto tempo o Atlas olha sozinho se a conta ficou pronta (leve). Padrão: 5 s. */
@@ -70,7 +74,14 @@ const nomeDe = (x: { id: IdConta; nome: string }) => (x.id === 'hosp' ? 'a Verce
 const passosDe = (x: (typeof CONTAS)[number], comNav: boolean) => (comNav && x.passos[0]?.quem === 'atlas' ? x.passos.slice(1) : x.passos)
 
 /** F04: abrir as contas (prototipo/F04Contas). GitHub, Supabase e Vercel, uma por vez, um passo por vez. As contas são do próprio cliente. */
-export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem, rotuloFim = 'Último passo →', onVoltar, trocar = false, porQue }: Props) {
+export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, navegador, ligar, resend, apenas, jaExistem, rotuloFim = 'Último passo →', onVoltar, trocar = false, porQue, daObra, direto = false }: Props) {
+  const [contaCerta, setContaCerta] = useState<string | null>(null)
+  useEffect(() => {
+    if (!daObra || !ligar?.contaDaObra) return
+    let vivo = true
+    ligar.contaDaObra(daObra).then((c) => { if (vivo) setContaCerta(c) }, () => {})
+    return () => { vivo = false }
+  }, [daObra, ligar])
   // Só as contas que o sistema usa ("Já tenho um sistema", 29/11/2026); sem `apenas`, todas.
   const chaveApenas = apenas ? apenas.join(',') : ''
   const LISTA = useMemo(() => (chaveApenas ? TODAS_AS_CONTAS.filter((x) => chaveApenas.split(',').includes(x.id)) : CONTAS), [chaveApenas])
@@ -200,8 +211,10 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   }
   const precisaLigar = !!ligar && !c.opcional && !ligadas[c.id]
   const mostrarLigar = precisaLigar && (ultimo || !!feitas[c.id])
+  const jaVoltou = useRef(false)
   const aoLigar = (id: IdConta) => {
     setLigadas((l) => ({ ...l, [id]: true }))
+    if (direto) { if (!jaVoltou.current) { jaVoltou.current = true; onContinuar() } return }
     setFeitas((f) => ({ ...f, [id]: true }))
     const proxima = LISTA.findIndex((x, i) => i > contaRef.current && !x.opcional && !ligadas[x.id] && x.id !== id)
     const antes = LISTA.findIndex((x) => !x.opcional && !ligadas[x.id] && x.id !== id)
@@ -263,7 +276,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                     {!mostrarLigar && (ligar && ligadas[c.id] && ultimo
                       ? <div className="at-claude__passo" aria-live="polite"><div className="at-claude__prog"><span className="at-claude__prog-n">PRONTO</span><span className="at-contas__selo at-contas__selo--atlas">O ATLAS</span></div><span className="at-claude__faca">{fim && OBRIG.length === 3 ? 'As três contas estão criadas e ligadas. Você conseguiu!' : fim && OBRIG.length > 1 ? 'As contas estão criadas e ligadas. Você conseguiu!' : `${c.id === 'hosp' ? 'A Vercel está criada e ligada' : `O ${c.nome} está criado e ligado`} a este computador.${fim && OBRIG.length === 1 ? ' Você conseguiu!' : ''}`}</span></div>
                       : <CartaoPasso passo={p} n={passo + 1} total={passos.length} />)}
-                    {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel | 'fly' | 'asaas' | 'stripe'} nome={nomeDe(c)}
+                    {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel | 'fly' | 'asaas' | 'stripe'} nome={nomeDe(c)} usuario={c.id === 'github' ? contaCerta : null} comecar={direto}
                       onde={() => { const r = (raiz.current?.querySelector('.at-nav__area') ?? raiz.current?.querySelector('.at-guia__site, .at-contas__previa'))?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }}
                       urlSite={urlSite} onLigado={() => aoLigar(c.id)} onEstado={setLigEstado} sondagemMs={Math.min(sondagemMs, 3000)} />}
                     {detectada === c.id && <p className="at-contas__detectada" role="status"><Icone nome="check" tamanho={16} /> O Atlas viu sozinho: a sua conta do {c.nome} está pronta.</p>}
@@ -312,7 +325,8 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                         {sairDaqui
                           ? <Botao variante="secundario" onClick={onVoltar}>← Voltar à obra</Botao>
                           : <Botao variante="secundario" onClick={voltar} disabled={conta === 0 && passo === 0}>← Voltar</Botao>}
-                        {fim ? <Botao className={precisaLigar ? '' : 'at-contas__chama'} onClick={onContinuar} disabled={precisaLigar}>{rotuloFim}</Botao> : <Botao className={!alvoSite && !mostrarLigar ? 'at-contas__chama' : ''} onClick={() => void avancar()} disabled={mostrarLigar}>{mostrarLigar ? 'Próxima conta →' : passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
+                        {/* Só esta conta e volta sozinho: um botão apagado de "próxima" só confundiria. */}
+                        {direto && mostrarLigar ? null : fim ? <Botao className={precisaLigar ? '' : 'at-contas__chama'} onClick={onContinuar} disabled={precisaLigar}>{rotuloFim}</Botao> : <Botao className={!alvoSite && !mostrarLigar ? 'at-contas__chama' : ''} onClick={() => void avancar()} disabled={mostrarLigar}>{mostrarLigar ? 'Próxima conta →' : passo === 0 && !navegador ? 'Abrir o site →' : ultimo ? 'Próxima conta →' : 'Fiz isso →'}</Botao>}
                       </>}
                 </div>
               </div>

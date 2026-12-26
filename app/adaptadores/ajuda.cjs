@@ -251,7 +251,25 @@ const INSTRUCAO_OBRA = 'Se a pergunta for sobre a obra (andamento, 0%, demora, s
 // servidor conferido pelo Atlas (servidor-da-obra.cjs) e só afirma o que esse bloco mostra.
 const INSTRUCAO_SERVIDOR = 'O bloco "Servidor da obra agora" foi conferido pelo Atlas neste minuto no Supabase da obra. Antes de dizer a causa de algo que não funciona, confira esse bloco. Nunca diga que falta publicar uma função que aparece publicada nele. Se a função está publicada e não recebe chamadas, ou só recebe erro, o problema está em quem chama (ex.: o webhook não está ligado no serviço de fora, ou a chave que o serviço manda está errada): diga isso e o que fazer. Se o bloco diz que não conseguiu ler, não afirme nada sobre publicação ou chamadas.'
 
-function criarAjuda({ raiz, dadosApp, disparo, shell, dialog = null, janela = () => null, capturar = null, servidor = null }) {
+// Luiz (26/12/2026 07h45): a pendência se resolve pelo Atlas. Presa ao trazer do GitHub, a obra não começa nem a correção da Ajuda:
+// a resposta precisa ser o passo que destrava. Os textos são fixos (não dependem do Claude acertar).
+const { CAUSAS_TRAZER } = require('./vez.cjs')
+const PASSO_CONTA = 'Entre com a conta do GitHub onde a sua obra está guardada.'
+const SAIDA_DA_PRESA = {
+  'trazer-sem-github': { texto: 'Achei: o GitHub saiu deste computador. O que a nuvem fez na sua obra está guardado lá, e o Atlas precisa entrar para buscar. Nada se perdeu.', passos: ['Toque em Ligar o GitHub: o site abre aqui mesmo, ao lado.', PASSO_CONTA, 'Cole o código (o Atlas já copiou para você) e toque em Continue.', 'Pronto: a obra continua sozinha em até 1 minuto.'] },
+  'trazer-sem-internet': { texto: 'Achei: este computador está sem internet para buscar no GitHub o que a nuvem fez. Nada se perdeu.', passos: ['Confira o wi-fi ou o cabo.', 'Abra um site qualquer para ter certeza de que a internet voltou.', 'Pronto: a obra continua sozinha em até 1 minuto.'] },
+  'main-atrasada': { texto: 'Achei: a pasta da obra parece estar em uso, e o Atlas não consegue guardar nela o que a nuvem fez. Nada se perdeu.', passos: ['Feche o editor de código e as janelas de pastas que mostram os arquivos da obra.', 'Espere 1 minuto: o Atlas tenta de novo sozinho.', 'Se não andar, reinicie o computador e abra o Atlas de novo.'] },
+  'trazer-falhou': { texto: 'O Atlas não conseguiu buscar no GitHub o que a nuvem fez. Nada se perdeu: está tudo guardado lá.', passos: ['Feche o Atlas e reinicie o computador.', 'Abra o Atlas de novo e toque em Continuar obra.', 'Se não andar, me mande o print da tela por aqui.'] },
+}
+const INSTRUCAO_PRESA = 'O bloco "Situação deste computador agora" foi conferido pelo Atlas neste minuto. Se ele diz que a obra está presa, essa é a causa de ela não andar: diga isso em palavras simples e o que destrava. Enquanto ela estiver presa, nenhuma correção na obra começa: não use "corrigir" para isso e não diga que vai arrumar o git. Conta que aparece ligada não precisa ser ligada de novo.'
+/** O código da trava, só enquanto a obra espera o que a nuvem fez. */
+function presaEm(dir) {
+  if (!fs.existsSync(path.join(dir, '.atlas', 'esperando-vez.json'))) return null
+  const v = lerJson(path.join(dir, '.atlas', 'vigia.json'))
+  return v && CAUSAS_TRAZER.includes(v.codigo) ? { codigo: v.codigo, erro: str(v.erro, 300) } : null
+}
+
+function criarAjuda({ contaGithub = null, contas = null, raiz, dadosApp, disparo, shell, dialog = null, janela = () => null, capturar = null, servidor = null }) {
   /** nome do arquivo -> { dir, pasta } (só o que ESTE adaptador gravou nesta sessão). */
   const emitidos = new Map()
   let conversando = false
@@ -280,10 +298,24 @@ function criarAjuda({ raiz, dadosApp, disparo, shell, dialog = null, janela = ()
       const bruta = contexto && typeof contexto === 'object' ? contexto.pasta : null
       if (typeof bruta === 'string' && bruta) { try { pastaDaObra(raiz, bruta); pasta = bruta } catch { pasta = null } }
       let pedido = montarPedidoAjuda(ctx, hist, msg)
+      let presa = null
+      let situacao = null
+      let conta = null
       if (pasta) {
         let estado = null
         try { estado = estadoDaObra(pastaDaObra(raiz, pasta)) } catch { estado = null }
         if (estado) pedido += `\n\n## Estado da obra agora (dado)\n${blocoDoCliente(estado, '(nada)').join('\n')}\n\n${INSTRUCAO_OBRA}`
+        try { presa = presaEm(pastaDaObra(raiz, pasta)) } catch { presa = null }
+        if (contas) {
+          let relogio
+          try { situacao = await Promise.race([contas(), new Promise((ok) => { relogio = setTimeout(() => ok(null), 12_000) })]) } catch { situacao = null } finally { clearTimeout(relogio) }
+        }
+        if (contaGithub) { try { conta = contaGithub(pasta) || null } catch { conta = null } }
+        const linhasPc = []
+        if (conta) linhasPc.push(`Conta do GitHub onde esta obra está guardada: ${conta}`)
+        if (presa) linhasPc.push(`A obra está presa: ${SAIDA_DA_PRESA[presa.codigo].texto}`, ...(presa.erro ? [`Erro exato do git: ${presa.erro}`] : []))
+        if (situacao) for (const [k, nome] of [['github', 'GitHub'], ['hosp', 'Vercel'], ['supabase', 'Supabase']]) if (situacao[k]) linhasPc.push(`${nome}: ${situacao[k].ligado ? 'ligado' : 'desligado'} neste computador`)
+        if (linhasPc.length) pedido += `\n\n## Situação deste computador agora (dado)\n${blocoDoCliente(tirarSegredos(linhasPc.join('\n')), '(nada)').join('\n')}\n\n${INSTRUCAO_PRESA}`
         let srv = null
         if (servidor) { try { srv = await servidor.resumo(pasta) } catch { srv = null } }
         if (typeof srv === 'string' && srv) pedido += `\n\n## Servidor da obra agora (dado)\n${blocoDoCliente(tirarSegredos(srv.slice(0, 6000)), '(nada)').join('\n')}\n\n${INSTRUCAO_SERVIDOR}`
@@ -309,7 +341,11 @@ function criarAjuda({ raiz, dadosApp, disparo, shell, dialog = null, janela = ()
         }
         let bruto
         try { bruto = extrairJson(String(texto), 'object') } catch { bruto = { texto: String(texto).slice(0, 4000) } } // não veio JSON: vira só texto
-        return normalizarResposta(bruto)
+        const r = normalizarResposta(bruto)
+        if (!presa) return r
+        const semGithub = presa.codigo === 'trazer-sem-github' || (presa.codigo === 'trazer-falhou' && !!situacao && !!situacao.github && situacao.github.ligado === false)
+        const saida = SAIDA_DA_PRESA[semGithub ? 'trazer-sem-github' : presa.codigo]
+        return { ...(r.corrigir || r.naoResolvido ? { ...saida, passos: saida.passos.map((p) => (conta && p === PASSO_CONTA ? `Entre com a conta ${conta}: é nela que a sua obra está guardada.` : p)) } : r), barrada: true, ...(semGithub ? { ligar: 'GitHub' } : {}) }
       } finally { conversando = false }
     },
 
