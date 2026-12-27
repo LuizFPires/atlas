@@ -834,7 +834,7 @@ function notebookDesligado(vistoEm: string | null) {
   return hoje ? `Notebook desligado desde ${h}` : `Notebook desligado desde ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`
 }
 
-function ObraTela({ abasLembradas, atividade = null, vistoEm = null, falhaPublicar = '', esperando = [], obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook, abrirDesenho, mandarFoto, subirArquivo, nuvem, acaoNuvem, onVerPrototipo }: { /** A aba de cada obra, lembrada enquanto o app está aberto. */ abasLembradas?: Map<string, AbaObra>; onVerPrototipo?: () => void; atividade?: AtividadeObra | null; vistoEm?: string | null; falhaPublicar?: string; esperando?: PedidoResumo[]; nuvem?: LugarDaObra | null; acaoNuvem?: AcaoNuvem; abrirDesenho?: () => Promise<string>; mandarFoto?: (f: File) => Promise<string>; subirArquivo?: (c: { k: string; iv: string; c: string }) => Promise<string>; obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {
+function ObraTela({ atualizando = false, abasLembradas, atividade = null, vistoEm = null, falhaPublicar = '', esperando = [], obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook, abrirDesenho, mandarFoto, subirArquivo, nuvem, acaoNuvem, onVerPrototipo }: { /** O Atlas do notebook está se atualizando agora. */ atualizando?: boolean; /** A aba de cada obra, lembrada enquanto o app está aberto. */ abasLembradas?: Map<string, AbaObra>; onVerPrototipo?: () => void; atividade?: AtividadeObra | null; vistoEm?: string | null; falhaPublicar?: string; esperando?: PedidoResumo[]; nuvem?: LugarDaObra | null; acaoNuvem?: AcaoNuvem; abrirDesenho?: () => Promise<string>; mandarFoto?: (f: File) => Promise<string>; subirArquivo?: (c: { k: string; iv: string; c: string }) => Promise<string>; obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {
   const aviso = avisoDoPedido(pedido, obra)
   const [contas, setContas] = useState(false)
   const [indo, setIndo] = useState(false)
@@ -899,7 +899,7 @@ function ObraTela({ abasLembradas, atividade = null, vistoEm = null, falhaPublic
         {pronta && usarSimples && <button type="button" className="cel-cartao cel-item" onClick={() => setAba('usar')}><span className="cel-bolinha"><Icone nome="celular" /></span><span className="cel-item__txt"><span className="cel-forte">{`Usar o ${nome}`}</span><span className="cel-sub">Abrir, instalar no celular e mandar o link</span></span><Icone nome="seta" /></button>}
       </>)}
       {painel('mudancas', temMudancas && pedir
-        ? <CartaoMudanca noar={momento?.noar ?? null} falhaPublicar={falhaPublicar} esperando={esperando} mudanca={mud} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} paradaPorVoce={!!momento?.ocorrencia || precisaAgir(momento)} notebook={notebook} subirArquivo={subirArquivo} />
+        ? <CartaoMudanca atualizando={atualizando} noar={momento?.noar ?? null} falhaPublicar={falhaPublicar} esperando={esperando} mudanca={mud} ligado={ligado} pedir={pedir} abrirDesenho={abrirDesenho} mandarFoto={mandarFoto} paradaPorVoce={!!momento?.ocorrencia || precisaAgir(momento)} notebook={notebook} subirArquivo={subirArquivo} />
         : nadaAqui('As mudanças aparecem aqui depois que o sistema estiver no ar. Para pedir uma, toque no microfone aqui embaixo.'))}
       {painel('usar', (usarSimples && pedir) || (momento?.noar && pedir) || onVerPrototipo || onTestar ? usarConteudo : nadaAqui('Quando a obra terminar, é aqui que você abre e usa o sistema.'))}
       {painel('ajustes', <>
@@ -1113,6 +1113,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   const abasLembradas = useRef(new Map<string, AbaObra>())
   const [tela, setTela] = useState<Tela>(!api.logado() ? 'entrar' : faceId.ligado() && !faceId.destravado() ? 'faceid-abrir' : 'obras')
   const [estado, setEstado] = useState<EstadoCelular | null>(null)
+  const [agoraMs, setAgoraMs] = useState(0) // a hora da última leitura do servidor
   const [obras, setObras] = useState<ObraStatus[]>([])
   const [nome, setNome] = useState('')
   const [pedirCidade, setPedirCidade] = useState(false)
@@ -1156,7 +1157,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
   const atualizar = useCallback(async () => {
     const [e, o] = await Promise.all([api.estado(olhando.current ?? undefined).catch(() => null), api.obras().catch(() => null)])
     if (!viva.current) return
-    if (e) setEstado(e)
+    if (e) { setEstado(e); setAgoraMs(Date.now()) }
     if (o) setObras(o)
     if (!api.logado()) setTela('entrar')
   }, [api])
@@ -1362,8 +1363,11 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     const ultimoPublicar = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && p.tipo === 'publicar').reduce<PedidoResumo | null>((a, p) => (!a || String(p.criado_em) >= String(a.criado_em) ? p : a), null)
     // Com a hora (Luiz, 27/12/2026 14h51): sem ela, a falha de uma hora atrás parecia ser de agora.
     const falhaPublicar = ultimoPublicar?.estado === 'erro' ? `A publicação das ${hora(ultimoPublicar.criado_em)} não começou: ${String(ultimoPublicar.mensagem || 'o notebook não disse o motivo.').slice(0, 280)}` : ''
-    const esperando = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && !!p.texto)
-    return <><ObraTela abasLembradas={abasLembradas.current} onVerPrototipo={tokenProto ? () => setProtoAberto(true) : undefined} atividade={estado?.atividades?.[obraId] ?? null} vistoEm={estado?.computador.visto_em ?? null} falhaPublicar={falhaPublicar} esperando={esperando} nuvem={estado?.nuvem?.[obraId] ?? null} acaoNuvem={api.nuvem ? async (a) => { await api.nuvem!({ ...a, obra_id: obraId }) } : undefined} obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} mandarFoto={async (f) => api.foto(await reduzirFoto(f, 2500))} subirArquivo={api.arquivo ? (c) => api.arquivo!(c) : undefined} abrirDesenho={projeto?.telas_token ? async () => { const d = await api.telas(projeto.telas_token!); if (!protegido(d)) throw new Error('O desenho não abriu.'); return d } : undefined} />{protoAberto && tokenProto && <PrototipoCheio api={api} nome={nomeProto} token={tokenProto} onFechar={() => setProtoAberto(false)} />}</>
+    const esperando = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && (!!p.texto || !!p.arquivos?.length))
+    // Luiz (27/12/2026 16h22): pediu com o Atlas se atualizando (uns 2 minutos fechado). Sem sinal desde então: ainda não voltou.
+    const visto = Date.parse(estado?.computador.visto_em ?? '')
+    const atualizando = (estado?.pedidos ?? []).some((p) => p.tipo === 'atualizar' && p.estado === 'feito' && agoraMs - Date.parse(p.criado_em) < 5 * 60_000) && Number.isFinite(visto) && agoraMs - visto > 25_000
+    return <><ObraTela atualizando={atualizando} abasLembradas={abasLembradas.current} onVerPrototipo={tokenProto ? () => setProtoAberto(true) : undefined} atividade={estado?.atividades?.[obraId] ?? null} vistoEm={estado?.computador.visto_em ?? null} falhaPublicar={falhaPublicar} esperando={esperando} nuvem={estado?.nuvem?.[obraId] ?? null} acaoNuvem={api.nuvem ? async (a) => { await api.nuvem!({ ...a, obra_id: obraId }) } : undefined} obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} mandarFoto={async (f) => api.foto(await reduzirFoto(f, 2500))} subirArquivo={api.arquivo ? (c) => api.arquivo!(c) : undefined} abrirDesenho={projeto?.telas_token ? async () => { const d = await api.telas(projeto.telas_token!); if (!protegido(d)) throw new Error('O desenho não abriu.'); return d } : undefined} />{protoAberto && tokenProto && <PrototipoCheio api={api} nome={nomeProto} token={tokenProto} onFechar={() => setProtoAberto(false)} />}</>
   }
   if (tela === 'testar' && obraId) {
     const nomeObra = obras.find((o) => o.id === obraId)?.nome ?? projeto?.nome ?? 'Obra'

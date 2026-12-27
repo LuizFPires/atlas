@@ -484,7 +484,7 @@ function TextoDoPedido({ texto = '' }: { texto?: string }) {
   )
 }
 
-export function CartaoMudanca({ noar = null, falhaPublicar = '', esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false, notebook, subirArquivo }: { /** Colocar no ar: durante a publicação, o passo aparece no lugar do botão (Luiz, 27/12/2026 15h31). */ noar?: NoArCelular | null; /** Por que o notebook recusou a última publicação pedida pelo celular (Luiz, 27/12/2026). */ falhaPublicar?: string; /** Arquivo junto do pedido (Luiz, 25/12/2026): sobe trancado para o notebook. */ notebook?: NotebookCelular | null; subirArquivo?: (c: Cifra) => Promise<string>; /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
+export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar = '', esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false, notebook, subirArquivo }: { /** O Atlas do notebook está se atualizando: ele lê o pedido quando voltar. */ atualizando?: boolean; /** Colocar no ar: durante a publicação, o passo aparece no lugar do botão (Luiz, 27/12/2026 15h31). */ noar?: NoArCelular | null; /** Por que o notebook recusou a última publicação pedida pelo celular (Luiz, 27/12/2026). */ falhaPublicar?: string; /** Arquivo junto do pedido (Luiz, 25/12/2026): sobe trancado para o notebook. */ notebook?: NotebookCelular | null; subirArquivo?: (c: Cifra) => Promise<string>; /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState(false)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
@@ -521,6 +521,11 @@ export function CartaoMudanca({ noar = null, falhaPublicar = '', esperando = [],
   // Luiz (25/12/2026 22h01, FIO): um documento .md colado deu "Pedido inválido" (o servidor aceita até 4000 letras). Agora dá para
   // mandar o arquivo junto (trancado: só o notebook abre) e o texto colado longo vira arquivo trancado sozinho.
   const idDoc = useId()
+  // Luiz (27/12/2026 16h26): o cartão entra na hora do toque, antes de o servidor responder, e fica até o pedido de verdade aparecer.
+  const [recem, setRecem] = useState<{ texto: string; arquivos: string[]; antes: string[] } | null>(null)
+  const idsAgora = [...esperando.map((x) => x.id), ...(mudanca?.lista ?? []).map((x) => x.id), ...(mudanca?.pedidos ?? []).map((x) => x.id), ...(mudanca?.plano ? [`plano:${mudanca.plano.entendi}`] : [])]
+  const chegou = !!recem && idsAgora.some((x) => !recem.antes.includes(x))
+  useEffect(() => { if (!recem) return; const t = setTimeout(() => setRecem(null), 5 * 60_000); return () => clearTimeout(t) }, [recem])
   const [docs, setDocs] = useState<{ ref: string; nome: string }[]>([])
   const [docAviso, setDocAviso] = useState('')
   const [subindoDoc, setSubindoDoc] = useState(false)
@@ -549,7 +554,12 @@ export function CartaoMudanca({ noar = null, falhaPublicar = '', esperando = [],
       setSubindoDoc(true); setDocAviso('Trancando o texto longo e mandando como arquivo…')
       try { arquivos = [...docs, { ref: await trancar(new TextEncoder().encode(t)), nome: 'pedido.md' }]; t = ''; setDocAviso('') } catch (e) { setDocAviso(e instanceof Error && e.message ? e.message : 'O texto não foi. Tente de novo.'); return } finally { setSubindoDoc(false) }
     }
-    void fazer('mudanca', { etapa: 'entender', texto: t, ...(fotos.length ? { referencias: fotos } : {}), ...(arquivos.length ? { arquivos } : {}) }, lista ? 'Pedido na lista: o Atlas já prepara como vai ficar. Pode pedir o próximo.' : 'Pedido enviado: o Atlas explica o que entendeu aqui.')
+    setRecem({ texto: t || (arquivos.length ? '' : 'Print que você mandou'), arquivos: arquivos.map((a) => a.nome), antes: idsAgora })
+    const guardado = { texto, fotos, docs }
+    void fazer('mudanca', { etapa: 'entender', texto: t, ...(fotos.length ? { referencias: fotos } : {}), ...(arquivos.length ? { arquivos } : {}) }, lista ? 'Pedido na lista: o Atlas já prepara como vai ficar. Pode pedir o próximo.' : 'Pedido enviado: o Atlas explica o que entendeu aqui.').then((ok) => {
+      // Não foi: o que ele escreveu volta para o campo, para mandar de novo sem repetir.
+      if (!ok) { setRecem(null); setTexto(guardado.texto); setFotos(guardado.fotos); setDocs(guardado.docs) }
+    })
     setTexto(''); setFotos([]); setDocs([]); setPedindo(false); setAbaPedidos('obra')
   }
   const [printDoc, setPrintDoc] = useState<string | null>(null)
@@ -634,9 +644,10 @@ export function CartaoMudanca({ noar = null, falhaPublicar = '', esperando = [],
   const botaoPublicar = <button type="button" className={publicarPrimeiro ? 'cel-botao' : 'cel-botao cel-botao--sec'} disabled={indo || marcadas.length === 0} onClick={() => void fazer('publicar', marcadas.length === grupos.length ? { acao: 'agora' } : { acao: 'escolhidas', ids: marcadas.flatMap((g) => g.itens.map((x) => x.id)) }, 'Pedido enviado: o Atlas publica as mudanças marcadas.').then((ok) => { if (ok) setMandouPublicar(true) })}>{grupos.length === 1 ? (publicarPrimeiro ? 'Publicar' : 'Publicar sem testar') : marcadas.length === 0 ? 'Marque o que publicar' : marcadas.length === grupos.length ? `Publicar as ${grupos.length}` : marcadas.length === 1 ? 'Publicar só a marcada' : `Publicar as ${marcadas.length} marcadas`}</button>
   const listaAtlas = (lista ?? []).filter((x) => x.estado === 'fila' || x.estado === 'desenhando')
   const listaVoce = (lista ?? []).filter((x) => !listaAtlas.includes(x))
+  const esperandoTudo: { id: string; texto?: string; arquivos?: string[]; criado_em: string }[] = [...(recem && !chegou ? [{ id: 'recem', texto: recem.texto, arquivos: recem.arquivos, criado_em: '' }] : []), ...esperando]
   const numeros: Record<AbaPedidos, number> = {
     aprovar: listaVoce.length + (pl ? 1 : 0) + (!pl && mudanca?.guardado ? 1 : 0),
-    obra: fazendo.length + listaAtlas.length + esperando.length,
+    obra: fazendo.length + listaAtlas.length + esperandoTudo.length,
     publicar: grupos.length,
     noar: noAr.length,
   }
@@ -784,11 +795,12 @@ export function CartaoMudanca({ noar = null, falhaPublicar = '', esperando = [],
       {abaAtual === 'obra' && <>
         {numeros.obra > 0 && ligado && !paradaPorVoce && !fazendo.some((p) => p.andamento && p.andamento !== 'publicando') && <span className="cel-sub">O Atlas está cuidando destes. Você não precisa fazer nada.</span>}
         {!ligado && listaAtlas.length > 0 && <span className="cel-sub" role="status">O notebook está desligado: quem desenha e constrói é ele. Os pedidos continuam sozinhos quando ele ligar com o Atlas aberto.</span>}
-        {esperando.map((e) => (
+        {esperandoTudo.map((e) => (
           <div key={e.id} className="cel-mud__guardado" role="group" aria-label="Pedido esperando o notebook">
-            <span className="cel-rotulo">{ligado ? 'O notebook está lendo' : 'Esperando o notebook ligar'}{horaBrasilia(e.criado_em) ? ` · ${horaBrasilia(e.criado_em)}` : ''}</span>
-            <TextoDoPedido texto={e.texto} />
-            <span className="cel-sub">{ligado ? 'Já já o Atlas mostra aqui o que entendeu.' : 'O pedido está guardado. Quando o notebook ligar, o Atlas lê e mostra aqui o que entendeu. Nada se perde.'}</span>
+            <span className="cel-rotulo">{e.id === 'recem' ? 'Mandando o pedido' : atualizando ? 'Esperando o Atlas voltar' : ligado ? 'O notebook está lendo' : 'Esperando o notebook ligar'}{horaBrasilia(e.criado_em) ? ` · ${horaBrasilia(e.criado_em)}` : ''}</span>
+            {e.texto && <TextoDoPedido texto={e.texto} />}
+            {!!e.arquivos?.length && <span className="cel-sub cel-mud__arquivos"><Icone nome="clipe" />{e.arquivos.join(' · ')}</span>}
+            <span className="cel-sub">{atualizando ? 'O Atlas está se atualizando no notebook. Ele lê o seu pedido assim que voltar, em uns 2 minutos.' : ligado ? 'Já já o Atlas mostra aqui o que entendeu.' : 'O pedido está guardado. Quando o notebook ligar, o Atlas lê e mostra aqui o que entendeu. Nada se perde.'}</span>
           </div>
         ))}
         {fazendo.length > 0 && (

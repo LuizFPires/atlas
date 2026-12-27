@@ -680,6 +680,66 @@ describe('tudo pelo celular', () => {
     expect(esp).toHaveTextContent('Esperando o notebook ligar')
   })
 
+  // Luiz (27/12/2026 16h23, print): mandou só o arquivo e nada apareceu por mais de um minuto. "o usuário não achar que houve algum erro".
+  test('pedido só com arquivo: o cartão aparece na hora do toque, com o nome do arquivo, e continua até o notebook ler', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [] } }) } })
+    let soltar = () => {}
+    const pedirDeVerdade = api.pedir.bind(api)
+    api.pedir = async (...a) => { await new Promise<void>((r) => { soltar = r }); return pedirDeVerdade(...a) }
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    await userEvent.click(within(screen.getByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Pedir mudança/ }))
+    const pedir = screen.getByRole('dialog', { name: 'Pedir mudança' })
+    await userEvent.upload(within(pedir).getByLabelText('Mandar um arquivo (.md, PDF, Word…)'), new File(['# x'], 'fio-resumo-no-grupo.md', { type: 'text/markdown' }))
+    await within(pedir).findByText(/fio-resumo-no-grupo\.md/)
+    await userEvent.click(within(pedir).getByRole('button', { name: 'Mandar o pedido' }))
+    // O servidor ainda nem respondeu: o cartão já está na tela, na aba Em obra, e a conta já soma.
+    const esp = screen.getByRole('group', { name: 'Pedido esperando o notebook' })
+    expect(esp).toHaveTextContent('fio-resumo-no-grupo.md')
+    expect(abaPedidos('Em obra')).toHaveTextContent('1')
+    soltar()
+    await waitFor(() => expect(api.pedidos.at(-1)?.tipo).toBe('mudanca'))
+    await new Promise((r) => setTimeout(r, 80))
+    expect(screen.getAllByRole('group', { name: 'Pedido esperando o notebook' })).toHaveLength(1)
+  })
+
+  test('o pedido não foi: o cartão sai, o motivo aparece e o texto volta para mandar de novo', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [] } }) } })
+    api.pedir = async () => { throw new Error('Sem internet agora. Tente de novo.') }
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = screen.getByRole('region', { name: 'Mudanças' })
+    await userEvent.click(within(mud).getByRole('button', { name: /Pedir mudança/ }))
+    await userEvent.type(within(screen.getByRole('dialog', { name: 'Pedir mudança' })).getByLabelText('O que você quer mudar'), 'Botão azul')
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Pedir mudança' })).getByRole('button', { name: 'Mandar o pedido' }))
+    expect(await screen.findByText('Sem internet agora. Tente de novo.')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Pedido esperando o notebook' })).toBeNull()
+    await userEvent.click(within(mud).getByRole('button', { name: /Pedir mudança/ }))
+    expect(within(screen.getByRole('dialog', { name: 'Pedir mudança' })).getByLabelText('O que você quer mudar')).toHaveValue('Botão azul')
+  })
+
+  // Luiz (27/12/2026 16h22): o pedido foi mandado enquanto o Atlas se atualizava; levou 82 segundos e nada explicava.
+  test('Atlas se atualizando: o pedido esperando diz que ele lê assim que voltar', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [] } }) } })
+    const de = api.estado.bind(api)
+    api.estado = async () => { const e = await de(); return { ...e, computador: { ...e.computador, visto_em: new Date(Date.now() - 40_000).toISOString() }, pedidos: [
+      { id: 'a'.repeat(32), tipo: 'mudanca' as const, obra_id: 'o2', estado: 'pendente' as const, mensagem: '', criado_em: new Date().toISOString(), texto: 'Botão azul' },
+      { id: 'b'.repeat(32), tipo: 'atualizar' as const, obra_id: '_notebook', estado: 'feito' as const, mensagem: '', criado_em: new Date(Date.now() - 50_000).toISOString() }] } }
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    await irEtapa('Em obra')
+    expect(screen.getByRole('group', { name: 'Pedido esperando o notebook' })).toHaveTextContent('O Atlas está se atualizando no notebook. Ele lê o seu pedido assim que voltar, em uns 2 minutos.')
+  })
+
   // Luiz (27/12/2026 13h29): a publicação pedida pelo celular foi recusada e a tela não disse nada.
   test('publicação recusada pelo notebook: o motivo aparece junto do botão de publicar', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: true }
