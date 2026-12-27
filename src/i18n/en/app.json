@@ -1,4 +1,5 @@
 {
+  "Construir": "Build",
   "Não consegui guardar.": "I couldn't save it.",
   "Construir o sistema": "Build the system",
   "Construir: {0}": "Build: {0}",
@@ -158,7 +159,8 @@
   "Ficar só com este": "Keep only this one",
   "Combinado: fica só a versão nova.": "Got it: only the new version stays.",
   "Combinado: o Atlas constrói sem mostrar as telas antes.": "Got it: Atlas builds without showing the screens first.",
-  "Construir sem ver as telas": "Build without seeing the screens",
+  "O que o Atlas vai fazer": "What Atlas will do",
+  "“Construir” começa já, sem mostrar as telas antes. O sistema no ar só muda quando você publicar.": "“Build” starts right away, without showing the screens first. The live system only changes when you publish.",
   "O Atlas faz pelo que você pediu. O sistema no ar só muda quando você publicar.": "Atlas builds from what you asked for. The live system only changes when you publish.",
   "Indo para a obra": "Going to the project",
   "Combinado: assim que o Atlas entender o pedido, ele já começa a construir.": "Got it: as soon as Atlas understands the request, it starts building.",

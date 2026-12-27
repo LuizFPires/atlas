@@ -32,7 +32,6 @@ export function GavetaEntrevistas({ pasta, n, ponte, agentes, aberto, busca = ''
   /** A pergunta que acabou de ir (aparece na hora, como no WhatsApp) e se a espera já passou de 15 s. */
   const [enviada, setEnviada] = useState<{ id: string; texto: string; em: string } | null>(null)
   const [demorando, setDemorando] = useState(false)
-  const campoRef = useRef<HTMLTextAreaElement>(null)
   const [q, setQ] = useState(busca)
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const fim = useRef<HTMLDivElement>(null)
@@ -56,8 +55,6 @@ export function GavetaEntrevistas({ pasta, n, ponte, agentes, aberto, busca = ''
     const t = setTimeout(() => setDemorando(true), 15_000)
     return () => clearTimeout(t)
   }, [esperando])
-  // O campo cresce com o texto (até umas 5 linhas), como no WhatsApp.
-  useEffect(() => { const c = campoRef.current; if (!c) return; c.style.height = 'auto'; c.style.height = `${Math.min(c.scrollHeight, 132)}px` }, [campo])
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f) }, [onFechar])
 
   const abrir = (id: string) => { setAbertos((ab) => (ab.includes(id) ? ab : [...ab, id])); setAtual(id); setErro(null) }
@@ -133,7 +130,7 @@ export function GavetaEntrevistas({ pasta, n, ponte, agentes, aberto, busca = ''
                 botão redondo de enviar ao lado. */}
             <form className="ti-gv-in" onSubmit={(e) => { e.preventDefault(); perguntar(campo) }}>
               <div className="ti-gv-pilula">
-                <textarea ref={campoRef} className="ti-gv-campo" value={campo} onChange={(e) => setCampo(e.target.value)} rows={1} placeholder="Mensagem" aria-label="Sua pergunta" enterKeyHint="send" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); perguntar(campo) } }} />
+                <textarea className="ti-gv-campo" value={campo} onChange={(e) => setCampo(e.target.value)} rows={1} placeholder="Mensagem" aria-label="Sua pergunta" enterKeyHint="send" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); perguntar(campo) } }} />
                 {suportado && <Microfone gravando={gravando} onAlternar={alternar} className="ti-gv-mic" />}
               </div>
               <button type="submit" className="ti-gv-enviar" aria-label="Enviar pergunta" disabled={!!esperando || !campo.trim()}>

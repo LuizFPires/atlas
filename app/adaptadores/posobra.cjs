@@ -27,6 +27,9 @@
 // posobra\pedidos\p001.md, um milestone novo no PLAN.md e o painel volta a mostrar a obra andando. Licença em pausa: não executa.
 // Sem Claude: `node --test app/adaptadores/*.teste.cjs`.
 'use strict'
+// O que o Atlas entendeu e vai fazer vira tela e ordem para a obra: nada cortado no meio da frase (FIO, 27/12/2026).
+const MAX_ENTENDI = 1200
+const MAX_PASSO = 600
 const fs = require('node:fs')
 const path = require('node:path')
 const { caminhoSeguro, criarArquivoExclusivo } = require('../seguro.cjs')
@@ -125,8 +128,8 @@ function planoDoTexto(texto) {
   const o = extrairJson(texto, 'objeto')
   const politica = politicaDoJson(o)
   if (politica.bloqueia) return { entendi: '', passos: [], minutos: 0, politica }
-  const entendi = umaLinha(o.entendi, 400)
-  const passos = (Array.isArray(o.passos) ? o.passos : []).slice(0, 8).map((s) => umaLinha(s, 200)).filter(Boolean)
+  const entendi = umaLinha(o.entendi, MAX_ENTENDI)
+  const passos = (Array.isArray(o.passos) ? o.passos : []).slice(0, 8).map((s) => umaLinha(s, MAX_PASSO)).filter(Boolean)
   if (!entendi || passos.length === 0) throw new Error('plano-invalido')
   const m = Number(o.minutos)
   const contasNovas = contasNovasDe(o.contasNovas)
@@ -309,7 +312,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const anterior = m ? { telas: m.telas.map((t) => { const r = t.roteiro; return { ...t, roteiro: { ...r, url: naPorta(r.url), passos: (r.passos || []).map((x) => (x.ir ? { ir: naPorta(x.ir) } : x)) } } }), ler: (id, n) => { try { const b = fs.readFileSync(arquivoDaTela(pasta, ant, id, n)); return n.endsWith('.png') ? b : b.toString('utf8') } catch { return null } } } : null
       const r = await desenharTelas({
         perguntar: (instr, o) => disparo.perguntar(pasta, instr, { permitirGit: true, ...o }), navegador, lugar, pedido: montarPedidoPosObra(p),
-        combinado: blocoDoCliente(plano && typeof plano === 'object' ? [umaLinha(plano.entendi, 400), ...(Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((x) => umaLinha(x, 200))].filter(Boolean).join('\n') : '', '(sem plano)'),
+        combinado: blocoDoCliente(plano && typeof plano === 'object' ? [umaLinha(plano.entendi, MAX_ENTENDI), ...(Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((x) => umaLinha(x, MAX_PASSO))].filter(Boolean).join('\n') : '', '(sem plano)'),
         anterior, ajustes: refazer ? ajustes : null, ajusteGeral: geral, agora, aoAndar, ferramentas: { extrairJson, roteiroDoTexto, trocasDoTexto, htmlComoDado, blocoDoCliente, umaLinha },
       })
       if (!r || r.nenhuma) return { semFoto: 'nao-fotografou', porque: (r && r.porque) || '' }
@@ -463,7 +466,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       return out.filter((l) => !/^\((sem texto|sem plano)/.test(l))
     }
     const texto = bloco('O que o cliente pediu (com as palavras dele):').join('\n').slice(0, 4000)
-    const combinado = bloco('O que o Atlas entendeu e combinou com o cliente:').slice(0, 12).map((l) => l.slice(0, 400))
+    const combinado = bloco('O que o Atlas entendeu e combinou com o cliente:').slice(0, 12).map((l) => l.slice(0, MAX_ENTENDI))
     return { ...(texto ? { texto } : {}), ...(combinado.length ? { combinado } : {}) }
   }
   /** "Ver como ficou" (03/12/2026): o último print que o fiscal tirou do sistema rodando NESTE computador (localhost), entre o
@@ -856,7 +859,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (!lic || lic.ok !== true) { const e = new Error('sem-licenca'); e.motivo = (lic && lic.motivo) || 'negado'; throw e }
       // 2) Revalida o que veio da tela.
       const p = pedidoValido(pasta, pedido)
-      const pl = plano && typeof plano === 'object' ? { entendi: umaLinha(plano.entendi, 400), passos: (Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((s) => umaLinha(s, 200)).filter(Boolean), minutos: Math.min(240, Math.max(1, Math.round(Number(plano.minutos)) || 20)), contasNovas: contasNovasDe(plano.contasNovas), servicos: servicosDoPlano({ servicos: plano.servicos }, null), avisoCelular: plano.avisoCelular === true, pequeno: plano.pequeno === true, ...(umaLinha(plano.titulo, 60) ? { titulo: umaLinha(plano.titulo, 60) } : {}) } : null
+      const pl = plano && typeof plano === 'object' ? { entendi: umaLinha(plano.entendi, MAX_ENTENDI), passos: (Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((s) => umaLinha(s, MAX_PASSO)).filter(Boolean), minutos: Math.min(240, Math.max(1, Math.round(Number(plano.minutos)) || 20)), contasNovas: contasNovasDe(plano.contasNovas), servicos: servicosDoPlano({ servicos: plano.servicos }, null), avisoCelular: plano.avisoCelular === true, pequeno: plano.pequeno === true, ...(umaLinha(plano.titulo, 60) ? { titulo: umaLinha(plano.titulo, 60) } : {}) } : null
       if (bloqueados.has(pasta)) throw new Error('politica-bloqueado')
       if (!pl || !pl.entendi || pl.passos.length === 0) throw new Error('plano-invalido')
       // Prévia aprovada (Luiz, 01/12/2026): só vale a que está pendente nesta obra (a planta já está nela).
@@ -929,7 +932,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       if (!est || !Array.isArray(est.versoes) || !est.versoes.length) throw new Error('sem-prototipo')
       const pend = lerPrevia(pasta)
       const base = pend ? pend.base : est.atual
-      const pl = plano && typeof plano === 'object' ? [umaLinha(plano.entendi, 400), ...(Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((x) => umaLinha(x, 200))].filter(Boolean) : []
+      const pl = plano && typeof plano === 'object' ? [umaLinha(plano.entendi, MAX_ENTENDI), ...(Array.isArray(plano.passos) ? plano.passos : []).slice(0, 8).map((x) => umaLinha(x, MAX_PASSO))].filter(Boolean) : []
       const nomes = new Map(((est.versoes.find((v) => v.numero === est.atual) || {}).telas || []).map((t) => [t.id, t.nome]))
       const porTela = Object.entries(opcoes.ajustes || {}).map(([id, t]) => `Tela "${nomes.get(id) || id}": ${umaLinha(t, 1000)}`)
       const aj = comoDado([String(ajuste ?? ''), ...(porTela.length ? ['Mude só estas telas e deixe as outras exatamente como estão:', ...porTela] : [])].filter(Boolean).join('\n'), 4000).join('\n')
@@ -1403,7 +1406,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     return velho ? { versaoNovaDe: { id: velho.id, titulo: itemParaTela(velho).titulo } } : {}
   }
   function itemParaTela(it) {
-    return { id: it.id, texto: umaLinha(it.pedido.texto, 2000), ...(Array.isArray(it.pedido.arquivos) && it.pedido.arquivos.length ? { arquivos: it.pedido.arquivos.slice(0, 4).map((n) => String(n).slice(0, 120)) } : {}), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(SO_ARQUIVO.test(it.pedido.texto || '') && it.pedido.arquivos?.length ? '' : it.pedido.texto, nomeDoArquivo(it.pedido.arquivos) || 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), ...(it.previa && it.previa.semTela ? { semTela: true } : {}), ...(Array.isArray(it.servicos) && it.servicos.length ? { servicos: it.servicos } : {}), ...(it.estado === 'desenhando' && it.andamento ? { andamento: { txt: umaLinha(it.andamento.txt, 120), pct: Number(it.andamento.pct) || 5 } } : {}), temPrevia: !!desenhoDoItem(it), ...(it.semVer ? { semVer: true } : {}), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, 200)) } : {}) }
+    return { id: it.id, texto: umaLinha(it.pedido.texto, 2000), ...(Array.isArray(it.pedido.arquivos) && it.pedido.arquivos.length ? { arquivos: it.pedido.arquivos.slice(0, 4).map((n) => String(n).slice(0, 120)) } : {}), titulo: umaLinha(it.plano && it.plano.titulo, 60) || nomeDoPedido(SO_ARQUIVO.test(it.pedido.texto || '') && it.pedido.arquivos?.length ? '' : it.pedido.texto, nomeDoArquivo(it.pedido.arquivos) || 'Mudança'), estado: it.estado, criadoEm: it.criadoEm, desde: it.desde || it.criadoEm, ajustes: Array.isArray(it.ajustes) ? it.ajustes : [], ...(it.erro ? { erro: it.erro } : {}), ...(it.previa && it.previa.semTela ? { semTela: true } : {}), ...(Array.isArray(it.servicos) && it.servicos.length ? { servicos: it.servicos } : {}), ...(it.estado === 'desenhando' && it.andamento ? { andamento: { txt: umaLinha(it.andamento.txt, 120), pct: Number(it.andamento.pct) || 5 } } : {}), temPrevia: !!desenhoDoItem(it), ...(it.semVer ? { semVer: true } : {}), ...(it.plano ? { entendi: umaLinha(it.plano.entendi, 400), passos: (it.plano.passos || []).map((x) => umaLinha(x, MAX_PASSO)) } : {}) }
   }
 
   /** Os serviços de fora que o pedido usa, com a situação de agora. Sem o adaptador, nada (Atlas sem conta do Supabase, testes). */
@@ -1452,7 +1455,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   async function mandarParaObra(pasta, it, desenho) {
     const p = pedidoValido(pasta, it.pedido)
     const pl = it.plano || {}
-    const plano = { entendi: umaLinha(pl.entendi, 400) || 'Você quer esta mudança. Vou:', passos: (Array.isArray(pl.passos) && pl.passos.length ? pl.passos : ['Fazer a mudança como no desenho aprovado']).slice(0, 8).map((x) => umaLinha(x, 200)), minutos: Math.min(240, Math.max(1, Math.round(Number(pl.minutos)) || 20)), ...(Array.isArray(pl.servicos) && pl.servicos.length ? { servicos: pl.servicos } : {}), contasNovas: contasNovasDe(pl.contasNovas), avisoCelular: pl.avisoCelular === true, pequeno: pl.pequeno === true, ...(umaLinha(pl.titulo, 60) ? { titulo: umaLinha(pl.titulo, 60) } : {}) }
+    const plano = { entendi: umaLinha(pl.entendi, MAX_ENTENDI) || 'Você quer esta mudança. Vou:', passos: (Array.isArray(pl.passos) && pl.passos.length ? pl.passos : ['Fazer a mudança como no desenho aprovado']).slice(0, 8).map((x) => umaLinha(x, MAX_PASSO)), minutos: Math.min(240, Math.max(1, Math.round(Number(pl.minutos)) || 20)), ...(Array.isArray(pl.servicos) && pl.servicos.length ? { servicos: pl.servicos } : {}), contasNovas: contasNovasDe(pl.contasNovas), avisoCelular: pl.avisoCelular === true, pequeno: pl.pequeno === true, ...(umaLinha(pl.titulo, 60) ? { titulo: umaLinha(pl.titulo, 60) } : {}) }
     try { await registrar(pasta, p, plano, desenho ? { desenho } : {}) } catch (e) {
       if (!e || e.message !== 'ja-rodando') throw e
       garantirSubpasta(raiz, pasta, 'posobra')

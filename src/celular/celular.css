@@ -52,8 +52,9 @@
 .cel-menu button { background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 500 12px 'Geist', sans-serif; color: var(--mute); min-width: 72px; padding: 4px; cursor: pointer; }
 .cel-menu button[aria-current='page'] { color: var(--lime); }
 .cel-campo { display: flex; flex-direction: column; gap: 8px; }
-.cel-campo input, .cel-campo textarea { border-radius: 12px; border: 1px solid var(--cardB); background: var(--input); color: var(--text); padding: 0 16px; font: 400 16px 'Geist', sans-serif; height: 54px; width: 100%; }
-.cel-campo textarea { height: 240px; padding: 14px; line-height: 1.55; resize: none; }
+.cel-campo input, .cel-campo textarea { border-radius: 12px; border: 1px solid var(--cardB); background: var(--input); color: var(--text); padding: 0 16px; font: 400 16px 'Geist', sans-serif; width: 100%; }
+.cel-campo input { height: 54px; }
+.cel-campo textarea { min-height: 240px; padding: 14px; line-height: 1.55; resize: none; }
 .cel-campo input:focus, .cel-campo textarea:focus { outline: 2px solid var(--lime); outline-offset: 1px; }
 .cel-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .cel-chips span { padding: 9px 12px; border-radius: 999px; border: 1px solid var(--cardB); font-size: 14px; color: var(--mute); }
@@ -245,7 +246,7 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud__falar { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 0; }
 .cel-mud__mic { width: 120px; height: 120px; border-radius: 60px; border: 0; background: var(--lime); color: var(--onLime); display: grid; place-items: center; cursor: pointer; }
 .cel-mud__mic--gravando { background: #F05A4F; }
-.cel-mud textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--cardB); background: var(--input, #16181B); color: var(--text); font: 400 16px 'Geist', sans-serif; padding: 12px; resize: none; height: 104px; }
+.cel-mud textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--cardB); background: var(--input, #16181B); color: var(--text); font: 400 16px 'Geist', sans-serif; padding: 12px; resize: none; min-height: 104px; }
 .cel-mud button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 .cel-mud__rodape--principal { border-top: 1px solid var(--line); padding-bottom: 0; }
 .cel-mud__rodape--principal + .cel-mud__rodape { border-top: 0; }

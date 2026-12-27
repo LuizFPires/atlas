@@ -150,6 +150,8 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
           {itens.map((it, i) => {
             const pct = it.estado === 'desenhando' ? (it.andamento?.pct ?? pctDoDesenho(it.desde, agora)) : 0
             const aberta = aberto?.id === it.id
+            const construirJa = aberta && !!posobra.construirSemVer && !['bloqueado', 'aprovado', 'servico'].includes(it.estado) && !semTela(aberto)
+            const telas = aberta && telasParaVer(aberto.previa).length > 0 && (it.estado === 'pronto' || it.estado === 'aprovado')
             return (
               <li key={it.id} className={`at-lp__item at-lp__item--${it.estado}${aberta ? ' at-lp__item--aberto' : ''}`}>
                 {!it.lembrete && <button type="button" className="at-lp__linha" aria-expanded={aberta} onClick={() => void abrir(it)}>
@@ -178,7 +180,6 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                         <ul aria-label="Telas que mudam">
                           {telasParaVer(aberto.previa).map((t) => { const d = aberto.decisoes?.[t.id]?.d; return <li key={t.id}><span>{textoDaObra(t.nome, 60)}</span><small>{it.estado === 'aprovado' || d === 'aprovada' ? 'aprovada' : d === 'ajustar' ? 'quero diferente' : 'para ver'}</small></li> })}
                         </ul>
-                        <button type="button" className="at-lp__ok" onClick={() => setVendo(true)}>{it.estado === 'aprovado' ? 'Ver as telas' : 'Ver e aprovar tela por tela'}</button>
                       </div>
                     )}
                     {vendo && aberto.previa && (
@@ -189,7 +190,8 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                     )}
                     {(it.estado === 'pronto' || it.estado === 'aprovado') && linhaDosServicos(it.servicos) && <p className="at-lp__pediu">Vai precisar de um serviço de fora: <b>{linhaDosServicos(it.servicos)!.nomes}</b>, cerca de R$ {linhaDosServicos(it.servicos)!.reais} por mês. O Atlas ajuda a ligar antes de construir.</p>}
                     {semTela(aberto) && <p className="at-lp__pediu">Este pedido não muda nenhuma tela: é só por dentro do sistema. Por isso não tem “como está × como vai ficar”.</p>}
-                    {aberto.entendi && <p className="at-lp__pediu">{aberto.entendi} {(aberto.passos ?? []).join(' · ')}</p>}
+                    {aberto.entendi && <p className="at-lp__pediu">{aberto.entendi}</p>}
+                    {!!aberto.passos?.length && <ul className="at-lp__passos" aria-label="O que o Atlas vai fazer">{aberto.passos.map((x, k) => <li key={k}>{x}</li>)}</ul>}
                     {ajustando ? (
                       <div className="at-lp__ajuste">
                         <label htmlFor={`aj-${it.id}`}>O que mudar no desenho</label>
@@ -205,9 +207,14 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                     ) : it.estado === 'erro' ? (
                       <div className="at-lp__acoes"><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(true)}>Pedir ajuste</button></div>
                     ) : null}
-                    {posobra.construirSemVer && !['bloqueado', 'aprovado', 'servico'].includes(it.estado) && !semTela(aberto) && !ajustando && (
-                      <div className="at-lp__acoes"><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => void construir(it.id)}>Construir sem ver as telas</button><span className="at-lp__pediu">O Atlas faz pelo que você pediu. O sistema no ar só muda quando você publicar.</span></div>
-                    )}
+                    {/* Luiz (27/12/2026 09h29): os dois botões juntos, embaixo do que o Atlas entendeu. */}
+                    {!ajustando && (construirJa || telas) && <>
+                        <div className="at-lp__acoes">
+                          {construirJa && <button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => void construir(it.id)}>Construir</button>}
+                          {telas && <button type="button" className="at-lp__ok" onClick={() => setVendo(true)}>{it.estado === 'aprovado' ? 'Ver as telas' : 'Ver e aprovar tela por tela'}</button>}
+                        </div>
+                        {construirJa && <span className="at-lp__pediu">“Construir” começa já, sem mostrar as telas antes. O sistema no ar só muda quando você publicar.</span>}
+                    </>}
                     {confirmarTirar
                       ? <div className="at-lp__acoes" role="group" aria-label="Confirmar tirar da lista"><span>Tirar “{textoDaObra(it.titulo, 60)}” da lista?</span><button type="button" className="at-lp__perigo" disabled={fazendo} onClick={() => void tirar(it.id)}>Sim, tirar</button><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setConfirmarTirar(false)}>Manter</button></div>
                       : <button type="button" className="at-lp__tirar" disabled={fazendo} onClick={() => setConfirmarTirar(true)}>Tirar da lista</button>}

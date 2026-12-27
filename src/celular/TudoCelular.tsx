@@ -671,8 +671,8 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
                       <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !ajusteItem.trim()} onClick={() => { void fazer('mudanca', { etapa: 'lista_ajustar', id: it.id, texto: ajusteItem.trim() }, 'Pedido enviado: o Atlas desenha de novo.'); setItemAberto(null); setAjusteItem('') }}>Redesenhar</button>
                     </>}
                     {mudanca?.semVer && !it.semTela && it.estado !== 'servico' && it.estado !== 'bloqueado' && it.estado !== 'aprovado' && <>
-                      <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'lista_construir', id: it.id }, 'Combinado: o Atlas constrói sem mostrar as telas antes.').then((ok) => { if (ok) { setMandados((x) => [...x, it.id]); setItemAberto(null) } }) }}>Construir sem ver as telas</button>
-                      <span className="cel-sub">O Atlas faz pelo que você pediu. O sistema no ar só muda quando você publicar.</span>
+                      <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'lista_construir', id: it.id }, 'Combinado: o Atlas constrói sem mostrar as telas antes.').then((ok) => { if (ok) { setMandados((x) => [...x, it.id]); setItemAberto(null) } }) }}>Construir</button>
+                      <span className="cel-sub">“Construir” começa já, sem mostrar as telas antes. O sistema no ar só muda quando você publicar.</span>
                     </>}
                     <button type="button" className="cel-link" disabled={indo} onClick={() => setConfirmarTirar(it.id)}>Tirar da lista</button>
                   </div>
