@@ -650,7 +650,17 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       return soma
     } catch { return null } finally { if (fd !== null) try { fs.closeSync(fd) } catch { /* já fechado */ } }
   }
-  function pctEmAndamento(pasta, h, agoraMs) {
+  /** Previsto x real dos últimos pedidos DESTA obra (Luiz, 27/12/2026 18h52: a tela previa o triplo do que levava). Usa o terceiro quartil
+   *  dos 6 últimos, para errar pouco e para o lado certo; com menos de 3 prontos, vale a previsão. */
+  function ritmo(lista) {
+    const r = lista.filter((h) => (h.status === 'no-ar' || h.status === 'para-conferir') && Number(h.minutos) >= 5)
+      .map((h) => ({ em: Date.parse(h.prontoEm), r: (Date.parse(h.prontoEm) - Date.parse(h.criadoEm)) / 60_000 / Number(h.minutos) }))
+      .filter((x) => Number.isFinite(x.r) && x.r > 0).sort((a, b) => b.em - a.em).slice(0, 6).map((x) => x.r).sort((a, b) => a - b)
+    if (r.length < 3) return 1
+    return Math.min(1.5, Math.max(0.15, r[Math.ceil(r.length * 0.75) - 1]))
+  }
+  /** Quanto já andou e quantos minutos faltam. Passou do esperado: o que falta cresce junto (nunca fica prometendo "daqui a 2 minutos"). */
+  function andamentoDe(pasta, h, agoraMs, fator = 1) {
     let tarefas = 0
     try {
       const plan = lerTexto(caminhoSeguro(raiz, pasta, 'PLAN.md')) || ''
@@ -664,13 +674,16 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         if (total) tarefas = (feitas / total) * 100
       }
     } catch { tarefas = 0 }
-    const est = Math.max(1, Number(h.minutos) || 20) * 60_000
+    const est = Math.max(1, (Number(h.minutos) || 20) * fator) * 60_000
     // Luiz (25/12/2026, FIO): "Parada · 15%" virava 17% com ninguém trabalhando. Com o diário de eventos da obra, só conta
     // o tempo em que a equipe se mexeu.
     const criado = Date.parse(h.criadoEm)
     const trabalho = tempoDeTrabalho(pasta, criado, agoraMs)
-    const tempo = Math.max(0, trabalho ?? agoraMs - criado) / est * 100
-    return Math.round(Math.min(95, Math.max(1, tarefas, Number.isFinite(tempo) ? tempo : 0)))
+    const gasto = Math.max(0, trabalho ?? agoraMs - criado) || 0
+    const falta = Math.max(est - gasto, gasto * 0.15)
+    const tempo = gasto / (gasto + falta) * 100
+    const pct = Math.round(Math.min(95, Math.max(1, tarefas, tempo)))
+    return { pct, faltaMin: Math.max(2, Math.round((tarefas > tempo ? (100 - pct) / 100 * est : falta) / 60_000)) }
   }
 
   // Luiz (09/12/2026, pedido do Rafael que se perdeu): posobra/guardado.json guarda o pedido do "Enviar" até o "Pode fazer"
@@ -1018,6 +1031,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const pausa = lerJson(arquivoPausa(pasta))
       const pausado = pausa && pausa.religar && typeof pausa.pedido === 'string' && lista.some((h) => h.id === pausa.pedido && h.status === 'em-andamento') ? pausa.pedido : null
       const atual = pausado || idAtual(pasta, lista, plan)
+      const fator = ritmo(lista)
       const saida = lista.slice().reverse().map((h) => {
         const status = STATUS.includes(h.status) ? h.status : 'em-andamento'
         const andando = status === 'em-andamento'
@@ -1041,14 +1055,14 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           origem: origemDoPedido(h, arq.texto),
           ...(publicar ? { andamento: 'publicar' } : esperaTeste ? { andamento: 'teste' } : {}),
           ...(h.id === pausado ? { andamento: 'publicando', ...(Number.isFinite(pausa.pct) ? { pct: pausa.pct } : {}) } : andando && h.id === atual ? (() => {
-            const pct = pctEmAndamento(pasta, h, agora().getTime())
+            const { pct, faltaMin } = andamentoDe(pasta, h, agora().getTime(), fator)
             // Proposta 4 (04/12/2026): mudança que trava não fica muda. Linha parada no meio (depois deste pedido) = 'parada' ou
             // 'cota'; passou do dobro do previsto = 'demorando'. Nesses casos não promete hora de término.
             const fim = construcao.linha.ultimoFim(pasta)
             const parou = !construcao.linha.rodando(pasta) && fim && fim.estado === 'parou' && fim.motivo !== 'concluiu' && String(fim.fimEm) >= String(h.criadoEm)
             const min = Number(h.minutos) || 20
             const andamento = parou ? (fim.motivo === 'cota' ? 'cota' : 'parada') : (tempoDeTrabalho(pasta, Date.parse(h.criadoEm), agora().getTime()) ?? agora().getTime() - Date.parse(h.criadoEm)) > 2 * min * 60_000 ? 'demorando' : null
-            return andamento ? { pct, andamento } : { pct, terminaEm: new Date(agora().getTime() + Math.max(2, Math.round((100 - pct) / 100 * min)) * 60_000).toISOString() }
+            return andamento ? { pct, andamento } : { pct, terminaEm: new Date(agora().getTime() + faltaMin * 60_000).toISOString() }
           })() : {}),
           ...(status === 'para-conferir' && printDaMudanca(pasta, h) ? { temPrint: true } : {}),
           ...(status === 'para-conferir' ? { prova: provaDaMudanca(pasta, h), ...(h.conferencia && !['rodando', 'abrindo'].includes(h.conferencia.turno) ? { tentouTestar: true, ...(h.conferencia.motivo ? { motivoTeste: h.conferencia.motivo } : {}), ...(h.conferencia.resposta ? { respostaTeste: h.conferencia.resposta } : {}), ...(h.conferencia.veredito ? { veredito: h.conferencia.veredito } : {}) } : {}) } : {}),
@@ -1075,7 +1089,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       for (const { x, min } of naOrdem) {
         x.posicao = ++pos
         if (Number.isFinite(comeca)) x.comecaEm = new Date(comeca).toISOString()
-        comeca += min * 60_000
+        comeca += min * fator * 60_000
       }
       for (const x of esperando) delete x.minutos
       return [...esperando.reverse(), ...saida]
@@ -1272,7 +1286,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           try {
             const lista = atualizar(pasta)
             const h = lista.find((x) => x.id === idAtual(pasta, lista, lerPlan(pasta)))
-            if (h) vez = { pedido: h.id, pct: pctEmAndamento(pasta, h, agora().getTime()) }
+            if (h) vez = { pedido: h.id, pct: andamentoDe(pasta, h, agora().getTime(), ritmo(lista)).pct }
           } catch { vez = {} }
         }
         if (rodava) construcao.linha.parar(pasta)
@@ -1341,6 +1355,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       pasta = String(pasta)
       pastaDaObra(raiz, pasta)
       const lista = atualizar(pasta).filter((h) => h.status !== 'cancelada' && h.status !== 'descartada')
+      const fatorRev = ritmo(lista)
       const agoraMs = agora().getTime()
       return lista.map((h, i) => {
         const status = ['no-ar', 'para-conferir', 'em-andamento'].includes(h.status) ? h.status : 'em-andamento'
@@ -1352,7 +1367,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           numero: i + 1, id: h.id, nome: nomeParaMostrar(h),
           pedidaEm: Number.isFinite(criado) ? new Date(criado).toISOString() : null,
           status,
-          pct: andando ? pctEmAndamento(pasta, h, agoraMs) : 100,
+          pct: andando ? andamentoDe(pasta, h, agoraMs, fatorRev).pct : 100,
           minutosEstimados: Math.max(1, Math.round(Number(h.minutos) || 20)),
           minutosReais: andando ? null : minutos(pronto - criado),
           minutosAteAgora: andando && Number.isFinite(criado) ? Math.max(0, Math.round((agoraMs - criado) / 60_000)) : null,

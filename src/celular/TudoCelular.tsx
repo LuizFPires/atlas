@@ -617,7 +617,9 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
   const jaAutorizado = !!pl && autorizado === pl.entendi
   const autorizar = (recado: string) => { const e = pl?.entendi ?? null; setAutorizado(e); void fazer('mudanca', { etapa: 'fazer' }, recado).then((ok) => { if (!ok) setAutorizado(null) }) }
   const todos = mudanca?.pedidos ?? []
-  const fazendo = todos.filter((p) => p.status === 'em-andamento')
+  // Na ordem em que acontecem: o que está sendo feito agora em cima, depois a 1ª da fila, a 2ª... (Luiz, 27/12/2026 18h52).
+  const ordemFila = (p: PedidoMud) => (p.fila === 'fila' ? 1 + (p.posicao ?? 99) : p.fila === 'agora' ? 0 : 1)
+  const fazendo = todos.filter((p) => p.status === 'em-andamento').sort((a, b) => ordemFila(a) - ordemFila(b))
   // Luiz (25/12/2026, FIO p005 e p008): o mesmo pedido duas vezes. A cópia (a que veio depois na fila) diz que é repetida.
   const repetido = (p: PedidoMud) => !!p.texto && p.fila !== 'agora' && fazendo.some((q) => q.id !== p.id && q.texto === p.texto && (q.fila === 'agora' || (q.posicao ?? 0) < (p.posicao ?? 0)))
   const prontas = todos.filter((p) => p.status === 'para-conferir')
@@ -651,7 +653,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
     aprovar: esperaVoce,
     obra: fazendo.length,
     publicar: grupos.length,
-    noar: noAr.length,
+    noar: Math.max(noAr.length, mudanca?.noAr ?? 0),
   }
   const vezDele = (a: AbaPedidos) => (a === 'aprovar' || a === 'publicar') && numeros[a] > 0
   const sugerida = ABAS_PEDIDOS.find(vezDele) ?? ABAS_PEDIDOS.find((a) => numeros[a] > 0) ?? null
@@ -876,6 +878,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
           </div>
         )}
       </>}
+      {abaAtual === 'noar' && noAr.length > 0 && numeros.noar > noAr.length && <span className="cel-sub">{`As ${noAr.length} mais novas, de ${numeros.noar}.`}</span>}
       {abaAtual === 'noar' && noAr.length > 0 && <ul className="cel-mud__lista" aria-label="Já no ar">{noAr.map((p) => linha(p, 'No ar'))}</ul>}
       {/* Sempre embaixo, em qualquer aba (Luiz, 27/12/2026 17h22). */}
       <div className="cel-mud__rodape">
