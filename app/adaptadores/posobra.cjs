@@ -475,6 +475,12 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   const RE_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i
   /** Proposta 3 (04/12/2026): "pronta" diz se o Atlas CONFERIU. Vale a ÚLTIMA vez que o fiscal abriu o sistema rodando neste
    *  computador entre o pedido e o pronto: sem relatório = 'sem-prova'; erro na página = 'com-erro'; passo que o testador não conseguiu = 'abriu'; limpo = 'vista'. */
+  /** O servidor só aceita chamadas do endereço no ar, e o teste abre neste computador: o navegador barra. Não é defeito (FIO, 27/12/2026). */
+  function errosDeVerdade(erros) {
+    const l = Array.isArray(erros) ? erros.map(String) : []
+    const barrado = (e) => /from origin 'http:\/\/(127\.0\.0\.1|localhost)[^']*' has been blocked by CORS policy/i.test(e)
+    return l.some(barrado) ? l.filter((e) => !barrado(e) && !/^(Uncaught \(in promise\) )?TypeError: Failed to fetch/i.test(e)) : l
+  }
   function provaDaMudanca(pasta, h) {
     // O fiscal deu o resultado do teste desta mudança: vale mais que o relatório (um passo que só anda com o sistema no ar não é erro).
     const c = h.conferencia
@@ -492,7 +498,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         const rel = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'relatorio.json'))
         if (!rel || !RE_LOCAL.test(String(rel.endereco || ''))) continue
         // Erro é só o que a PÁGINA mostrou. Passo que o testador não conseguiu fazer não prova nada, mas também não é defeito (FIO, 27/12/2026).
-        if (Array.isArray(rel.errosNaPagina) && rel.errosNaPagina.length > 0) return 'com-erro'
+        if (errosDeVerdade(rel.errosNaPagina).length) return 'com-erro'
         return Array.isArray(rel.passos) && rel.passos.some((x) => x && x.ok === false) ? 'abriu' : 'vista'
       } catch { /* relatório ilegível: tenta o anterior */ }
     }
@@ -1263,7 +1269,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         if (ramo) pausa.branch = pausa.branch || pausa.base
         gravarAtomico(arquivoPausa(pasta), JSON.stringify(pausa) + '\n')
         if (ramo) await gOk(pasta, ['checkout', ramo])
-        await noAr.iniciar(pasta, String(nome || reg.nome || ''), { fora: fora.map((h) => h.id) })
+        // O endereço é sempre o que a obra já tem; o celular manda o nome da obra, que pode ser o endereço de outra pessoa (FIO, 27/12/2026).
+        await noAr.iniciar(pasta, String(reg.nome || nome || ''), { fora: fora.map((h) => h.id) })
       } catch (e) {
         emUso.delete(pasta)
         if (pausa) { try { await voltarParaBranch(pasta, pausa); fs.rmSync(arquivoPausa(pasta), { force: true }) } catch { /* recuperar() tenta de novo */ } }

@@ -72,6 +72,21 @@ test('tela que demora a mostrar o campo e o botão: espera aparecer em vez de de
   } finally { s.closeAllConnections?.(); s.close() }
 })
 
+test('servidor que só aceita o endereço no ar: sai separado, dito que não é defeito', { skip: !acharNavegador() && 'sem Edge/Chrome neste computador' }, async () => {
+  const fora = http.createServer((_q, r) => { r.end('{}') }) // sem Access-Control-Allow-Origin
+  await new Promise((ok) => fora.listen(0, '127.0.0.1', ok))
+  const s = http.createServer((_q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(`<!doctype html><title>x</title><p>Pronto</p><script>fetch('http://127.0.0.1:${fora.address().port}/status').catch(() => {})</script>`) })
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok))
+  try {
+    const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-'))
+    const r = await rodar([`http://127.0.0.1:${s.address().port}/`, '--passos-json', '[{"print":"tela"}]'], obra)
+    const rel = JSON.parse(fs.readFileSync(path.join(obra, r.out.match(/Relatório: (\S+)/)[1], 'relatorio.json'), 'utf8'))
+    assert.deepEqual(rel.errosNaPagina, [])
+    assert.equal(rel.soNoAr.length, 1)
+    assert.match(r.out, /só aceita o endereço no ar.*não é defeito/)
+  } finally { for (const x of [s, fora]) { x.closeAllConnections?.(); x.close() } }
+})
+
 test('sem endereço válido, explica e não abre nada', async () => {
   const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-'))
   const r = await rodar(['file:///etc/passwd'], obra)

@@ -476,7 +476,7 @@ function TextoDoPedido({ texto = '' }: { texto?: string }) {
   )
 }
 
-export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false, notebook, subirArquivo }: { /** Arquivo junto do pedido (Luiz, 25/12/2026): sobe trancado para o notebook. */ notebook?: NotebookCelular | null; subirArquivo?: (c: Cifra) => Promise<string>; /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
+export function CartaoMudanca({ falhaPublicar = '', esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false, notebook, subirArquivo }: { /** Por que o notebook recusou a última publicação pedida pelo celular (Luiz, 27/12/2026). */ falhaPublicar?: string; /** Arquivo junto do pedido (Luiz, 25/12/2026): sobe trancado para o notebook. */ notebook?: NotebookCelular | null; subirArquivo?: (c: Cifra) => Promise<string>; /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState(false)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
@@ -765,6 +765,7 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
             {faltaN > 0 ? <span><strong>Falta o Atlas testar {faltaN}.</strong> {ligado ? 'Ele testa no seu computador e avisa aqui.' : 'Ele testa no seu computador assim que ele ligar.'}</span>
               : atencaoN > 0 ? <span><strong>{atencaoN === 1 ? '1 precisa de atenção.' : `${atencaoN} precisam de atenção.`}</strong> Está escrito acima o que fazer.</span>
                 : <span>{grupos.length === 1 ? 'Ela foi testada.' : 'Todas foram testadas.'} O sistema no ar só muda quando você publicar.</span>}
+            {falhaPublicar && <span className="cel-erro" role="alert">A última publicação não começou: {falhaPublicar}</span>}
             {publicarPrimeiro && botaoPublicar}
             {faltaN + atencaoN > 0 && <button type="button" className={publicarPrimeiro ? 'cel-botao cel-botao--sec' : 'cel-botao'} disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'testar_prontas' }, 'Pedido enviado: o Atlas testa e mostra o resultado aqui.')}>{faltaN === 0 ? 'Testar de novo' : faltaN === 1 ? 'Testar agora' : `Testar as ${faltaN} agora`}</button>}
             {!publicarPrimeiro && botaoPublicar}
