@@ -688,3 +688,5 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 
 .cel-mud__publicando { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; background: var(--soft); border: 1px solid var(--lime); }
 .cel-mud__publicando strong { font-size: 18px; } .cel-mud__publicando span { line-height: 1.45; }
+
+.cel-mud__arquivos { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; color: var(--text); }

@@ -262,7 +262,15 @@ describe('fotos de referência', () => {
     const { id: deOutro } = await (await cel('/portal/celular/referencia', { arquivo }, JWT_BETO)).json()
     const pedir = (dados: unknown) => cel('/portal/celular/pedido', { tipo: 'mudanca', obra_id: 'c0123456789abcdef', dados })
     expect((await pedir({ etapa: 'entender', texto: '', arquivos: [{ ref: id, nome: 'FIO-REVISAO-UX.md' }] })).status).toBe(200)
+    // Luiz (27/12/2026 16h23, print): só com arquivo, o pedido não aparecia em lugar nenhum. O celular recebe o nome (nunca o id).
+    const esperando = (await (await cel('/portal/celular')).json()).pedidos[0]
+    expect(esperando).toEqual(expect.objectContaining({ tipo: 'mudanca', estado: 'pendente', texto: '', arquivos: ['FIO-REVISAO-UX.md'] }))
+    expect(JSON.stringify(esperando)).not.toContain(id)
     expect((await pedir({ etapa: 'entender', texto: 'Siga o documento', arquivos: [{ ref: id, nome: 'FIO-REVISAO-UX.md' }] })).status).toBe(200)
+    // O botão do celular deixa mandar só o print: o servidor recusava ("Pedido inválido").
+    expect((await pedir({ etapa: 'entender', texto: '', referencias: [id] })).status).toBe(200)
+    expect((await (await cel('/portal/celular')).json()).pedidos.some((p: { texto?: string }) => p.texto === 'Faça a mudança que está no print que mandei.')).toBe(true)
+    expect((await pedir({ etapa: 'entender', texto: '' })).status).toBe(400)
     expect((await pedir({ etapa: 'entender', texto: '', arquivos: [{ ref: deOutro, nome: 'x.md' }] })).status).toBe(400)
     expect((await pedir({ etapa: 'entender', texto: '', arquivos: [{ ref: id, nome: '' }] })).status).toBe(400)
     expect((await pedir({ etapa: 'entender', texto: '', arquivos: Array.from({ length: 4 }, () => ({ ref: id, nome: 'a.md' })) })).status).toBe(400)

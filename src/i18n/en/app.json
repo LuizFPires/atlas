@@ -1,4 +1,8 @@
 {
+  "O Atlas está se atualizando no notebook. Ele lê o seu pedido assim que voltar, em uns 2 minutos.": "Atlas is updating on the laptop. It will read your request as soon as it's back, in about 2 minutes.",
+  "Mandando o pedido": "Sending the request",
+  "Esperando o Atlas voltar": "Waiting for Atlas to come back",
+  "Print que você mandou": "Screenshot you sent",
   "O Atlas está publicando o que já ficou pronto. Continua sozinho quando a publicação terminar.": "Atlas is publishing what is ready. It continues on its own when publishing finishes.",
   "Pausado enquanto publica · {0}%": "Paused while publishing · {0}%",
   "Publicando agora": "Publishing now",

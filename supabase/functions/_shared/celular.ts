@@ -284,7 +284,9 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
             arquivos.push({ ref: x.ref, nome })
           }
         }
-        const texto = arquivos.length && (typeof dados.texto !== 'string' || !dados.texto.trim()) ? '' : textoLivre(dados.texto, 3, 4000)
+        const vazio = typeof dados.texto !== 'string' || !dados.texto.trim()
+        // Só o print, sem escrever nada (o botão do celular deixa): vai com esta frase, que qualquer versão do Atlas entende.
+        const texto = vazio && arquivos.length ? '' : vazio && refs.length ? 'Faça a mudança que está no print que mandei.' : textoLivre(dados.texto, 3, 4000)
         return { etapa: 'entender', texto, ...(refs.length ? { referencias: refs } : {}), ...(arquivos.length ? { arquivos } : {}) }
       }
       // Etapas sem dado (Luiz, 10/12/2026: o celular já mandava estas e eram recusadas aqui).
@@ -373,7 +375,11 @@ export function limparJson(x: unknown, fundo = 0): unknown {
 // Luiz (10/12/2026, 07h45): pedido de mudança que espera o notebook mostra o texto no celular (é do próprio dono).
 const textoEsperando = (p: Pedido) => {
   const d = (p.dados ?? {}) as Record<string, unknown>
-  if (p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && typeof d.texto === 'string') return { texto: String(d.texto).slice(0, 4000) }
+  if (p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && typeof d.texto === 'string') {
+    // Luiz (27/12/2026 16h23): pedido só com arquivo não aparecia esperando. Vai o nome do arquivo, nunca o id dele.
+    const nomes = (Array.isArray(d.arquivos) ? d.arquivos : []).map((a) => String((a as { nome?: unknown })?.nome ?? '').slice(0, 120)).filter(Boolean).slice(0, 3)
+    return { texto: String(d.texto).slice(0, 4000), ...(nomes.length ? { arquivos: nomes } : {}) }
+  }
   // 21/12/2026: a ideia esperando o notebook volta com o texto (é do próprio dono), para o celular perguntar "é a mesma ideia?".
   if (p.tipo === 'obra_nova' && p.estado === 'pendente' && typeof d.relato === 'string') return { texto: String(d.relato).slice(0, 300) }
   // 26/12/2026: a chave trancada esperando o computador ligar. Só o nome da conta volta; nunca o embrulho.
