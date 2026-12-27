@@ -88,7 +88,7 @@ test('erro sem conserto conhecido: só "Tentar de novo" em destaque e a Ajuda ab
   await screen.findByText(/PAROU NO PASSO/)
   expect(destaques()).toEqual(['Tentar de novo →'])
   expect(screen.getByRole('button', { name: 'Não deu? Fale com o Claude' })).toBeInTheDocument()
-  expect(ajuda).toHaveBeenCalledWith({ onde: 'colocar no ar', erro: 'teste-timeout' })
+  await waitFor(() => expect(ajuda).toHaveBeenCalledWith({ onde: 'colocar no ar', erro: 'teste-timeout' }))
 })
 
 test('erro que o Atlas corrige: só "Corrigir e continuar", sem "Tentar de novo" (que repetiria o mesmo erro)', async () => {
