@@ -10,6 +10,9 @@ import { textoDaObra } from './ponte-cota'
 import { recadoLicenca, type EstadoItemLista, type ItemLista, type ItemListaComPrevia, type PontePosObra } from './ponte-posobra'
 import { CarrosselTelas } from './CarrosselTelas'
 import { telasParaVer } from './telas-para-ver'
+import { CartaoServico, linhaDosServicos, type AcoesServico } from './CartaoServico'
+import { textoDaChave } from './servico-textos'
+import { pedirContas } from './contas-pedidas'
 import './lista-pedidos.css'
 
 const ROTULO: Record<EstadoItemLista, string> = {
@@ -19,6 +22,7 @@ const ROTULO: Record<EstadoItemLista, string> = {
   aprovado: 'Aprovado',
   bloqueado: 'O Atlas não faz este',
   erro: 'Não deu para desenhar',
+  servico: 'Precisa de um serviço de fora',
 }
 /** Quanto leva, em média, para desenhar um pedido (entender + prévia). A barra anda pelo tempo e para em 95%. */
 
@@ -38,11 +42,13 @@ interface Props {
   onItens?: (n: number) => void
   /** Quadro: a tela lê a lista uma vez só e entrega a mesma a cada coluna (sem ler duas vezes). */
   dados?: readonly ItemLista[]
+  /** Leva à tela Contas para ligar o Fly.io. */
+  onLigarConta?: () => void
 }
 
 const semTela = (it: ItemListaComPrevia) => !!it.previa && telasParaVer(it.previa).length === 0
 
-export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, onImplementou, so, onMudou, onItens, dados }: Props) {
+export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, onImplementou, so, onMudou, onItens, dados, onLigarConta }: Props) {
   const [itensProprios, setItens] = useState<ItemLista[]>([])
   const [aberto, setAberto] = useState<ItemListaComPrevia | null>(null)
   /** O carrossel (tela cheia) do pedido aberto: ver e aprovar tela por tela. */
@@ -97,9 +103,23 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
   }
   const construir = (id: string) => agir(async () => {
     const r = await posobra.construirSemVer!(pasta, id)
+    if (r.servico) return
     setRecado(r.construindo ? 'Combinado: o Atlas vai construir. Acompanhe em “Com o Atlas”, nesta tela. Se ele estiver ocupado, o pedido espera a vez e começa sozinho.' : 'Combinado: assim que o Atlas entender o pedido, ele já começa a construir.')
     if (r.construindo) onImplementou?.(1)
   }, () => setAberto(null))
+  // Serviço de fora: a resposta fica no próprio cartão; deu certo, a lista é lida de novo e o pedido segue sozinho.
+  const acoesServico = (it: ItemLista): AcoesServico => {
+    const chamar = async (f: () => ReturnType<NonNullable<PontePosObra['retestarServico']>>) => {
+      try { const t = textoDaChave(await f()); if (t.certo) { await ler(); onMudou?.() } return t } catch (e) { return { certo: false, titulo: textoDaTrava(e, 'Não consegui guardar a chave.'), fazer: '' } }
+    }
+    return {
+      guardar: (s, c) => chamar(() => posobra.guardarChaveServico!(pasta, s, c)),
+      retestar: (s) => chamar(() => posobra.retestarServico!(pasta, s)),
+      abrir: (s, d) => { posobra.abrirServico?.(s, d).catch((e) => setErro(textoDaTrava(e, 'Não consegui abrir o site.'))) },
+      ligarFly: () => { pedirContas(['fly']); onLigarConta?.() },
+      depois: () => void agir(async () => { await posobra.servicoDepois!(pasta, it.id); setRecado('Combinado: o Atlas vai construir. A chave que falta continua aqui, em “Com você”.'); onImplementou?.(1) }),
+    }
+  }
   const tirar = (id: string) => agir(() => posobra.tirarPedido!(pasta, id), () => setAberto(null))
   const aprovados = itens.filter((x) => x.estado === 'aprovado').length
   const prontos = itens.filter((x) => x.estado === 'pronto').length
@@ -132,13 +152,14 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
             const aberta = aberto?.id === it.id
             return (
               <li key={it.id} className={`at-lp__item at-lp__item--${it.estado}${aberta ? ' at-lp__item--aberto' : ''}`}>
-                <button type="button" className="at-lp__linha" aria-expanded={aberta} onClick={() => void abrir(it)}>
+                {!it.lembrete && <button type="button" className="at-lp__linha" aria-expanded={aberta} onClick={() => void abrir(it)}>
                   <span className="at-lp__n">{i + 1}</span>
                   <span className="at-lp__titulo">{so && it.estado === 'pronto' ? (it.semTela ? <>Aprovar: <b>{textoDaObra(it.titulo, 60)}</b></> : <>Aprovar o desenho: <b>{textoDaObra(it.titulo, 60)}</b></>) : textoDaObra(it.titulo, 60)}</span>
                   <span className={`at-lp__chip at-lp__chip--${it.estado}`}>{so && it.estado === 'pronto' ? (it.semTela ? 'Ver e aprovar' : 'Ver o desenho') : ROTULO[it.estado]}{it.estado === 'desenhando' ? ` · ${pct}%` : ''}</span>
-                </button>
+                </button>}
                 {it.estado === 'desenhando' && <span className="at-lp__barra" role="progressbar" aria-label={`Desenhando ${textoDaObra(it.titulo, 60)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
                 {it.estado === 'desenhando' && it.andamento && <span className="at-lp__andamento">{textoDaObra(it.andamento.txt, 120)}</span>}
+                {it.estado === 'servico' && it.servicos && posobra.guardarChaveServico && <div className="at-lp__det"><CartaoServico servicos={it.servicos} acoes={acoesServico(it)} ocupado={fazendo} lembrete={it.lembrete} /></div>}
                 {it.versaoNovaDe && posobra.tirarPedido && it.estado !== 'aprovado' && (
                   <div className="at-lp__det at-lp__versao" role="group" aria-label="Versão nova do mesmo arquivo">
                     <p className="at-lp__pediu">Este arquivo é a versão nova do pedido “{textoDaObra(it.versaoNovaDe.titulo, 60)}”. Construir os dois faria o trabalho duas vezes.</p>
@@ -166,6 +187,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                         onConcluir={async (acao) => { if (acao === 'construir') await posobra.aprovarPedido!(pasta, aberto.id); else await posobra.ajustarPedido!(pasta, aberto.id, ''); setVendo(false); setAberto(null); await ler(); onMudou?.() }}
                         onFechar={() => setVendo(false)} />
                     )}
+                    {(it.estado === 'pronto' || it.estado === 'aprovado') && linhaDosServicos(it.servicos) && <p className="at-lp__pediu">Vai precisar de um serviço de fora: <b>{linhaDosServicos(it.servicos)!.nomes}</b>, cerca de R$ {linhaDosServicos(it.servicos)!.reais} por mês. O Atlas ajuda a ligar antes de construir.</p>}
                     {semTela(aberto) && <p className="at-lp__pediu">Este pedido não muda nenhuma tela: é só por dentro do sistema. Por isso não tem “como está × como vai ficar”.</p>}
                     {aberto.entendi && <p className="at-lp__pediu">{aberto.entendi} {(aberto.passos ?? []).join(' · ')}</p>}
                     {ajustando ? (
@@ -183,7 +205,7 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                     ) : it.estado === 'erro' ? (
                       <div className="at-lp__acoes"><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setAjustando(true)}>Pedir ajuste</button></div>
                     ) : null}
-                    {posobra.construirSemVer && !['bloqueado', 'aprovado'].includes(it.estado) && !semTela(aberto) && !ajustando && (
+                    {posobra.construirSemVer && !['bloqueado', 'aprovado', 'servico'].includes(it.estado) && !semTela(aberto) && !ajustando && (
                       <div className="at-lp__acoes"><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => void construir(it.id)}>Construir sem ver as telas</button><span className="at-lp__pediu">O Atlas faz pelo que você pediu. O sistema no ar só muda quando você publicar.</span></div>
                     )}
                     {confirmarTirar

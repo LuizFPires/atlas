@@ -301,6 +301,10 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     tirarPedido: (pasta, id) => chamar('atlas:posobra:tirarPedido', String(pasta), String(id)),
     construirSemVer: (pasta, id) => chamar('atlas:posobra:construirSemVer', String(pasta), String(id)),
     implementarAprovados: (pasta) => chamar('atlas:posobra:implementarAprovados', String(pasta)),
+    servicoDepois: (pasta, id) => chamar('atlas:posobra:servicoDepois', String(pasta), String(id)),
+    guardarChaveServico: (pasta, id, chave) => chamar('atlas:servicos:guardar', String(pasta), String(id), String(chave)),
+    retestarServico: (pasta, id) => chamar('atlas:servicos:retestar', String(pasta), String(id)),
+    abrirServico: (id, destino) => chamar('atlas:servicos:abrir', String(id), String(destino)),
   },
   cota: {
     ler: (pasta) => chamar('atlas:cota:ler', String(pasta)),

@@ -1,0 +1,55 @@
+{
+  "versao": 1,
+  "projetosDoAtlas": ["jwnrzcyudurdrxhjfdua"],
+  "conferidoEm": "2026-12-26",
+  "cambio": 5.5,
+  "servicos": [
+    {
+      "id": "anthropic", "nome": "Anthropic (Claude)", "curto": "o Claude, da Anthropic",
+      "reconhecer": "usa o Claude ou outra inteligência artificial para entender, escrever ou classificar textos dentro do sistema",
+      "para": "entender e escrever textos",
+      "nomes": "\\b(claude|anthropic)\\b",
+      "dominios": ["api.anthropic.com"],
+      "segredos": [{ "nome": "ANTHROPIC_API_KEY", "obrigatorio": true, "aceita": "^(ANTHROPIC|CLAUDE)_(API_)?(KEY|TOKEN)$" }],
+      "chave": { "comeca": "sk-ant-", "formato": "^sk-ant-[A-Za-z0-9_-]{60,200}$", "saldo": "https://platform.claude.com/settings/billing", "criar": "https://platform.claude.com/settings/keys" },
+      "custo": { "usdPorMil": 0.8, "unidade": "mensagens", "usoMes": 1000 },
+      "aParte": "O plano do Claude que você já paga é para você usar. O sistema usa uma conta própria.",
+      "site": "https://platform.claude.com", "precos": "https://platform.claude.com/docs/en/about-claude/pricing"
+    },
+    {
+      "id": "openai", "nome": "OpenAI (transcrição de áudio)", "curto": "a OpenAI",
+      "reconhecer": "transforma áudio em texto (transcrição) ou usa ChatGPT/OpenAI dentro do sistema",
+      "para": "transformar áudio em texto",
+      "nomes": "\\b(openai|chatgpt|whisper)\\b",
+      "dominios": ["api.openai.com"],
+      "segredos": [{ "nome": "OPENAI_API_KEY", "obrigatorio": true, "aceita": "^(OPENAI|TRANSCRICAO)_API_KEY$" }],
+      "chave": { "comeca": "sk-", "formato": "^sk-(?!ant-)[A-Za-z0-9_-]{40,250}$", "saldo": "https://platform.openai.com/settings/organization/billing", "criar": "https://platform.openai.com/api-keys" },
+      "custo": { "usdPorMil": 1.5, "unidade": "áudios de 30 segundos", "usoMes": 1000 },
+      "aParte": "O plano do ChatGPT é para você usar. O sistema usa uma conta própria.",
+      "site": "https://platform.openai.com", "precos": "https://developers.openai.com/api/docs/pricing"
+    },
+    {
+      "id": "zapi", "nome": "Z-API (WhatsApp)", "curto": "a Z-API",
+      "reconhecer": "recebe ou manda mensagens de WhatsApp sozinho (não vale para um simples botão que abre a conversa)",
+      "para": "receber e mandar mensagens no WhatsApp",
+      "nomes": "\\bz-?api\\b",
+      "dominios": ["api.z-api.io", "api.omni.z-api.io"],
+      "segredos": [{ "nome": "ZAPI_SECRET_KEY", "obrigatorio": true, "aceita": "^Z_?API_(SECRET_KEY|TOKEN)$" }],
+      "chave": { "comeca": "sk_live_", "formato": "^[A-Za-z0-9_-]{16,200}$", "saldo": "https://app.omni.z-api.io", "criar": "https://app.omni.z-api.io" },
+      "custo": { "usdMes": 29, "por": "por número de WhatsApp ligado" },
+      "aParte": "É uma assinatura mensal da Z-API, separada do WhatsApp do seu celular.",
+      "site": "https://omni.z-api.io", "precos": "https://omni.z-api.io"
+    },
+    {
+      "id": "fly", "nome": "Fly.io (robô que trabalha sozinho)", "curto": "o Fly.io",
+      "reconhecer": "tem uma parte que trabalha sozinha o tempo todo, sem ninguém clicar (lembrete num horário, tarefa agendada, fila, robô)",
+      "para": "manter ligada a parte que trabalha sozinha",
+      "nomes": "\\bfly\\.io\\b",
+      "dominios": ["fly.io"],
+      "segredos": [],
+      "custo": { "usdMes": 3.14, "por": "por um robô pequeno, ligado o mês inteiro" },
+      "aParte": "É uma conta sua no Fly.io, que pede cartão.",
+      "site": "https://fly.io", "precos": "https://fly.io/pricing"
+    }
+  ]
+}
