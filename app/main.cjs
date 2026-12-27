@@ -366,6 +366,7 @@ const noAr = criarNoAr({
     },
     iniciar: (pasta, nome) => nuvemCfg.publicarNaNuvem(dirDaObraVez(pasta), 'colocar', nome),
     andamento: (pasta) => nuvemCfg.andamentoNaNuvem(dirDaObraVez(pasta)),
+    desistir: (pasta) => nuvemCfg.desistirDaNuvem(dirDaObraVez(pasta)),
   },
   // Depois de publicar: entra no sistema no ar como o dono (conta de teste) e confere se ele chega ao painel (Guilherme, 04/12/2026).
   conferirDono: (a) => require('./adaptadores/conferir-dono.cjs').conferirDono({ ...a, capturar: (o) => require('./adaptadores/print-sistema.cjs').capturarTela(o) }),

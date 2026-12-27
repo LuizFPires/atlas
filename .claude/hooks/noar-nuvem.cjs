@@ -10560,7 +10560,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const importantes = limpas.filter((l) => /error|erro|statement|hint|detail|failed|falhou/i.test(l));
 		return (importantes.length ? importantes : limpas.slice(-4)).join(" · ").slice(0, 600);
 	}
-	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5e3, nuvemNaoComecouMs = 9e5 }) {
+	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5e3, nuvemNaoComecouMs = 9e5, nuvemDesisteMs = 3e5 }) {
 		const jobs = /* @__PURE__ */ new Map();
 		const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), ".atlas", "no-ar.json");
 		const lerRegistro = (pasta) => {
@@ -11077,6 +11077,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		});
 		const publico = (e) => e && {
 			...e.nuvem ? { nuvem: true } : {},
+			...e.nuvem && e.nuvemComecou ? { nuvemComecou: true } : {},
 			...e.porQueNoComputador ? { porQueNoComputador: e.porQueNoComputador } : {},
 			...e.sozinho ? { sozinho: true } : {},
 			...e.conserto ? { conserto: e.conserto } : {},
@@ -11097,6 +11098,15 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			duracoes: { ...e.duracoes || {} },
 			diario: (e.diario || []).map((l) => ({ ...l }))
 		};
+		/** Tira da nuvem o pedido que ela ainda não pegou. true = saiu: só este computador publica. Na dúvida (ela pegou, sem rede), false. */
+		async function retirarDaNuvem(pasta) {
+			try {
+				const r = await nuvem.desistir(pasta);
+				return !!r && r.tirado === true;
+			} catch {
+				return false;
+			}
+		}
 		/** O colocar no ar que está na nuvem: o computador só acompanha o andamento que ela conta (o mesmo do celular). */
 		async function acompanharNuvem(pasta, e) {
 			const inicio = agora().getTime();
@@ -11109,6 +11119,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				}
 				const est = a && a.est && typeof a.est === "object" ? a.est : null;
 				if (est && typeof est.fase === "string") {
+					e.nuvemComecou = true;
 					e.fase = est.fase;
 					for (const q of Array.isArray(est.passos) ? est.passos : []) if (q && Object.prototype.hasOwnProperty.call(e.passos, q.id) && typeof q.estado === "string") e.passos[q.id] = q.estado;
 					e.achados = (Array.isArray(est.achados) ? est.achados : []).filter((x) => typeof x === "string").slice(0, 8);
@@ -11142,6 +11153,11 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						motivo: "nuvem-parou"
 					};
 					return;
+				} else if (!e.nuvemComecou && nuvem.desistir && agora().getTime() - inicio > nuvemDesisteMs && await retirarDaNuvem(pasta)) {
+					e.nuvem = false;
+					delete e.commitNuvem;
+					e.porQueNoComputador = "nuvem-nao-comecou";
+					return rodar(pasta, e);
 				} else if (agora().getTime() - inicio > nuvemNaoComecouMs) {
 					e.fase = "erro";
 					e.erro = {
@@ -12109,6 +12125,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					}
 					else if (pode && typeof pode.motivo === "string") porQue = pode.motivo;
 				}
+				if (nuvem && nuvem.desistir) await retirarDaNuvem(pasta);
 				const e = novoEstado(nome);
 				if (porQue) e.porQueNoComputador = porQue;
 				if (fora) e.fora = fora;

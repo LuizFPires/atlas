@@ -11,6 +11,8 @@ export interface EstadoNoAr {
   fase: FaseNoAr
   /** Luiz, 19/12/2026: a publicação está na nuvem do GitHub do cliente (o computador só acompanha). */
   nuvem?: boolean
+  /** A nuvem já deu notícia: só então a pessoa pode fechar o Atlas. */
+  nuvemComecou?: boolean
   /** Foi pelo computador (e não pela nuvem) por este motivo. */
   porQueNoComputador?: string
   /** Fase 'corrigindo' que o Atlas abriu por conta própria (04/12/2026): a publicação deu problema e ele já está consertando. */

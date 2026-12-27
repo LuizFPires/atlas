@@ -244,6 +244,13 @@ function criarNuvem({ dados, cofre, rodarClaude, rodarClaudeNoTerminal = rodarCl
       if (!r || r.ok !== true) throw new Error('servidor-indisponivel')
       return { ok: true }
     },
+    /** Tira o pedido que a nuvem ainda não pegou (ela não começou; o computador vai publicar). { tirado } */
+    async desistirDaNuvem(dir) {
+      const m = lerMarca(dir)
+      if (!m || typeof m.obra_id !== 'string') return { tirado: false }
+      const r = await chamar('/nuvem/publicar/desistir', { obra_id: m.obra_id })
+      return { tirado: !!r && r.tirado === true }
+    },
     /** O andamento que a nuvem contou (o mesmo que o celular vê). null se ainda não começou. */
     async andamentoNaNuvem(dir) {
       const m = lerMarca(dir)

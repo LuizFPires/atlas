@@ -1,5 +1,7 @@
 {
   "O site ao lado abriu a página de criar conta, mas você já tem a sua.": "The site next to this opened the create account page, but you already have yours.",
+  "Ainda não feche o Atlas. A nuvem do seu GitHub está ligando (até 5 minutos). Se ela não começar, este computador publica sozinho.": "Don't close Atlas yet. Your GitHub cloud is starting (up to 5 minutes). If it doesn't start, this computer publishes on its own.",
+  "a nuvem do seu GitHub não começou a tempo": "your GitHub cloud did not start in time",
   "O site ao lado saiu da página do código.": "The site next to this left the code page.",
   "Abrir a página do código": "Open the code page",
   "O site não apareceu aqui ao lado. Abra no seu navegador, entre com a sua conta e cole o código abaixo.": "The site did not show up here. Open it in your browser, sign in to your account and paste the code below.",

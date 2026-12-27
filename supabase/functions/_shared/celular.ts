@@ -631,7 +631,26 @@ export async function guardarResumoTeste(d: Deps, canal: CanalCelular, lic: stri
 /** A nuvem pergunta se há trabalho do celular esperando por esta obra e pega (numa vez só):
  *  - uma pergunta a um agente (Luiz, 11/12/2026 21h26), a mais antiga primeiro, para a conversa sair na ordem;
  *  - senão, o "Testar a ideia" mais novo, com o número do próximo teste. */
-export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string, obraCelular: string | null | undefined, emailDono: string | null = null) {
+/** Pedido deixado para a nuvem vale 15 minutos: depois o computador já desistiu dela e publicar mais tarde seria sem o clique do dono. */
+const NUVEM_VALE_MS = 15 * 60_000
+const naNuvem = (x: Pedido, agora: Date) => x.estado === 'nuvem' && agora.getTime() - x.criado_em.getTime() <= NUVEM_VALE_MS
+
+/** Há um "Colocar no ar" esperando a nuvem? (Ela espera a vez em vez de ir embora.) */
+export async function esperandoPublicar(canal: CanalCelular | undefined, lic: string, obraCelular: string | null | undefined, agora: Date) {
+  if (!canal || !obraCelular) return false
+  return (await canal.pedidosRecentes(lic, 30)).some((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && naNuvem(x, agora))
+}
+
+/** A nuvem não começou: o computador tira o pedido e publica ele mesmo. tirado = false se a nuvem já pegou (nunca os dois juntos). */
+export async function desistirDaNuvem(canal: CanalCelular, lic: string, obraCelular: string) {
+  let tirado = false, pegou = false
+  if (!canal.tomarPedido) return { tirado }
+  const meus = (await canal.pedidosRecentes(lic, 30)).filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && x.estado === 'nuvem')
+  for (const p of meus) { if (await canal.tomarPedido(lic, p.id, 'O computador está colocando no ar.', 'nuvem')) tirado = true; else pegou = true }
+  return { tirado: tirado && !pegou }
+}
+
+export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string, obraCelular: string | null | undefined, emailDono: string | null = null, agora = new Date()) {
   if (!canal || !obraCelular || !canal.tomarPedido) return { tipo: null }
   const pendentes = (await canal.pedidosRecentes(lic, 30)).filter((x) => x.obra_id === obraCelular && x.estado === 'pendente')
   const pergunta = pendentes.filter((x) => x.tipo === 'entrevistar').sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
@@ -641,7 +660,7 @@ export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string
   // Luiz, 11/12/2026 20h08: o "Colocar no ar" com o computador desligado. Vai o e-mail do dono (a conta dele no sistema publicado).
   // Luiz, 19/12/2026 04h24: o colocar no ar vai para a nuvem por padrão, também com o computador ligado (pedido em estado 'nuvem').
   const recentes = await canal.pedidosRecentes(lic, 30)
-  const pub = recentes.filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && x.dados.acao !== 'escolhidas' && (x.estado === 'pendente' || x.estado === 'nuvem')).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
+  const pub = recentes.filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && x.dados.acao !== 'escolhidas' && (x.estado === 'pendente' || naNuvem(x, agora))).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
   if (pub && (await canal.tomarPedido(lic, pub.id, 'A nuvem do seu GitHub está colocando no ar.', pub.estado === 'nuvem' ? 'nuvem' : 'pendente'))) {
     return { tipo: 'publicar' as const, pedido_id: pub.id, acao: String(pub.dados.acao ?? 'colocar'), ...(typeof pub.dados.nome === 'string' ? { nome: pub.dados.nome } : {}), email_dono: emailDono ?? null }
   }

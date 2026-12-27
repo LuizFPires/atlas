@@ -79,6 +79,7 @@ const POR_QUE_COMPUTADOR: Record<string, string> = {
   'nuvem-robo': 'o sistema tem um robô',
   'nuvem-cobranca': 'o sistema tem cobrança online',
   'nuvem-recusou': 'a nuvem do seu GitHub não respondeu agora',
+  'nuvem-nao-comecou': 'a nuvem do seu GitHub não começou a tempo',
 }
 
 const NOMES_CONTA = { supabase: 'Supabase', vercel: 'Vercel', github: 'GitHub' } as const
@@ -348,7 +349,7 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
           {(fase === 'rodando' || fase === 'corrigindo') && (
             <section className="at-noar__card at-noar__card--cheio">
               <span className="at-noar__rot at-noar__rot--lime"><span className="at-noar__pisca" aria-hidden="true" />{fase === 'corrigindo' ? (estado?.sozinho ? 'DEU PROBLEMA · O ATLAS JÁ ESTÁ CONSERTANDO' : 'CORRIGINDO ANTES DE ABRIR AS PORTAS') : (estado?.nuvem ? 'COLOCANDO NO AR · NA NUVEM DO SEU GITHUB' : 'COLOCANDO NO AR · O ATLAS FAZ SOZINHO')}</span>
-              <b className="at-noar__tit at-noar__tit--m">{fase === 'corrigindo' ? (estado?.sozinho ? 'A publicação deu problema. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.' : 'O Atlas está corrigindo pela linha da obra. Quando terminar, ele confere de novo e continua sozinho.') : (estado?.nuvem ? 'Pode fechar o Atlas e até desligar o computador. A nuvem do seu GitHub termina sozinha e o aviso chega no celular.' : 'Pode deixar o Atlas trabalhando. Ele avisa no celular quando estiver pronto.')}</b>
+              <b className="at-noar__tit at-noar__tit--m">{fase === 'corrigindo' ? (estado?.sozinho ? 'A publicação deu problema. O Atlas já está consertando e publica de novo quando terminar: você não precisa fazer nada.' : 'O Atlas está corrigindo pela linha da obra. Quando terminar, ele confere de novo e continua sozinho.') : (estado?.nuvem && !estado.nuvemComecou ? 'Ainda não feche o Atlas. A nuvem do seu GitHub está ligando (até 5 minutos). Se ela não começar, este computador publica sozinho.' : estado?.nuvem ? 'Pode fechar o Atlas e até desligar o computador. A nuvem do seu GitHub termina sozinha e o aviso chega no celular.' : 'Pode deixar o Atlas trabalhando. Ele avisa no celular quando estiver pronto.')}</b>
               {fase === 'rodando' && !estado?.nuvem && estado?.porQueNoComputador && POR_QUE_COMPUTADOR[estado.porQueNoComputador] && (
                 <span className="at-noar__txt">{`Esta vai pelo computador porque ${POR_QUE_COMPUTADOR[estado.porQueNoComputador]}. Deixe o Atlas aberto até terminar.`}</span>
               )}
