@@ -781,6 +781,26 @@ describe('tudo pelo celular', () => {
     expect(within(mud).queryByText(/da fila/)).toBeNull()
   })
 
+  // Luiz (27/12/2026 18h52, print): a fila vinha de cabeça para baixo e o "No ar" diminuía a cada pedido novo.
+  test('em obra: o de agora em cima e a fila na ordem; "No ar" conta todas, não só as que vieram', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const x = { podeCancelar: true, podeDescartar: false, status: 'em-andamento' as const }
+    const pedidos = [
+      { id: 'f2', nome: 'Terceiro', fila: 'fila' as const, posicao: 2, ...x }, { id: 'f1', nome: 'Segundo', fila: 'fila' as const, posicao: 1, ...x }, { id: 'p9', nome: 'Primeiro', fila: 'agora' as const, pct: 32, ...x },
+      { id: 'p1', nome: 'Velho', status: 'no-ar' as const, fila: null, podeCancelar: false, podeDescartar: false },
+    ]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos, noAr: 27 } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    await irEtapa('Em obra')
+    expect(screen.getByRole('group', { name: 'Fazendo agora · 3' }).textContent).toMatch(/Primeiro.*Segundo.*Terceiro/)
+    expect(abaPedidos('No ar')).toHaveTextContent('27')
+    await irEtapa('No ar')
+    expect(screen.getByText('As 1 mais novas, de 27.')).toBeInTheDocument()
+  })
+
   // Luiz (27/12/2026 17h21, print): aprovou outro pedido durante a publicação e ele dizia "quando a anterior terminar", sem anterior nenhuma.
   test('publicando, sem nada em obra: o próximo da fila diz que começa quando a publicação terminar', async () => {
     const noar = { ...noarParado, fase: 'rodando' as const, nome: 'orcamentos' }

@@ -258,7 +258,7 @@ test('revisões (Desempenho): % feito da que está andando (tarefas e tempo, nun
   ;[r] = await em('2026-11-12T10:05:00Z').revisoes('obra')
   assert.equal(r.pct, 75)
   ;[r] = await em('2026-11-12T12:00:00Z').revisoes('obra')
-  assert.equal(r.pct, 95, 'passou do estimado e ainda não terminou: 95, nunca 100')
+  assert.equal(r.pct, 87, 'passou do estimado e ainda não terminou: nunca 100, nem parado em 95')
   terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T10:40:00Z' })
   ;[r] = await em('2026-11-12T12:00:00Z').revisoes('obra')
   assert.deepEqual({ status: r.status, pct: r.pct, reais: r.minutosReais, ate: r.minutosAteAgora }, { status: 'para-conferir', pct: 100, reais: 40, ate: null })
@@ -717,6 +717,35 @@ test('fila: cada mudança esperando diz a posição e por volta de que horas com
   h = await p.historico('obra')
   assert.equal(h[2].andamento, 'demorando')
   assert.deepEqual(h.slice(0, 2).map((x) => [x.posicao, x.comecaEm]), [[2, undefined], [1, undefined]])
+})
+
+// Luiz (27/12/2026 18h52, print): "Porque está demorando tanto?". A previsão era o triplo do que os pedidos daquela obra levam.
+test('previsão: aprende com os últimos pedidos da obra (previsto x real) e corrige a hora de terminar e a fila', async () => {
+  const m = montar()
+  let hora = '2026-11-12T10:00:00Z'
+  const p = criarPosObra({ raiz: m.raiz, disparo: m.disparo, construcao: m.construcao, licenca: { verificar: async () => ({ ok: true }) }, agora: () => new Date(hora) })
+  await p.executar('obra', PEDIDO, { ...PLANO, minutos: 100 })
+  await p.executar('obra', PEDIDO, { ...PLANO, minutos: 60 })
+  const arq = path.join(m.raiz, 'obra', 'posobra', 'historico.json')
+  const minutosAte = (iso) => Math.round((Date.parse(iso) - Date.parse(hora)) / 60_000)
+  let h = await p.historico('obra')
+  assert.ok(minutosAte(h[1].terminaEm) >= 95, 'sem histórico, vale a previsão')
+  const pronto = (n, previsto, real) => ({ id: `p90${n}`, nome: 'x', milestone: 900 + n, minutos: previsto, status: 'no-ar', criadoEm: `2026-11-1${n}T08:00:00.000Z`, prontoEm: new Date(Date.parse(`2026-11-1${n}T08:00:00.000Z`) + real * 60_000).toISOString() })
+  const j = JSON.parse(fs.readFileSync(arq, 'utf8'))
+  const por = (velhos) => fs.writeFileSync(arq, JSON.stringify({ ...j, pedidos: [...velhos, ...j.pedidos] }))
+  por([pronto(0, 100, 50), pronto(1, 100, 40)])
+  h = await p.historico('obra')
+  assert.ok(minutosAte(h.find((x) => x.fila === 'agora').terminaEm) >= 95, 'dois pedidos ainda é pouco para corrigir')
+  por([pronto(0, 100, 50), pronto(1, 100, 40), pronto(2, 100, 30)])
+  h = await p.historico('obra')
+  const vez = h.find((x) => x.fila === 'agora'); const fila = h.find((x) => x.fila === 'fila')
+  assert.ok(minutosAte(vez.terminaEm) >= 40 && minutosAte(vez.terminaEm) <= 50, String(minutosAte(vez.terminaEm)))
+  assert.ok(Math.abs(minutosAte(fila.comecaEm) - minutosAte(vez.terminaEm)) <= 1)
+  // passou do tempo corrigido, mas não do previsto: continua dando uma hora que não encolhe para "daqui a 2 minutos"
+  hora = '2026-11-12T11:20:00Z'
+  const v2 = (await p.historico('obra')).find((x) => x.fila === 'agora')
+  assert.equal(v2.andamento, undefined)
+  assert.ok(v2.pct < 95 && minutosAte(v2.terminaEm) >= 10, JSON.stringify([v2.pct, minutosAte(v2.terminaEm)]))
 })
 
 test('aguardarLivre: sem publicação em andamento volta na hora; com a obra pausada pelo "Publicar agora", espera a pausa acabar', async () => {
