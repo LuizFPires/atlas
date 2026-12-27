@@ -170,6 +170,17 @@ test('publicar agora: para a linha, publica a BASE (sem o que está pela metade)
   void raiz
 })
 
+// Luiz (27/12/2026 13h23, FIO): o celular mandava o nome da obra ("FIO") e o Atlas tentava o endereço fio.vercel.app, de outra pessoa.
+test('publicar agora: obra que já está no ar usa sempre o endereço dela, mesmo que o celular mande o nome da obra', async () => {
+  const { cwd, mk } = montar()
+  fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(cwd, '.atlas', 'no-ar.json'), JSON.stringify({ nome: 'meu-fio', endereco: 'https://meu-fio.vercel.app' }))
+  let usado = null
+  const p = mk({ noAr: { iniciar: async (_p, nome) => { usado = nome }, estado: () => ({ fase: 'noar' }) }, esperar: async () => { await new Promise((r) => setTimeout(r, 1)) } })
+  await p.publicarAgora('obra', 'FIO')
+  assert.equal(usado, 'meu-fio')
+})
+
 test('publicar agora: obra nunca publicada recusa sem mexer em nada', async () => {
   const { p, cwd, ev } = montar()
   const p2 = criarPosObra({ raiz: path.dirname(cwd), disparo: {}, construcao: { linha: { rodando: () => true, parar: () => { ev.parar++ } } }, licenca: {}, git, noAr: { iniciar: async () => {}, estado: () => ({}) } })

@@ -661,6 +661,24 @@ test('prova da mudança: sem relatório do fiscal = sem-prova; relatório limpo 
   assert.equal((await p.historico('obra'))[0].prova, 'vista')
 })
 
+// Luiz (27/12/2026 13h29, FIO): o servidor só responde ao endereço no ar; no teste local o navegador barra a chamada, e isso não é defeito.
+test('prova da mudança: servidor que só aceita o endereço no ar não vira "Mostrou erro"; erro de verdade junto continua aparecendo', async () => {
+  const { p, raiz, terminar } = montar()
+  await p.executar('obra', PEDIDO, PLANO)
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2026-11-12T11:00:00Z' })
+  const barrado = "Access to fetch at 'https://x.supabase.co/functions/v1/zapi-status' from origin 'http://127.0.0.1:60095' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource."
+  const aoVivo = (hora, errosNaPagina) => {
+    const d = path.join(raiz, 'obra', '.atlas', 'ao-vivo', hora); fs.mkdirSync(d, { recursive: true })
+    fs.writeFileSync(path.join(d, 'relatorio.json'), JSON.stringify({ endereco: 'http://127.0.0.1:60095/', passos: [{ passo: 1, desc: 'ok', ok: true }], errosNaPagina }))
+  }
+  aoVivo('2026-11-12T10-30-00-000Z', [barrado, 'TypeError: Failed to fetch'])
+  assert.equal((await p.historico('obra'))[0].prova, 'vista')
+  aoVivo('2026-11-12T10-40-00-000Z', [barrado, 'TypeError: x is undefined'])
+  assert.equal((await p.historico('obra'))[0].prova, 'com-erro')
+  aoVivo('2026-11-12T10-50-00-000Z', ['TypeError: Failed to fetch'])
+  assert.equal((await p.historico('obra'))[0].prova, 'com-erro')
+})
+
 // Proposta 4 (Luiz, 04/12/2026): mudança que trava não fica muda. Passou muito do previsto ou a linha parou no meio: a lista diz.
 test('andamento da mudança: no prazo não diz nada; passou do dobro do previsto = demorando (sem prometer hora); linha parada = parada; cota = cota', async () => {
   const m = montar()

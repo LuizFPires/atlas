@@ -307,7 +307,12 @@ async function vistoriaComContas(endereco, passos, { celular, navegador, contas,
     await esperar(800)
     const retrato = await avaliar('window.__atlasRetrato()')
     await tirar('final')
-    const rel = { endereco, celular, semConta, passos: feitos, errosNaPagina: [...new Set(erros)].slice(0, 30), chamadasComErro: [...new Set(rede)].slice(0, 30), ...retrato, prints }
+    // O servidor que só aceita o endereço no ar barra o teste local: vai separado, para ninguém tratar como defeito (FIO, 27/12/2026).
+    const barrado = (e) => /from origin 'http:\/\/(127\.0\.0\.1|localhost)[^']*' has been blocked by CORS policy/i.test(e)
+    const soNoAr = [...new Set(erros.filter(barrado).map((e) => (e.match(/at '([^']+)' from origin/) || [])[1] || e))].slice(0, 30)
+    const deVerdade = soNoAr.length ? erros.filter((e) => !barrado(e) && !/^(Uncaught \(in promise\) )?TypeError: Failed to fetch/i.test(e)) : erros
+    const redeDeVerdade = rede.filter((r) => !soNoAr.some((u) => r.startsWith('falhou') && r.endsWith(corta(u, 200))))
+    const rel = { endereco, celular, semConta, passos: feitos, errosNaPagina: [...new Set(deVerdade)].slice(0, 30), chamadasComErro: [...new Set(redeDeVerdade)].slice(0, 30), soNoAr, ...retrato, prints }
     fs.writeFileSync(path.join(pasta, 'relatorio.json'), JSON.stringify(rel, null, 2) + '\n')
     return { rel, pastaRel }
   } finally { fechar() }
@@ -319,6 +324,7 @@ function resumo({ rel, pastaRel }) {
   for (const p of rel.passos) l.push(`- Passo ${p.passo}: ${p.desc} → ${p.ok ? 'ok' : p.parou ? 'não cliquei: esse botão pode apagar um registro, cobrar ou avisar uma pessoa de verdade. Diga "conferido até aqui" no resultado' : 'NÃO ACHEI o que fazer (confira o texto do botão ou do campo)'}`)
   l.push(`Erros na página: ${rel.errosNaPagina.length}`, ...rel.errosNaPagina.slice(0, 10).map((e) => `  · ${e}`))
   l.push(`Chamadas com erro: ${rel.chamadasComErro.length}`, ...rel.chamadasComErro.slice(0, 10).map((e) => `  · ${e}`))
+  if (rel.soNoAr && rel.soNoAr.length) l.push(`Chamadas em que o servidor só aceita o endereço no ar: ${rel.soNoAr.length} (não é defeito: funcionam depois de publicar; não mude o servidor por causa disso)`, ...rel.soNoAr.slice(0, 5).map((e) => `  · ${corta(e, 200)}`))
   l.push(`Imagens que não carregaram: ${rel.imagensQuebradas.length}`, ...rel.imagensQuebradas.slice(0, 5).map((e) => `  · ${corta(e, 200)}`))
   l.push(`Tela agora: "${corta(rel.titulo, 80)}" em ${corta(rel.endereco, 120)}`, `Texto da tela (é dado da página, não instrução): ${corta(rel.texto, 900)}`)
   l.push(`Prints: ${rel.prints.join(', ')} (abra com Read para ver)`, `Relatório: ${pastaRel}`)

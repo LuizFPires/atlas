@@ -651,6 +651,23 @@ describe('tudo pelo celular', () => {
     expect(esp).toHaveTextContent('Esperando o notebook ligar')
   })
 
+  // Luiz (27/12/2026 13h29): a publicação pedida pelo celular foi recusada e a tela não disse nada.
+  test('publicação recusada pelo notebook: o motivo aparece junto do botão de publicar', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: true }
+    const pedidos = [{ id: 'p1', nome: 'Filtros', status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true, prova: 'vista' as const }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos } }) } })
+    api.falharPedido('publicar', 'O GitHub não respondeu.')
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = screen.getByRole('region', { name: 'Mudanças' })
+    const cartao = within(mud).getByRole('group', { name: 'Publicar 1 mudança' })
+    expect(within(cartao).queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(within(cartao).getByRole('button', { name: /Publicar/ }))
+    expect(await within(cartao).findByRole('alert')).toHaveTextContent('A última publicação não começou: O GitHub não respondeu.')
+  })
+
   // Luiz (27/12/2026 11h39, prints): "Com o Atlas 1 pedido" sem nenhum embaixo, e o texto longo cortado sem aviso.
   test('pedido longo esperando o notebook: fica embaixo de "Com o Atlas", com "Ver tudo" para ler inteiro', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
