@@ -44,6 +44,8 @@ export interface PonteLigarContas {
   estado(conta: ContaLigavel): Promise<EstadoLigacao>
   /** GitHub e Vercel: começa o login; devolve o código que a pessoa cola no site (o site abre ao lado, pelo processo principal). */
   ligar(conta: 'github' | 'hosp', onde: Retangulo): Promise<{ codigo: string }>
+  /** A página do código de novo, no site ao lado (caiu em outra página ou ficou em branco). Só no Atlas instalado. */
+  abrirCodigo?(conta: 'github' | 'hosp', onde: Retangulo): Promise<void>
   /** Plano B: abre o site no navegador do computador. */
   siteFora(conta: ContaLigavel | 'fly' | Gateway): Promise<void>
   /** Supabase: abre a página de chaves ao lado. */

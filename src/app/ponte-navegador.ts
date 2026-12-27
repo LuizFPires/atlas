@@ -9,13 +9,14 @@ export type IdGuiaSite = 'registro' | 'stripe' | 'asaas' | 'asaas-teste' | 'asaa
 export type PaginaNavegador = { conta?: IdConta; guia?: IdGuiaSite; url: string; pronta: boolean }
 
 export interface PonteNavegador {
-  abrir(conta: IdConta, onde: Retangulo): Promise<void>
+  /** `jaTem`: a pessoa já tem a conta; abre em entrar, nunca em criar conta. */
+  abrir(conta: IdConta, onde: Retangulo, jaTem?: boolean): Promise<void>
   posicionar(onde: Retangulo): Promise<void>
   mostrar(sim: boolean): Promise<void>
   voltar(): Promise<void>
   recarregar(): Promise<void>
   /** Abre o site da conta no navegador do computador (plano B). */
-  fora(conta: IdConta): Promise<void>
+  fora(conta: IdConta, jaTem?: boolean): Promise<void>
   fechar(): Promise<void>
   /** M58: o site de um guia (endereço fixo no processo principal) e o plano B no navegador do computador. */
   abrirGuia?(guia: IdGuiaSite, onde: Retangulo): Promise<void>

@@ -234,3 +234,15 @@ test('abrirEndereco com observador: recebe o endereço e o texto a cada página 
   await new Promise((r) => setTimeout(r, 0))
   assert.equal(vistos.length, 2, 'outra página aberta: ninguém mais olha')
 })
+
+test('quem já tem a conta abre em entrar, nunca em criar conta (Igor, 27/12/2026)', async () => {
+  const { criarNavegador, SITES_ENTRAR, urlPermitida } = require('./navegador.cjs')
+  for (const s of Object.values(SITES_ENTRAR)) assert.equal(urlPermitida(s), true)
+  const abertos = []; const fora = []
+  const nav = criarNavegador({ criarView: () => ({ on() {}, setBounds() {}, setVisible() {}, loadURL: (u) => abertos.push(u) }), avisar() {}, abrirFora: (u) => fora.push(u), logadoNoGithub: async () => false })
+  const b = { x: 0, y: 0, width: 10, height: 10 }
+  await nav.abrir('github', b, true); await nav.abrir('supabase', b, true); await nav.abrir('github', b)
+  assert.deepEqual(abertos, ['https://github.com/login', 'https://supabase.com/dashboard/sign-in', 'https://github.com/signup'])
+  nav.abrirNoComputador('github', true); nav.abrirNoComputador('github')
+  assert.deepEqual(fora, ['https://github.com/login', 'https://github.com/signup'])
+})

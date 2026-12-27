@@ -337,7 +337,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                   <div ref={areaResend} className="at-nav__area at-contas__vazio" aria-label="Site do Resend"><span>O site do Resend abre aqui quando você tocar em <b>Criar e ligar o Resend</b>.</span></div>
                 </div></div>
               : navegador && !c.opcional
-                ? <div className={`at-contas__site${alvoSite ? ' at-contas__site--aceso' : ''}`}><NavegadorEmbutido navegador={navegador} conta={c.id} onPronta={prontaNoSite} /></div>
+                ? <div className={`at-contas__site${alvoSite ? ' at-contas__site--aceso' : ''}`}><NavegadorEmbutido navegador={navegador} conta={c.id} jaTem={!!feitas[c.id]} onPronta={prontaNoSite} onFora={ligar && mostrarLigar && ligEstado === 'esperando' && (c.id === 'github' || c.id === 'hosp') ? () => void ligar.siteFora(c.id as 'github' | 'hosp') : undefined} /></div>
                 : c.opcional
                   ? <div className="at-contas__depois" role="note"><span className="at-contas__depois-ic" aria-hidden="true"><Icone nome="moeda" tamanho={40} /></span><b>Cobrar dos clientes fica para quando você quiser vender.</b><span>Nesse dia, o site do Stripe ou do Asaas abre aqui ao lado e o Atlas ensina clique por clique, como fez com as outras contas. O dinheiro cai sempre na sua conta.</span></div>
                   : p && <PreviaSite site={p.site} />}

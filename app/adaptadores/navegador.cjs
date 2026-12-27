@@ -28,6 +28,9 @@ const SITES = {
   asaas: 'https://www.asaas.com/onboarding/createAccount',
   stripe: 'https://dashboard.stripe.com/register',
 }
+// Quem já tem a conta (Igor, 27/12/2026): nunca a página de criar conta, nem ao tocar em voltar. As outras seguem em SITES.
+const SITES_ENTRAR = { github: 'https://github.com/login', hosp: 'https://vercel.com/login', pag: 'https://dashboard.stripe.com/login', stripe: 'https://dashboard.stripe.com/login', fly: 'https://fly.io/app/sign-in', asaas: 'https://www.asaas.com/login' }
+const siteDa = (conta, jaTem) => (jaTem === true && SITES_ENTRAR[conta]) || SITES[conta]
 // M58: guias clique por clique com o site de verdade ao lado. Google (bloqueia login dentro de apps) e Apple (é no iPhone) não abrem aqui.
 const GUIAS_SITE = {
   registro: 'https://registro.br/painel/',
@@ -153,7 +156,7 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub, repetir 
 
   return {
     SITES,
-    async abrir(conta, bounds) {
+    async abrir(conta, bounds, jaTem = false) {
       if (!Object.prototype.hasOwnProperty.call(SITES, conta)) throw new Error('conta-invalida')
       if (!posicaoValida(bounds)) throw new Error('posicao-invalida')
       const v = garantir()
@@ -162,7 +165,7 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub, repetir 
       guiaAtual = null
       v.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) })
       v.setVisible(true); visivel = true
-      v.loadURL(SITES[conta])
+      v.loadURL(siteDa(conta, jaTem))
     },
     /** M58: o site do guia (endereço fixo aqui). A cada página a tela recebe { guia, url } e decide se o passo andou. */
     async abrirGuia(guia, bounds) {
@@ -206,10 +209,10 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub, repetir 
     voltar() { if (view) view.voltar() },
     recarregar() { if (view) view.recarregar() },
     /** Abre o site da conta no navegador do computador (botão "abrir no meu navegador"). */
-    abrirNoComputador(conta) { if (Object.prototype.hasOwnProperty.call(SITES, conta)) abrirFora(SITES[conta]) },
+    abrirNoComputador(conta, jaTem = false) { if (Object.prototype.hasOwnProperty.call(SITES, conta)) abrirFora(siteDa(conta, jaTem)) },
     async pronta(conta) { return prontas.has(conta) },
     fechar() { soltarObservador(); if (view) { view.destruir(); view = null; contaAtual = null; guiaAtual = null; visivel = false } },
   }
 }
 
-module.exports = { criarNavegador, SITES, GUIAS_SITE, urlPermitida, contaPronta, realceDoSite }
+module.exports = { criarNavegador, SITES, SITES_ENTRAR, GUIAS_SITE, urlPermitida, contaPronta, realceDoSite }
