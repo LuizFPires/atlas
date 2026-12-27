@@ -75,27 +75,27 @@ export function TesteGratis({ pasta, ponte, telasDoMapa, diasRestantes, onVoltar
 
   if (fase.tipo === 'aberto') {
     return (
-      <section className="at-teste at-teste--aberto">
-        <header className="at-teste__topo">
-          <span className="at-teste__selo">TESTE GRÁTIS</span>
-          <span className="at-teste__onde">Funcionando no seu computador</span>
-          <span className="at-teste__espaco" />
-          <button type="button" className="at-teste__link" onClick={onVoltar}>Voltar ao protótipo</button>
-          <button type="button" className="at-teste__link at-teste__link--lime" onClick={onComprar}>Ficar com o Atlas</button>
+      <section className="at-tgratis at-tgratis--aberto">
+        <header className="at-tgratis__topo">
+          <span className="at-tgratis__selo">TESTE GRÁTIS</span>
+          <span className="at-tgratis__onde">Funcionando no seu computador</span>
+          <span className="at-tgratis__espaco" />
+          <button type="button" className="at-tgratis__link" onClick={onVoltar}>Voltar ao protótipo</button>
+          <button type="button" className="at-tgratis__link at-tgratis__link--lime" onClick={onComprar}>Ficar com o Atlas</button>
         </header>
-        <div className="at-teste__corpo">
-          <iframe className="at-teste__app" title="O seu sistema funcionando" src={fase.local} sandbox="allow-scripts allow-forms allow-same-origin" />
-          <aside className="at-teste__qr">
-            <span className="at-teste__rot">NO SEU CELULAR</span>
+        <div className="at-tgratis__corpo">
+          <iframe className="at-tgratis__app" title="O seu sistema funcionando" src={fase.local} sandbox="allow-scripts allow-forms allow-same-origin" />
+          <aside className="at-tgratis__qr">
+            <span className="at-tgratis__rot">NO SEU CELULAR</span>
             {fase.qr ? (
               <>
-                <img className="at-teste__codigo" src={fase.qr} alt="QR code para abrir o sistema no celular" />
+                <img className="at-tgratis__codigo" src={fase.qr} alt="QR code para abrir o sistema no celular" />
                 <b>Aponte a câmera do celular</b>
                 <p>O celular precisa estar no mesmo Wi-Fi deste computador. Funciona enquanto esta tela estiver aberta.</p>
-                <details className="at-teste__ajuda"><summary>O celular não abriu?</summary><p>Confira se os dois estão no mesmo Wi-Fi. No Windows, se apareceu um aviso do firewall, toque em Permitir para o Atlas. Wi-Fi de visitante ou de hotel às vezes não deixa um aparelho ver o outro.</p></details>
+                <details className="at-tgratis__ajuda"><summary>O celular não abriu?</summary><p>Confira se os dois estão no mesmo Wi-Fi. No Windows, se apareceu um aviso do firewall, toque em Permitir para o Atlas. Wi-Fi de visitante ou de hotel às vezes não deixa um aparelho ver o outro.</p></details>
               </>
             ) : <p>Ligue este computador ao Wi-Fi para abrir no celular. Aqui no computador, o sistema já funciona.</p>}
-            <p className="at-teste__nota">O que você digitar aqui é só para experimentar: fica neste computador e não vai para o sistema de verdade.</p>
+            <p className="at-tgratis__nota">O que você digitar aqui é só para experimentar: fica neste computador e não vai para o sistema de verdade.</p>
           </aside>
         </div>
       </section>
@@ -103,29 +103,29 @@ export function TesteGratis({ pasta, ponte, telasDoMapa, diasRestantes, onVoltar
   }
 
   return (
-    <section className="at-teste">
-      <div className="at-teste__card">
-        <button type="button" className="at-teste__voltar" onClick={onVoltar}>← Voltar ao protótipo</button>
-        <span className="at-teste__rot">{rotuloDias(diasRestantes)}</span>
+    <section className="at-tgratis">
+      <div className="at-tgratis__card">
+        <button type="button" className="at-tgratis__voltar" onClick={onVoltar}>← Voltar ao protótipo</button>
+        <span className="at-tgratis__rot">{rotuloDias(diasRestantes)}</span>
         {fase.tipo === 'construindo' ? (
           <>
-            <h1 className="at-teste__tit">Fazendo o seu sistema funcionar</h1>
-            <p className="at-teste__txt">Leva uns 5 minutos. Pode continuar navegando no protótipo: quando voltar aqui, ele estará pronto.</p>
-            <div className="at-teste__barra" role="progressbar" aria-valuemin={0} aria-valuemax={fase.total || 1} aria-valuenow={fase.feitas}><i style={{ width: `${fase.total ? Math.max(6, Math.round((fase.feitas / fase.total) * 100)) : 6}%` }} /></div>
-            <p className="at-teste__nota" role="status">{fase.feitas} de {fase.total} telas prontas</p>
+            <h1 className="at-tgratis__tit">Fazendo o seu sistema funcionar</h1>
+            <p className="at-tgratis__txt">Leva uns 5 minutos. Pode continuar navegando no protótipo: quando voltar aqui, ele estará pronto.</p>
+            <div className="at-tgratis__barra" role="progressbar" aria-valuemin={0} aria-valuemax={fase.total || 1} aria-valuenow={fase.feitas}><i style={{ width: `${fase.total ? Math.max(6, Math.round((fase.feitas / fase.total) * 100)) : 6}%` }} /></div>
+            <p className="at-tgratis__nota" role="status">{fase.feitas} de {fase.total} telas prontas</p>
           </>
         ) : (
           <>
-            <h1 className="at-teste__tit">Veja o seu sistema funcionando</h1>
-            <p className="at-teste__txt">No teste, o seu sistema tem {celular.length} {celular.length === 1 ? 'tela' : 'telas'} de celular e {computador.length} de computador, as do dia a dia, no mesmo capricho do plano. Todas funcionam de verdade, aqui no seu computador.</p>
-            {celular.length > 0 && <><span className="at-teste__rot">CELULAR · {celular.length}</span><ul className="at-teste__grade">{celular.map((t) => <li key={t.id}>{t.nome}</li>)}</ul></>}
-            {computador.length > 0 && <><span className="at-teste__rot">COMPUTADOR · {computador.length}</span><ul className="at-teste__grade at-teste__grade--pc">{computador.map((t) => <li key={t.id}>{t.nome}</li>)}</ul></>}
-            <p className="at-teste__nota">{fraseDoPlano}</p>
-            {fase.tipo === 'erro' && <p className="at-teste__erro" role="alert">{fase.texto}</p>}
-            <div className="at-teste__acoes">
+            <h1 className="at-tgratis__tit">Veja o seu sistema funcionando</h1>
+            <p className="at-tgratis__txt">No teste, o seu sistema tem {celular.length} {celular.length === 1 ? 'tela' : 'telas'} de celular e {computador.length} de computador, as do dia a dia, no mesmo capricho do plano. Todas funcionam de verdade, aqui no seu computador.</p>
+            {celular.length > 0 && <><span className="at-tgratis__rot">CELULAR · {celular.length}</span><ul className="at-tgratis__grade">{celular.map((t) => <li key={t.id}>{t.nome}</li>)}</ul></>}
+            {computador.length > 0 && <><span className="at-tgratis__rot">COMPUTADOR · {computador.length}</span><ul className="at-tgratis__grade at-tgratis__grade--pc">{computador.map((t) => <li key={t.id}>{t.nome}</li>)}</ul></>}
+            <p className="at-tgratis__nota">{fraseDoPlano}</p>
+            {fase.tipo === 'erro' && <p className="at-tgratis__erro" role="alert">{fase.texto}</p>}
+            <div className="at-tgratis__acoes">
               <Botao onClick={() => void fazer()} disabled={fase.tipo === 'lendo'}>{fase.tipo === 'erro' ? 'Tentar de novo' : 'Fazer funcionar agora →'}</Botao>
             </div>
-            <p className="at-teste__nota">Leva uns 5 minutos. Nada vai para a internet.</p>
+            <p className="at-tgratis__nota">Leva uns 5 minutos. Nada vai para a internet.</p>
           </>
         )}
       </div>

@@ -773,7 +773,7 @@ test('já no ar e só faltando conferir consertos: mostra "No ar · funcionando"
   const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), pct: 95.31, etapas, etapa: { n: 2, nome: 'Pós-obra p001' } }) }
   render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPublicarAgora={vi.fn()} sondagemMs={0} /></TemaProvider>)
   expect(await screen.findByRole('status', { name: 'Situação da obra: No ar · funcionando' })).toBeInTheDocument()
-  expect(screen.getByText(`O ${obra.nome} está no ar e funcionando.`)).toBeInTheDocument()
+  expect(screen.getByText(`O ${obra.nome} está no ar.`)).toBeInTheDocument()
   expect(screen.getByText('O Atlas está conferindo 2 consertos no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.')).toBeInTheDocument()
   expect(screen.queryByText(/95,31%/)).toBeNull()
   expect(screen.queryByRole('button', { name: /Publicar o sistema/ })).toBeNull()
@@ -786,7 +786,7 @@ test('no ar com conserto e ninguém trabalhando: o topo não diz "está conferin
   const etapas = [{ n: 1, nome: 'Base', feitas: 3, total: 3, pct: 100 }, { n: 2, nome: 'Pós-obra p005', feitas: 3, total: 4, pct: 75 }]
   const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), pct: 97, etapas, etapa: { n: 2, nome: 'Pós-obra p005' }, agora: [] }) }
   render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPublicarAgora={vi.fn()} sondagemMs={0} /></TemaProvider>)
-  expect(await screen.findByText(`O ${obra.nome} está no ar e funcionando.`)).toBeInTheDocument()
+  expect(await screen.findByText(`O ${obra.nome} está no ar.`)).toBeInTheDocument()
   expect(screen.queryByText(/O Atlas está conferindo/)).toBeNull()
   expect(screen.getByText('Falta conferir 1 conserto. A equipe não está trabalhando nele agora: o Atlas religa sozinho (veja ao lado). Você já pode usar o sistema.')).toBeInTheDocument()
   expect(screen.queryByText(/^Conferindo 1 conserto/)).toBeNull()
