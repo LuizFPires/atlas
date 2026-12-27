@@ -1,3 +1,7 @@
+import { caminhoDaObra } from './caminho-obra'
+import { SucessoDaObra } from './SucessoDaObra'
+import type { ObjetivoDaObra, PonteObjetivo } from './ponte-objetivo'
+import { textoDaObra } from './ponte-cota'
 import { textoHoras } from './Aprovar'
 import { mensagemPolitica } from './ponte-politica'
 import { motivoDoTravamento } from './motivo-travou'
@@ -92,6 +96,8 @@ interface Props {
   nuvem?: PonteNuvem
   /** Quem instalou antes da nuvem (07/12/2026): abre a tela "computador ou nuvem" (tela 1 aprovada). */
   onLigarNuvem?: () => void
+  /** Agente de sucesso (27/12/2026): o objetivo da obra e a prova. Com ele, o topo diz o próximo passo em vez de "no ar e funcionando". */
+  objetivos?: PonteObjetivo
 }
 
 /** "10:05" no horário de Brasília. */
@@ -133,7 +139,7 @@ function prazoDoPedido(h: readonly PedidoAnterior[], agoraMs: number): { previsa
   return { previsao: `${dia(d) === dia(new Date(agoraMs)) ? 'Hoje' : 'Amanhã'}, ~${hhmm}`, restante: min < 60 ? `≈ ${min} min` : `≈ ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` }
 }
 
-export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, sistema, listaMudancas, mudancas, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem }: Props) {
+export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'pro', painel, modos, cota, ocorrencias, onPublicar, onPublicarAgora, contaVoltou, onFecharContaVoltou, onVerMax, onPedirAjuda, sondagemMs = 5000, travas, navegador, onLigarContas, onVerCronograma, onPedirMudanca, sistema, listaMudancas, mudancas, onVerDesempenho, revisao, melhoria, onAplicarMelhoria, nuvem, onLigarNuvem, objetivos }: Props) {
   const [estado, setEstado] = useState<EstadoObra | null>(null)
   // Revisão geral (07/12/2026): os ganchos ficam aqui no alto, antes de qualquer retorno antecipado (ocorrência, pausa).
   const rev = useRevisao(revisao, obra.pasta, sondagemMs)
@@ -164,6 +170,15 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
     const id = sondagemMs ? setInterval(ler, Math.max(sondagemMs, 10_000)) : undefined
     return () => { vivo = false; if (id) clearInterval(id) }
   }, [mudancas, obra.pasta, sondagemMs])
+  const [objetivo, setObjetivo] = useState<ObjetivoDaObra | null>(null)
+  useEffect(() => {
+    if (!objetivos) return
+    let vivo = true
+    const ler = () => { objetivos.ler(obra.pasta).then((o) => { if (vivo) setObjetivo(o) }, () => undefined) }
+    ler()
+    const id = sondagemMs ? setInterval(ler, Math.max(sondagemMs, 10_000)) : undefined
+    return () => { vivo = false; if (id) clearInterval(id) }
+  }, [objetivos, obra.pasta, sondagemMs])
   const [prontasLista, setProntasLista] = useState<Array<{ id: string; titulo: string }>>([])
   useEffect(() => {
     if (!listaMudancas) return
@@ -329,6 +344,9 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       : momento?.rotulo === 'NINGUÉM TRABALHANDO'
         ? `Falta conferir ${nConsertos}. A equipe não está trabalhando nele agora: o Atlas religa sozinho (veja ao lado). Você já pode usar o sistema.`
         : `Falta conferir ${nConsertos}. A equipe não está trabalhando nele agora (o motivo está ao lado). Você já pode usar o sistema.`
+  // O agente de sucesso ocupa o lugar das faixas verdes: "no ar" não é "funcionando" enquanto o dono não testar.
+  const caminho = objetivos && objetivo && estado && sit && momento ? caminhoDaObra({ estado, sit, momento, noAr: !!onPublicarAgora, pedidos: pedidosObra, prontas: prontasLista, objetivo }) : null
+  const irPara = (a: 'no-ar' | 'publicar' | 'pedidos') => (a === 'no-ar' ? onPublicar : a === 'publicar' ? onPublicarAgora : onPedirMudanca)?.()
   const fazer = (a: AcaoObra) => {
     switch (a) {
       case 'tentar': return agir(() => painel.continuar(obra.pasta))
@@ -404,26 +422,32 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         : !travaVista && !fichaAtiva?.resolvido && <FaixaTrava trava={travaAtiva} onEntendi={marcarTravaVista} onDetalhes={() => setTravaAberta(true)} />)}
       {travaAberta && travaAtiva && travas && <GavetaTrava servico={travaAtiva.servico} onFechar={() => setTravaAberta(false)}><FichaTrava key={`g-${travaAtiva.tipo}-${travaAtiva.id}`} pasta={obra.pasta} trava={travaAtiva} ponte={travas} navegador={navegador} onLigarContas={onLigarContas} /></GavetaTrava>}
 
-      {soConserto && onPublicar && (
+      {caminho && objetivos && objetivo && (
+        <SucessoDaObra key={obra.pasta} caminho={caminho} objetivo={objetivo} onIr={irPara} abrirSistema={sistema?.abrir}
+          onGravar={async (t) => setObjetivo(await objetivos.gravar(obra.pasta, t))} onProvar={async (s) => setObjetivo(await objetivos.provar(obra.pasta, s))}
+          onNaoFuncionou={onPedirAjuda ? () => onPedirAjuda({ pedido: `Testei o sistema no ar e ainda não funcionou. O que ele precisa fazer: ${textoDaObra(objetivo.texto, 300)}. Descubra o motivo e me diga o próximo passo.` }) : undefined}
+          onExplicar={onPedirAjuda ? () => onPedirAjuda({ pedido: `Me explique este passo, como para quem nunca fez: ${caminho.titulo}.` }) : undefined} />
+      )}
+      {!caminho && soConserto && onPublicar && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
           <div className="at-pn__pronta-txt"><b>As etapas da obra estão prontas. Os consertos que faltam são testados com o sistema no ar.</b><span>Publique agora: depois que ele estiver no ar, a obra termina os consertos e testa de verdade.</span></div>
           <Botao className="at-pn__publicar" onClick={onPublicar}>Publicar o sistema →</Botao>
         </div>
       )}
-      {noAr && (
+      {!caminho && noAr && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
           <div className="at-pn__pronta-txt"><b>O {obra.nome} está no ar e funcionando.</b><span>{fraseConserto}</span></div>
         </div>
       )}
-      {concluida && onPublicarAgora && (
+      {!caminho && concluida && onPublicarAgora && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
           <div className="at-pn__pronta-txt"><b>O {obra.nome} está pronto e no ar.</b><span>Quer mudar algo? Toque em Pedidos: o Atlas mostra como vai ficar antes de mexer.</span></div>
         </div>
       )}
-      {concluida && !onPublicarAgora && (
+      {!caminho && concluida && !onPublicarAgora && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
           <div className="at-pn__pronta-txt"><b>Obra pronta! Falta só escolher onde o seu sistema vai morar.</b><span>Endereço grátis, domínio próprio, app no celular ou nas lojas. Você escolhe no próximo passo.</span></div>
@@ -439,7 +463,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
         <Canteiro3D endereco={painel.enderecoCanteiro(obra.pasta)} pct={pct} balao={null} />
         <section className="at-pn__hud at-pn__hud--esq" aria-label="Avanço da obra">
           {momento && <span className={`at-pn__hud-rot at-pn__hud-rot--${momento.nivel}`}>{momento.nivel === 'trabalhando' && <span className="at-pn__faixa-pulso" aria-hidden="true" />}{momento.selo.toLocaleUpperCase('pt-BR')}{momento.sinal ? ` · ${momento.sinal.toLocaleUpperCase('pt-BR')}` : ''}</span>}
-          <span className="at-pn__hud-pct">{noAr ? 'No ar' : `${pctTxt}%`}</span>
+          <span className="at-pn__hud-pct">{caminho && onPublicarAgora && (noAr || concluida) ? (caminho.tom === 'funcionando' ? 'Funcionando' : 'Falta provar') : noAr ? 'No ar' : `${pctTxt}%`}</span>
           {/* M50: como no protótipo, só a etapa (sem a contagem de tarefas e sem barra: o % já diz o avanço). */}
           <span className="at-pn__hud-sub" title={estado ? `${concluida ? estado.tarefas : estado.feitas} de ${estado.tarefas} tarefas` : undefined}>{noAr ? (conferindoAgora ? `Conferindo ${nConsertos} no sistema no ar` : `Falta conferir ${nConsertos}`) : estado?.etapa ? `Etapa M${estado.etapa.n} de ${estado.etapas.length} · ${estado.etapa.nome}` : concluida ? 'Todas as etapas prontas' : ''}</span>
           {estado && estado.etapas.length > 0 && (

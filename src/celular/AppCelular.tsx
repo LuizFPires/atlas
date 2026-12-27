@@ -2,6 +2,7 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
+import { SucessoCelular } from './SucessoCelular'
 import type { Faltou } from '../app/ponte-ideia'
 import { linhaDecisao, nomeDoAssunto, recomendadaDe, respondida, respostaDe, type Resposta } from '../app/decisoes'
 import { PerguntaCidade } from '../app/PerguntaCidade'
@@ -886,6 +887,8 @@ function ObraTela({ abasLembradas, atividade = null, vistoEm = null, esperando =
         {pausada && <button type="button" className="cel-botao" disabled={indo || !obra} onClick={() => agir(onContinuar)}>Continuar a obra</button>}
         {/* Luiz (22/12/2026, "um problema, um botão"): um aviso por vez, o mais urgente primeiro. */}
         <FilaAvisos avisos={avisosDaObra} />
+        {/* Agente de sucesso (27/12/2026): com um aviso urgente aberto, ele espera; nunca dois destaques. */}
+        {momento?.sucesso && pedir && !comAviso && !pausada && <SucessoCelular s={momento.sucesso} ligado={ligado} pedir={pedir} onIr={setAba} onAjuda={() => setFolha('falar')} abrirSistema={momento.noar?.endereco ?? null} />}
         {!precisaAgir(momento) && obra && (obra.estado === 'aguardando_aprovacao' || /Precisa de você/.test(obra.ultima_noticia)) && (
           <AvisoNotebookAntigo obra={obra} ligado={ligado} pedir={pedir} />
         )}

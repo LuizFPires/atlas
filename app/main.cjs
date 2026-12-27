@@ -133,6 +133,7 @@ const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env
 // deste computador", embora a tela das contas mostrasse "Ligado" (Guilherme, 27/11/2026).
 app.whenReady().then(() => contasCli.recarregar())
 const { criarDiario } = require('./adaptadores/diario.cjs')
+const { criarObjetivo } = require('./adaptadores/objetivo.cjs')
 const diario = criarDiario() // M41: diário da obra (.atlas/diario.jsonl), escrito pela linha e pelo vigia
 /** Marco do Colocar no ar no diário da obra (vai ao servidor e ao celular pelo canal das travas). Nunca derruba a publicação. */
 const anotarEntrega = (pasta, tipo, texto) => { try { diario.registrar(require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta)), { tipo, texto }) } catch { /* sem diário */ } }
@@ -631,6 +632,10 @@ handle('atlas:fila:mudar', async (pasta, como) => {
 })
 
 // Painel da obra: andamento, pausa/continua, OK da etapa, modo, canteiro 3D (só 127.0.0.1) e versão de teste.
+const objetivos = criarObjetivo({ raiz: obras.raiz(), diario })
+handle('atlas:objetivo:ler', (pasta) => objetivos.ler(String(pasta)))
+handle('atlas:objetivo:gravar', (pasta, texto) => objetivos.gravar(String(pasta), String(texto ?? '')))
+handle('atlas:objetivo:provar', (pasta, funcionou) => objetivos.provar(String(pasta), funcionou === true))
 handle('atlas:painel:ler', (pasta) => painel.ler(String(pasta)))
 handle('atlas:painel:atividade', (pasta) => painel.atividade(String(pasta)))
 handle('atlas:painel:pausar', (pasta) => painel.pausar(String(pasta)))
@@ -1292,7 +1297,7 @@ app.whenReady().then(async () => { try { dominio.retomar((await obras.listar()).
 setTimeout(() => { const v = () => cota.vigiar().catch(() => {}); v(); setInterval(v, 120_000).unref() }, 20_000).unref()
 setTimeout(() => { const v = () => vigia.rodada().catch(() => {}); v(); setInterval(v, 60_000).unref() }, 30_000).unref()
 // M96: batida de ponto da vez das obras rodando (a cada minuto); a que perdeu a vez para a nuvem é parada e volta pelo vigia.
-setInterval(() => { void vezDaObra.bater(construcao.linha.rodandoTodas(), (pasta) => construcao.linha.parar(pasta)).catch(() => {}) }, 60_000).unref()
+setInterval(() => { void vezDaObra.bater(construcao.linha.rodandoTodas(), (pasta) => construcao.linha.perdeuVez(pasta)).catch(() => {}) }, 60_000).unref()
 aoFimDaLinha = (_pasta, motivo) => { if (motivo === 'concluiu') setTimeout(() => { void vigia.rodada().catch(() => {}) }, 15_000).unref() }
 // Histórico da obra sempre em dia, com a tela aberta ou não (27/11/2026): a cada minuto o cronograma de cada obra anota a hora
 // em que cada etapa foi entregue. Antes, a hora só era anotada quando alguém abria a aba, e o Desempenho saía com números errados.

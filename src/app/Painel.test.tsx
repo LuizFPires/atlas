@@ -1,3 +1,4 @@
+import { criarObjetivoFixture } from './ponte-objetivo'
 import { textoHoras } from './Aprovar'
 import { criarArquivosFixture, type PonteArquivos } from './ponte-arquivos'
 import { criarMelhoriaFixture, type PonteMelhoria } from './ponte-melhoria'
@@ -789,6 +790,17 @@ test('no ar com conserto e ninguém trabalhando: o topo não diz "está conferin
   expect(screen.queryByText(/O Atlas está conferindo/)).toBeNull()
   expect(screen.getByText('Falta conferir 1 conserto. A equipe não está trabalhando nele agora: o Atlas religa sozinho (veja ao lado). Você já pode usar o sistema.')).toBeInTheDocument()
   expect(screen.queryByText(/^Conferindo 1 conserto/)).toBeNull()
+})
+
+// Agente de sucesso (Luiz, 27/12/2026, FIO): a faixa dizia "no ar e funcionando" com o sistema sem entender nenhuma mensagem.
+test('com o objetivo: 100% e no ar ainda é "Falta provar"; depois do teste do dono vira "Funcionando"', async () => {
+  const fx = criarPainelFixture({ agora }); fx.simular.concluirObra(); const usar = vi.fn()
+  render(<TemaProvider><Painel obra={obra} painel={fx} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPublicarAgora={vi.fn()} sistema={{ nome: 'x', abrir: usar }} objetivos={criarObjetivoFixture({ texto: 'O FIO anota sozinho' })} sondagemMs={0} /></TemaProvider>)
+  const topo = await screen.findByRole('region', { name: 'Próximo passo da obra' })
+  expect(within(topo).getByText('Falta a prova de verdade')).toBeInTheDocument(); expect(screen.getByText('Falta provar')).toBeInTheDocument(); expect(screen.queryByText(/está pronto e no ar/)).toBeNull()
+  await userEvent.click(within(topo).getByRole('button', { name: 'Abrir o sistema para testar' })); expect(usar).toHaveBeenCalled()
+  await userEvent.click(within(topo).getByRole('button', { name: 'Funcionou' }))
+  expect(await screen.findByText('Funcionando')).toBeInTheDocument(); expect(screen.queryByText('Falta provar')).toBeNull()
 })
 
 // Luiz, 09/12/2026 18h57 (FIO a 100% e já no ar, mas a faixa dizia "Falta só escolher onde o seu sistema vai morar").

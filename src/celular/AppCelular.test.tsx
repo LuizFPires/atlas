@@ -760,6 +760,23 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_aprovar', id: 'l-000000000c' } })
   })
 
+  test('agente de sucesso pelo celular: conta o objetivo, testa e responde; "não funcionou" chama o Claude', async () => {
+    const obj = { texto: '', provadoEm: null, mudouDepois: false, falhouEm: null, publicadoEm: '2026-12-27T06:57:00.000Z' }
+    const passos = [{ nome: 'Colocar no ar', feito: true, agora: false }, { nome: 'Testar de verdade', feito: false, agora: true }]
+    const montar = async (sucesso: unknown) => {
+      const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: { ...pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false } }), sucesso } as never } })
+      const tela = render(<AppCelular api={api} intervalo={20} />)
+      await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ })); await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+      return { api, tela, cartao: await screen.findByRole('region', { name: 'Próximo passo da obra' }) }
+    }
+    const a = await montar({ caminho: { modo: 'cartao', tom: 'voce', titulo: 'Quando você vai dizer “funcionou”?', texto: 'x', acao: 'objetivo', botao: 'É isso', passos }, objetivo: obj })
+    await userEvent.type(within(a.cartao).getByLabelText('O que o sistema precisa fazer'), 'anotar sozinho'); await userEvent.click(within(a.cartao).getByRole('button', { name: 'É isso' }))
+    expect(a.api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'objetivo', texto: 'anotar sozinho' } }); a.tela.unmount()
+    const b = await montar({ caminho: { modo: 'cartao', tom: 'voce', titulo: 'Falta a prova de verdade', texto: 'x', acao: 'testar', botao: 'Funcionou', passos }, objetivo: { ...obj, texto: 'anotar sozinho' } })
+    await userEvent.click(within(b.cartao).getByRole('button', { name: 'Não funcionou' }))
+    expect(b.api.pedidos.slice(-2).map((x) => [x.tipo, x.dados])).toEqual([['mudanca', { etapa: 'objetivo_prova', funcionou: false }], ['ajuda', { mensagem: expect.stringContaining('anotar sozinho') }]])
+  })
+
   test('serviço de fora pelo celular: vê o custo e escolhe configurar depois; servidor recebe só o id', async () => {
     const item = { id: 'l-000000000d', titulo: 'FIO com o Claude', texto: 'x', estado: 'servico' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0, servicos: [{ id: 'anthropic', nome: 'Anthropic (Claude)', curto: 'x', para: 'entender as mensagens', custo: { reais: 15, premissa: 'x' }, aParte: 'y', site: 'https://platform.claude.com', situacao: 'falta' as const }] }
       const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista: [item], semVer: true } }) } })

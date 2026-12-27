@@ -1166,6 +1166,12 @@ test('encerrar a linha muda: vira parada com erro (o vigia religa), nunca "pausa
   assert.match(m.linha().fala, /8 minutos sem responder/)
 })
 
+test('a nuvem ficou com a obra: a linha encerra sem "Você pausou a obra" e fica marcada para continuar sozinha', async () => {
+  const m = await obraMuda()
+  m.c.linha.perdeuVez('obra'); await new Promise((r) => setImmediate(r))
+  assert.equal(m.c.linha.rodando('obra'), false); assert.equal(m.linha().motivo, 'vez'); assert.equal(m.c.linha.esperandoVez('obra'), true)
+})
+
 test('fala longa: a pergunta e as opções chegam inteiras (o FIO recebia a opção cortada no meio)', async () => {
   const { opcoesDaFala } = require('./construcao.cjs')
   const m = await obraMuda()

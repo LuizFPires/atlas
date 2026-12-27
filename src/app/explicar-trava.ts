@@ -101,6 +101,7 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'escolha-de-novo': { houve: 'Você tinha marcado só algumas mudanças, e essa publicação parou.', fazer: 'Volte em Pedidos, confira o que está marcado e toque em Publicar.' },
   'escolha-primeira-vez': { houve: 'Este sistema ainda não foi publicado: a primeira vez leva tudo o que está pronto.', fazer: 'Marque todas e toque em Publicar.' },
   'descartar-conflito': { houve: 'Essa mudança se misturou com outras que vieram depois, então não dá para tirar sozinha. Nada foi mexido.', fazer: 'Peça em Pedir mudança o que você quer desfazer.' },
+  'objetivo-vazio': { houve: 'Ainda não há um objetivo escrito para esta obra.', fazer: 'Escreva numa frase o que o sistema precisa fazer e tente de novo.' },
   'sem-publicacao': { houve: 'Esta obra ainda não foi publicada.', fazer: 'Use "Colocar no ar" quando ela ficar pronta.' },
   'git-falhou': { houve: 'O Atlas não conseguiu mexer no histórico do código desta obra agora. Nada se perdeu.', fazer: 'Tente de novo em instantes. Se repetir, toque em Chamar o Claude.' },
   'sem-base': { houve: 'O Atlas não achou a versão principal do código desta obra.', fazer: 'Toque em Chamar o Claude.' },

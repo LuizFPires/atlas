@@ -23,7 +23,7 @@ const MAX_ARQUIVO = 1_000_000
 const MAX_TOTAL = 8_000_000
 const TRAVA_VELHA_MS = 10 * 60_000
 
-const ATLAS = ['roteiro.json', 'modo.json', 'linha.json', 'fundacao.json', 'capacidades.json', 'cronograma.json', 'estado.json', 'no-ar.json', 'publicar.json', 'seguir.json', 'pausa-publicar.json', 'desempenho.json', 'teste.json', 'diario.jsonl', 'consumo.jsonl']
+const ATLAS = ['roteiro.json', 'modo.json', 'linha.json', 'fundacao.json', 'capacidades.json', 'cronograma.json', 'estado.json', 'no-ar.json', 'objetivo.json', 'publicar.json', 'seguir.json', 'pausa-publicar.json', 'desempenho.json', 'teste.json', 'diario.jsonl', 'consumo.jsonl']
 const NOME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/
 
 /** O caminho (com /) está na lista do estado? */

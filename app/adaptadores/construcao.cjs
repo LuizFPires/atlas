@@ -486,6 +486,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     const T = {
       cota: ['parada', `Parou: a cota do seu plano do Claude acabou.${h ? ` Volta sozinha às ${h}.` : ' Volta sozinha quando a cota renovar.'}`],
       pausada: ['info', 'Você pausou a obra'],
+      vez: ['info', 'A nuvem do seu GitHub está com a obra. Quando ela entregar, a obra continua aqui sozinha.'],
       concluiu: ['info', 'Terminou um turno de trabalho'],
       'sem-avanco': ['parada', 'Parou sem conseguir avançar. O Atlas vai tentar de novo sozinho.'],
       erro: ['defeito', 'Parou com um erro. O Atlas vai tentar de novo sozinho.'],
@@ -624,7 +625,7 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       // Fechar o Atlas no meio do trabalho NÃO solta a vez: ela vence em 3 minutos e a nuvem do GitHub assume a obra.
       if (vez && !linhas.has(pasta) && !encerrando) { try { Promise.resolve(vez.soltar(pasta)).catch(() => {}) } catch { /* a vez vence sozinha */ } }
       // Sinal fraco de limite (erro rate_limit no meio) só conta se a linha acabou com falha; com sucesso foi só um tropeço que passou.
-      let motivo = reg.muda ? 'erro' : parado ? 'pausada' : cota || (cotaFraca && codigo !== 0) ? 'cota' : codigo === 0 ? 'concluiu' : codigo === null ? 'fechou' : 'erro'
+      let motivo = reg.muda ? 'erro' : reg.perdeuVez ? 'vez' : parado ? 'pausada' : cota || (cotaFraca && codigo !== 0) ? 'cota' : codigo === 0 ? 'concluiu' : codigo === null ? 'fechou' : 'erro'
       // "Concluiu" em poucos minutos com a obra por terminar não é fim: é a linha que não conseguiu trabalhar (o vigia insiste e avisa).
       if (motivo === 'concluiu' && agora().getTime() - Date.parse(reg.desde) < MIN_TRABALHO_MS) {
         let pctAgora = 0
@@ -801,6 +802,14 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
         if (!reg) return
         reg.muda = true
         reg.fala = `O Claude ficou ${min} minutos sem responder. O Atlas encerrou essa tentativa e recomeça de onde a obra parou.`
+        reg.parar()
+      },
+      /** A nuvem ficou com a obra (vez.cjs): encerra a linha sem dizer "você pausou", e o vigia religa quando ela entregar. */
+      perdeuVez(pasta) {
+        const reg = linhas.get(pasta)
+        if (!reg) return
+        reg.perdeuVez = true
+        try { gravarAtomico(caminhoSeguro(raiz, pasta, '.atlas', 'esperando-vez.json'), JSON.stringify({ desde: agora().toISOString() }) + '\n') } catch { /* sem marca: o Continuar religa */ }
         reg.parar()
       },
       recentes: (pasta) => (linhas.get(pasta)?.recentes ?? []).slice(),

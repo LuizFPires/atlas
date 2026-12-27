@@ -7,6 +7,8 @@
 //    um pedido que já está na fila ou rodando não roda de novo.
 //  - Toda falha vira resposta 'erro' com frase de leigo; a fila nunca trava.
 //  - Nada de caminho, código ou segredo sai daqui: o status leva só nome, etapa, % e uma frase.
+import { caminhoDaObra, type CaminhoObra } from './caminho-obra'
+import type { ObjetivoDaObra, PonteObjetivo } from './ponte-objetivo'
 import { noArParaCelular } from './noar-celular'
 import type { PonteNuvem } from './ponte-nuvem'
 import { MAX_DOC_CELULAR, montarNavegavel, telasDoCelular, type PontePrototipo, type TelaDesenhada } from './ponte-prototipo'
@@ -209,6 +211,7 @@ export interface MudancaCelular {
 }
 
 /** O que o celular recebe de uma obra para agir igual ao painel do notebook (Luiz, 28/11/2026). */
+export interface SucessoCelular { caminho: CaminhoObra; objetivo: ObjetivoDaObra }
 export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   /** A conversa com a Ajuda do Atlas feita pelo celular (as últimas mensagens). */
   ajuda: { de: Turno['de']; texto: string; passos?: string[]; pagina?: string; /** O Atlas pode corrigir isso na obra: o celular mostra "Pode corrigir". */ corrigir?: boolean; /** Pedido novo (design, função): "Ver a proposta". */ propor?: boolean }[]
@@ -226,6 +229,8 @@ export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   revisao?: EstadoRevisao | null
   /** Melhoria no login (07/12/2026): o pedido já escrito para trocar o link do e-mail por código. */
   melhoriaLogin?: { texto: string } | null
+  /** O próximo passo até o objetivo (agente de sucesso, 27/12/2026). */
+  sucesso?: SucessoCelular | null
   /** Luiz, 11/12/2026: a obra andando no celular (equipe agora, último sinal, andares com as tarefas, quanto falta). */
   viva?: VivaObra | null
 }
@@ -241,6 +246,8 @@ export interface MemoriaRemoto {
 }
 
 export interface PontesRemoto {
+  /** Agente de sucesso (27/12/2026). */
+  objetivo?: PonteObjetivo
   /** Perguntas que mudam a construção (14/12/2026): a mesma conferência da tela da ideia do computador. */
   ideia?: PonteIdeia
   obras: PonteObras
@@ -799,6 +806,12 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         return publicarStatus(true)
       }
       case 'mudanca': {
+        if (ped.dados.etapa === 'objetivo' || ped.dados.etapa === 'objetivo_prova') {
+          if (!p.objetivo) throw new ErroLeigo(ATUALIZE)
+          const { pasta } = await ligadaOuPasta(ped.obra_id)
+          try { await (ped.dados.etapa === 'objetivo' ? p.objetivo.gravar(pasta, String(ped.dados.texto ?? '')) : p.objetivo.provar(pasta, ped.dados.funcionou === true)) } catch (e) { throw new ErroLeigo(textoDaTrava(e, 'Não consegui guardar.')) }
+          return publicarStatus(true)
+        }
         if (!p.posobra) throw new ErroLeigo(ATUALIZE)
         const o = await ligadaOuPasta(ped.obra_id)
         const etapa = ped.dados.etapa
@@ -1053,6 +1066,14 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const noar = await noArDaObra(pasta, nome, pronta).catch(() => null)
     if (noar) x.noar = noar
     if ((pronta || noar) && p.posobra) x.mudanca = await mudancaDaObra(id, pasta).catch(() => null)
+    if (p.objetivo && noar && m.nivel !== 'precisa' && m.nivel !== 'defeito') {
+      const objetivo = await p.objetivo.ler(pasta).catch(() => null)
+      if (objetivo) {
+        const pedidos = p.posobra ? await p.posobra.historico(pasta).catch(() => []) : []
+        const prontas = p.posobra?.listaPedidos ? (await p.posobra.listaPedidos(pasta).catch(() => [])).filter((q) => q.estado === 'pronto') : []
+        x.sucesso = { objetivo, caminho: caminhoDaObra({ estado: e, sit: m.nivel === 'pausada' ? 'pausada' : pronta ? 'concluida' : 'andando', momento: m, noAr: !!objetivo.publicadoEm, pedidos, prontas, objetivo }) }
+      }
+    }
     if (p.melhoria) {
       const ml = await p.melhoria.login(pasta).catch(() => null)
       if (ml?.mostrar && ml.texto) x.melhoriaLogin = { texto: ml.texto.slice(0, 600) }

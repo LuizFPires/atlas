@@ -1,5 +1,6 @@
 // Ponte entre o front (React) e o app desktop (Electron). O front só conhece esta interface:
 // a API do Electron fica atrás dela, então o CI (ubuntu) testa tudo sem empacotar nada.
+import type { PonteObjetivo } from './ponte-objetivo'
 import type { PonteMelhoria } from './ponte-melhoria'
 import type { PonteNuvem } from './ponte-nuvem'
 import type { PonteTestar } from './ponte-testar'
@@ -100,6 +101,8 @@ export interface PonteDesktop {
   nuvem?: PonteNuvem
   cota?: PonteCota
   ocorrencias?: PonteOcorrencias
+  /** Agente de sucesso (27/12/2026): o objetivo da obra e a prova de que ele foi cumprido. */
+  objetivo?: PonteObjetivo
   celular?: PonteCelular
   importar?: PonteImportar
   /** "Já tenho um sistema" (29/11/2026): traz um sistema feito fora do Atlas (sistema-existente.cjs). */
