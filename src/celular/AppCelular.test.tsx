@@ -651,6 +651,29 @@ describe('tudo pelo celular', () => {
     expect(esp).toHaveTextContent('Esperando o notebook ligar')
   })
 
+  // Luiz (27/12/2026 11h39, prints): "Com o Atlas 1 pedido" sem nenhum embaixo, e o texto longo cortado sem aviso.
+  test('pedido longo esperando o notebook: fica embaixo de "Com o Atlas", com "Ver tudo" para ler inteiro', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
+    const api = criarApiCelularFixture({ ligado: false, notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [] } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = screen.getByRole('region', { name: 'Mudanças' })
+    await userEvent.click(within(mud).getByRole('button', { name: /Pedir mudança/ }))
+    const pedir = screen.getByRole('dialog', { name: 'Pedir mudança' })
+    fireEvent.change(within(pedir).getByLabelText('O que você quer mudar'), { target: { value: `${'Filtros soltos na aba Custos. '.repeat(12)}Fim do pedido.` } })
+    await userEvent.click(within(pedir).getByRole('button', { name: 'Mandar o pedido' }))
+    const esp = await screen.findByRole('group', { name: 'Pedido esperando o notebook' }, { timeout: 2000 })
+    const titulo = within(mud).getByRole('heading', { name: 'Com o Atlas 1 pedido' })
+    expect(titulo.compareDocumentPosition(esp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(esp).not.toHaveTextContent('Fim do pedido.')
+    expect(esp).toHaveTextContent('…')
+    await userEvent.click(within(esp).getByRole('button', { name: 'Ver tudo' }))
+    expect(esp).toHaveTextContent('Fim do pedido.')
+    expect(within(esp).getByRole('button', { name: 'Ver menos' })).toBeInTheDocument()
+  })
+
   // Luiz (09/12/2026, pedido do Rafael que se perdeu): no celular, o pedido guardado aparece com "Continuar" e "Descartar".
   test('pedido guardado no celular: aparece em Mudanças com Continuar de onde parou e Descartar', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }

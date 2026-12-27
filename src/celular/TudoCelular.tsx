@@ -463,6 +463,19 @@ const SetaVoltar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="n
  */
 const ROTULO_LISTA: Record<EstadoItemLista, string> = { fila: 'Na fila', desenhando: 'Desenhando', pronto: 'Pronto para você ver', aprovado: 'Aprovado', bloqueado: 'O Atlas não faz este', erro: 'Não deu para desenhar', servico: 'Precisa de um serviço de fora' }
 
+const CORTE_PEDIDO = 160
+/** O texto do pedido: curto aparece inteiro; longo mostra o começo com "…" e "Ver tudo" (Luiz, 27/12/2026). */
+function TextoDoPedido({ texto = '' }: { texto?: string }) {
+  const [tudo, setTudo] = useState(false)
+  const longo = texto.length > CORTE_PEDIDO + 40
+  return (
+    <>
+      <b>“{longo && !tudo ? `${texto.slice(0, CORTE_PEDIDO).replace(/\s+\S*$/, '')}…` : texto}”</b>
+      {longo && <button type="button" className="cel-mud__vertudo" aria-expanded={tudo} onClick={() => setTudo((v) => !v)}>{tudo ? 'Ver menos' : 'Ver tudo'}</button>}
+    </>
+  )
+}
+
 export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false, notebook, subirArquivo }: { /** Arquivo junto do pedido (Luiz, 25/12/2026): sobe trancado para o notebook. */ notebook?: NotebookCelular | null; subirArquivo?: (c: Cifra) => Promise<string>; /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState(false)
@@ -719,13 +732,6 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
         )}
         {jaAutorizado && <p role="status" className="cel-sub cel-momento__nota">Autorizado: o notebook começa em até 20 segundos. Você não precisa tocar de novo.</p>}
       </>}
-      {esperando.map((e) => (
-        <div key={e.id} className="cel-mud__guardado" role="group" aria-label="Pedido esperando o notebook">
-          <span className="cel-rotulo">{ligado ? 'O notebook está lendo' : 'Esperando o notebook ligar'}{horaBrasilia(e.criado_em) ? ` · ${horaBrasilia(e.criado_em)}` : ''}</span>
-          <b>“{e.texto}”</b>
-          <span className="cel-sub">{ligado ? 'Já já o Atlas mostra aqui o que entendeu.' : 'O pedido está guardado. Quando o notebook ligar, o Atlas lê e mostra aqui o que entendeu. Nada se perde.'}</span>
-        </div>
-      ))}
       {!pl && mudanca?.guardado && (
         <div className="cel-mud__guardado" role="group" aria-label="Pedido guardado">
           <span className="cel-rotulo">Pedido guardado{horaBrasilia(mudanca.guardado.criadoEm) ? ` · ${horaBrasilia(mudanca.guardado.criadoEm)}` : ''}</span>
@@ -771,6 +777,13 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
       {aprovadosLista > 0 && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'lista_implementar' }, 'Combinado: os aprovados foram para a obra. O Atlas avisa quando ficarem prontos.')}>{aprovadosLista === 1 ? 'Implementar 1 aprovado' : `Implementar ${aprovadosLista} aprovados`}</button>}
       <h2 className="cel-mud__lado">Com o Atlas <span>{comAtlas === 0 ? 'nada agora' : comAtlas === 1 ? '1 pedido' : `${comAtlas} pedidos`}</span></h2>
       {!ligado && listaAtlas.length > 0 && <span className="cel-sub" role="status">O notebook está desligado: quem desenha e constrói é ele. Os pedidos continuam sozinhos quando ele ligar com o Atlas aberto.</span>}
+      {esperando.map((e) => (
+        <div key={e.id} className="cel-mud__guardado" role="group" aria-label="Pedido esperando o notebook">
+          <span className="cel-rotulo">{ligado ? 'O notebook está lendo' : 'Esperando o notebook ligar'}{horaBrasilia(e.criado_em) ? ` · ${horaBrasilia(e.criado_em)}` : ''}</span>
+          <TextoDoPedido texto={e.texto} />
+          <span className="cel-sub">{ligado ? 'Já já o Atlas mostra aqui o que entendeu.' : 'O pedido está guardado. Quando o notebook ligar, o Atlas lê e mostra aqui o que entendeu. Nada se perde.'}</span>
+        </div>
+      ))}
       {fazendo.length > 0 && (
         <div role="group" aria-label={`Fazendo agora · ${fazendo.length}`} className="cel-mud__grupo">
           {fazendo.map((p) => (

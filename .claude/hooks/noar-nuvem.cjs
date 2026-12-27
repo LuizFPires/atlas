@@ -10764,6 +10764,28 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				return false;
 			}
 		}
+		/** Luiz (27/12/2026): o servidor do sistema precisa saber o próprio endereço para montar links (WhatsApp, e-mail). O Atlas grava
+		*  sozinho em toda publicação, com o domínio próprio do cliente quando houver. Não é segredo; ninguém digita nada. */
+		async function gravarEndereco(pasta, e, endereco) {
+			const ref = lerRegistro(pasta).ref;
+			if (!ref || !/^https:\/\/[a-z0-9.-]+$/i.test(String(endereco))) return;
+			try {
+				const token = await cofre.ler(CHAVE_SUPABASE);
+				if (!token) throw new Error("sem-token");
+				let valor = endereco;
+				try {
+					const c = await apiSupabase("GET", `/v1/projects/${ref}/config/auth`, null, token);
+					const proprio = c && typeof c.site_url === "string" ? c.site_url.trim().replace(/\/+$/, "") : "";
+					if (/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(proprio)) valor = proprio;
+				} catch {}
+				await apiSupabase("POST", `/v1/projects/${ref}/secrets`, [{
+					name: "ENDERECO_DO_SISTEMA",
+					value: valor
+				}], token);
+			} catch {
+				if (fs.existsSync(path.join(cwdDe(pasta), "supabase", "functions"))) e.avisos.push("Não consegui guardar o endereço do sistema no seu banco. O sistema está no ar, mas links mandados por mensagem podem não abrir. Publique de novo mais tarde.");
+			}
+		}
 		/** Resend (28/11/2026): o envio de e-mail do login do sistema passa a sair pelo Resend do cliente, do domínio dele. A senha
 		*  (chave só de envio) vai direto para o Supabase; no registro fica só o domínio. */
 		async function ligarEmailNoBanco(pasta, ref, token, cfg, nome) {
@@ -11969,6 +11991,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					} catch {}
 				}
 				marca("teste", "feito");
+				await gravarEndereco(pasta, e, endereco);
 				marca("acesso", "agora");
 				let acesso = "atencao";
 				try {
