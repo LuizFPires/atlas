@@ -257,6 +257,15 @@ async function vistoriaComContas(endereco, passos, { celular, navegador, contas,
     await cdp.mandar('Runtime.evaluate', { expression: AJUDANTES })
   }
   const avaliar = async (expr) => (await cdp.mandar('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result.value
+  // Como uma pessoa, espera o campo ou o botão aparecer (até 10 s): tela que carrega devagar não é defeito (FIO, 27/12/2026).
+  const tentar = async (expr) => {
+    const ate = Date.now() + 10_000
+    for (;;) {
+      if (await avaliar(expr)) return true
+      if (Date.now() >= ate) return false
+      await esperar(400); await avaliar(AJUDANTES)
+    }
+  }
   const tirar = async (nome) => {
     const r = await cdp.mandar('Page.captureScreenshot', { format: 'png' })
     const arq = `tela-${String(nome).replace(/[^a-z0-9-]/gi, '-').slice(0, 40)}.png`
@@ -277,7 +286,7 @@ async function vistoriaComContas(endereco, passos, { celular, navegador, contas,
         if (enderecoValido(alvo)) await carregar(alvo); else ok = false
       }
       else if (p.clicar && p.seguro !== true && passoPerigoso(p.clicar)) { desc = `PAREI antes de clicar em "${p.clicar}"`; ok = false; parou = true }
-      else if (p.clicar) { desc = `clicar em "${p.clicar}"`; ok = await avaliar(`window.__atlasClicar(${JSON.stringify(String(p.clicar))})`) }
+      else if (p.clicar) { desc = `clicar em "${p.clicar}"`; ok = await tentar(`window.__atlasClicar(${JSON.stringify(String(p.clicar))})`) }
       else if (p.escrever) {
         const campo = String(p.escrever.campo)
         let texto = p.escrever.texto ?? ''
@@ -287,7 +296,7 @@ async function vistoriaComContas(endereco, passos, { celular, navegador, contas,
           desc = p.escrever.senhaDa != null ? `escrever a senha da conta de teste "${papel}" em "${campo}"` : `escrever o e-mail da conta de teste "${papel}" (${c ? c.email : 'não criada'}) em "${campo}"`
           texto = c ? (p.escrever.senhaDa != null ? c.senha : c.email) : null
         } else desc = `escrever em "${campo}"`
-        ok = texto === null ? false : await avaliar(`window.__atlasEscrever(${JSON.stringify(campo)}, ${JSON.stringify(String(texto))})`)
+        ok = texto === null ? false : await tentar(`window.__atlasEscrever(${JSON.stringify(campo)}, ${JSON.stringify(String(texto))})`)
       }
       else if (p.esperar) { desc = `esperar ${Math.min(Number(p.esperar) || 0, 15000)} ms`; await esperar(Math.min(Number(p.esperar) || 0, 15000)) }
       else if (p.print) { desc = `print "${p.print}"`; await tirar(p.print) }

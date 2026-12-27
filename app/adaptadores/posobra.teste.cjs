@@ -639,7 +639,7 @@ test('ver como ficou: o print que o fiscal tirou do sistema no computador, entre
 
 // Proposta 3 (Luiz, 04/12/2026): a mudança não aparece como "pronta" sem dizer se o Atlas CONFERIU de verdade. A prova é o
 // relatório do fiscal no sistema rodando neste computador, entre o pedido e o pronto.
-test('prova da mudança: sem relatório do fiscal = sem-prova; relatório limpo = vista; passo que falhou ou erro na página = com-erro', async () => {
+test('prova da mudança: sem relatório do fiscal = sem-prova; relatório limpo = vista; erro na página = com-erro; passo que o testador não conseguiu = abriu (sem prova)', async () => {
   const { p, raiz, terminar } = montar()
   await p.executar('obra', PEDIDO, PLANO)
   const aoVivo = (hora, rel) => {
@@ -654,7 +654,7 @@ test('prova da mudança: sem relatório do fiscal = sem-prova; relatório limpo 
   aoVivo('2026-11-12T10-30-00-000Z', { passos: [{ passo: 1, desc: 'clicar em Agenda', ok: true }] })
   assert.equal((await p.historico('obra'))[0].prova, 'vista')
   aoVivo('2026-11-12T10-40-00-000Z', { passos: [{ passo: 1, desc: 'clicar em Salvar', ok: false }] })
-  assert.equal((await p.historico('obra'))[0].prova, 'com-erro', 'vale a última conferência')
+  assert.equal((await p.historico('obra'))[0].prova, 'abriu', 'vale a última conferência; a página não mostrou erro nenhum (FIO, 27/12/2026)')
   aoVivo('2026-11-12T10-50-00-000Z', { errosNaPagina: ['TypeError: x is undefined'] })
   assert.equal((await p.historico('obra'))[0].prova, 'com-erro')
   aoVivo('2026-11-12T10-55-00-000Z', { passos: [{ passo: 1, desc: 'ok', ok: true }] })

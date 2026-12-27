@@ -91,7 +91,7 @@ export function JeitosCelular({ nome, jeitos, ligado, onVoltar, pedir }: Props) 
           <div className="cel-cartao" style={{ gap: 8 }}>
             <div className="cel-campo">
               <label htmlFor="cel-ajuste" className="cel-rotulo">O que você quer mudar</label>
-              <textarea id="cel-ajuste" style={{ height: 120 }} maxLength={600} value={ajuste} onChange={(e) => setAjuste(e.target.value)} />
+              <textarea id="cel-ajuste" style={{ minHeight: 120 }} maxLength={600} value={ajuste} onChange={(e) => setAjuste(e.target.value)} />
             </div>
             <button type="button" className={`cel-mic cel-mic--p${voz.gravando ? ' cel-mic--grava' : ''}`} aria-pressed={voz.gravando} aria-label={voz.gravando ? 'Parar de gravar' : 'Falar o ajuste'} disabled={!voz.suportado} onClick={voz.alternar}><Icone nome="microfone" /></button>
             <button type="button" className="cel-botao" disabled={!ajuste.trim() || enviando} onClick={() => void mandar(true)}>{enviando ? 'Mandando…' : 'Mandar o ajuste'}</button>

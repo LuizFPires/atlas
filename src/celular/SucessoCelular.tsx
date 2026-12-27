@@ -42,7 +42,7 @@ export function SucessoCelular({ s, ligado, pedir, onIr, onAjuda, abrirSistema }
       <span className="cel-momento__txt">{abrir ? 'Use o sistema no ar e faça o que está no seu objetivo.' : c.texto}</span>
       {c.acao === 'objetivo' && <>
         <div className="cel-campo"><label htmlFor={id} className="cel-rotulo">O que o sistema precisa fazer</label>
-          <textarea id={id} maxLength={300} style={{ height: 110 }} value={texto} onChange={(e) => setTexto(e.target.value)} /></div>
+          <textarea id={id} maxLength={300} style={{ minHeight: 110 }} value={texto} onChange={(e) => setTexto(e.target.value)} /></div>
         {voz.suportado && <Microfone gravando={voz.gravando} onAlternar={voz.alternar} />}
         <button type="button" className="cel-botao" disabled={indo || texto.trim().length < 3} onClick={() => void mandar('mudanca', { etapa: 'objetivo', texto: texto.trim() }, 'Guardado.')}>É isso</button>
       </>}

@@ -59,6 +59,19 @@ test('passo que não acha o botão diz qual foi, sem travar', { skip: !acharNave
   assert.match(r.out, /Ver detalhes.*NÃO ACHEI/)
 })
 
+// Luiz (27/12/2026 09h03, FIO): a tela de entrada carregou devagar, o testador procurou o campo uma vez só e desistiu, e o Atlas disse
+// "Mostrou erro" de uma tela perfeita. Como uma pessoa faria, ele espera o campo e o botão aparecerem.
+test('tela que demora a mostrar o campo e o botão: espera aparecer em vez de desistir', { skip: !acharNavegador() && 'sem Edge/Chrome neste computador' }, async () => {
+  const s = http.createServer((_q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(`<!doctype html><title>x</title><div id="a">Carregando</div><script>setTimeout(() => { document.getElementById('a').innerHTML = '<label>E-mail <input name="email"></label>' }, 4000); setTimeout(() => { document.getElementById('a').insertAdjacentHTML('beforeend', '<button onclick="document.title=1">Entrar</button>') }, 8000)</script>`) })
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok))
+  try {
+    const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-'))
+    const r = await rodar([`http://127.0.0.1:${s.address().port}/`, '--passos-json', JSON.stringify([{ escrever: { campo: 'E-mail', texto: 'a@b.c' } }, { clicar: 'Entrar' }])], obra)
+    const rel = JSON.parse(fs.readFileSync(path.join(obra, r.out.match(/Relatório: (\S+)/)[1], 'relatorio.json'), 'utf8'))
+    assert.deepEqual(rel.passos.map((x) => x.ok), [true, true])
+  } finally { s.closeAllConnections?.(); s.close() }
+})
+
 test('sem endereço válido, explica e não abre nada', async () => {
   const obra = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-aovivo-'))
   const r = await rodar(['file:///etc/passwd'], obra)

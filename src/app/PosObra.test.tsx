@@ -797,7 +797,7 @@ test('Construir sem ver as telas: o pedido reaparece na hora em "Com o Atlas", n
   render(<TemaProvider><PosObra obra={obra} posobra={p} licenca={criarLicencaFixture()} arquivos={criarArquivosFixture()} /></TemaProvider>)
   const lado = await screen.findByRole('region', { name: 'Com o Atlas' })
   await userEvent.click(await screen.findByRole('button', { name: new RegExp(it.titulo) }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Construir sem ver as telas' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Construir' }))
   // O cartão do desenho dá lugar ao da fila: espera os dois textos juntos (o elemento achado no meio da troca sai da tela).
   await waitFor(() => { expect(within(lado).getByText(/Trocar a cor do botão/)).toBeInTheDocument(); expect(within(lado).getByText(/na fila/i)).toBeInTheDocument() })
 })
@@ -832,4 +832,20 @@ test('o que espera o dono aparece em "Com você" mesmo com a obra trabalhando em
   await user.click(within(cartao).getByRole('button', { name: 'Já fiz e funcionou' }))
   expect(resolver).toHaveBeenCalledWith(9)
   await waitFor(() => expect(within(voce).queryByRole('article', { name: 'O Atlas espera você' })).toBeNull())
+})
+
+// Luiz (27/12/2026 09h29, print): "Construir" e "Ver e aprovar tela por tela" juntos, embaixo do texto do que o Atlas entendeu.
+test('desenho pronto: "Construir" e "Ver e aprovar tela por tela" ficam na mesma linha, depois do que o Atlas entendeu, em passos', async () => {
+  const p = criarPosObraFixture()
+  const it = await p.adicionarPedido!('obra', { tipo: 'mudar', texto: 'Trocar a cor do botão', prints: [] })
+  const lista = p.listaPedidos!; const ver = p.verPedido!
+  p.listaPedidos = async (x) => (await lista(x)).map((i) => ({ ...i, estado: 'pronto' as const }))
+  p.verPedido = async (x, id) => ({ ...(await ver(x, id)), estado: 'pronto' as const, entendi: 'Você quer o botão verde.', passos: ['Trocar a cor', 'Conferir no celular e no computador do cli'], previa: { versao: 1, telas: [{ id: 't1', nome: 'Entrada', aparelho: 'celular', antes: null, depois: '<p>x</p>' }] } as never })
+  render(<TemaProvider><PosObra obra={obra} posobra={p} licenca={criarLicencaFixture()} arquivos={criarArquivosFixture()} /></TemaProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(it.titulo) }))
+  const construir = await screen.findByRole('button', { name: 'Construir' }); const verTelas = screen.getByRole('button', { name: 'Ver e aprovar tela por tela' })
+  expect(construir.parentElement).toBe(verTelas.parentElement)
+  expect(screen.getByText('Você quer o botão verde.').compareDocumentPosition(construir) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  const passos = within(screen.getByRole('list', { name: 'O que o Atlas vai fazer' })).getAllByRole('listitem')
+  expect(passos.map((x) => x.textContent)).toEqual(['Trocar a cor', 'Conferir no celular e no computador do cli'])
 })

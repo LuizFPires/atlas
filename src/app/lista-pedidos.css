@@ -21,6 +21,7 @@
 .at-lp__barra i { display: block; height: 100%; background: var(--lime); transition: width .6s; }
 .at-lp__det { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
 .at-lp__pediu { margin: 0; font-size: 14px; color: var(--mute); line-height: 1.5; }
+.at-lp__passos { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5; color: var(--mute); }
 .at-lp__aviso { margin: 0; font-size: 14px; color: var(--text); }
 .at-lp__acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .at-lp__ok, .at-lp__impl { min-height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--lime); color: var(--on-lime); font: 600 15px var(--font-text); cursor: pointer; }

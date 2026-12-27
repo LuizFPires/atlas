@@ -13877,6 +13877,10 @@ var init_explicar_trava = __esmMin((() => {
 			houve: "Essa mudança se misturou com outras que vieram depois, então não dá para tirar sozinha. Nada foi mexido.",
 			fazer: "Peça em Pedir mudança o que você quer desfazer."
 		},
+		"objetivo-vazio": {
+			houve: "Ainda não há um objetivo escrito para esta obra.",
+			fazer: "Escreva numa frase o que o sistema precisa fazer e tente de novo."
+		},
 		"sem-publicacao": {
 			houve: "Esta obra ainda não foi publicada.",
 			fazer: "Use \"Colocar no ar\" quando ela ficar pronta."

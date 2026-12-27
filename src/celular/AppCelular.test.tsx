@@ -739,10 +739,10 @@ describe('tudo pelo celular', () => {
       return { api, tela }
     }
     const antigo = await montar(false)
-    expect(screen.queryByRole('button', { name: 'Construir sem ver as telas' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Construir' })).toBeNull()
     antigo.tela.unmount()
     const { api } = await montar(true)
-    await userEvent.click(screen.getByRole('button', { name: 'Construir sem ver as telas' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Construir' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_construir', id: 'l-000000000b' } })
     expect(await screen.findByText('Indo para a obra')).toBeInTheDocument()
   })

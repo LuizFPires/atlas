@@ -122,6 +122,6 @@
 /* Protótipo B aprovado (Luiz, 25/12/2026 10h16): pedir mudança em cima, quadro com 3 colunas embaixo (cada pedido uma vez). */
 .at-pos { grid-template-columns: minmax(0, 1fr); }
 .at-pos__col { max-width: none; }
-.at-pos__card textarea#pedido { min-height: 0; height: 64px; }
+.at-pos__card textarea#pedido { min-height: 64px; }
 .at-pos__card { padding: 16px 18px; gap: 10px; }
 .at-pos__fora summary { cursor: pointer; color: var(--mute); font-size: 14px; padding: 6px 2px; }
