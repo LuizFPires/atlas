@@ -821,7 +821,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
                 {cancelando.includes(p.id) && <small className="cel-mud__travou" role="status">{ligado ? 'Cancelando… some daqui em alguns segundos.' : 'Cancelamento pedido. Acontece quando o notebook ligar.'}</small>}
                 {p.fila === 'agora' && typeof p.pct === 'number'
                   ? <><div className={`cel-mud__barra${paradaPorVoce || p.andamento === 'publicando' ? ' cel-mud__barra--parada' : ''}`} aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>{p.andamento === 'publicando' ? `Pausado enquanto publica · ${p.pct}%` : paradaPorVoce ? `Parada · ${p.pct}% · espera você na aba Obra` : `${p.etapa === 'testando' ? 'Testando agora' : 'Construindo agora'} · ${p.pct}%${p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}`}</small></>
-                  : p.andamento === 'teste' || p.andamento === 'publicar' || p.andamento === 'publicando' ? null : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: ${!ligado ? 'começa quando o notebook ligar' : `começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}`}` : paradaPorVoce ? 'Parada · espera você na aba Obra' : 'Sendo feita agora'}</small>}
+                  : p.andamento === 'teste' || p.andamento === 'publicar' || p.andamento === 'publicando' ? null : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: ${!ligado ? 'começa quando o notebook ligar' : `começa sozinha${publicando && !fazendo.some((q) => q.fila === 'agora') ? ' quando a publicação terminar' : p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}`}` : paradaPorVoce ? 'Parada · espera você na aba Obra' : 'Sendo feita agora'}</small>}
                 {p.andamento && !(paradaPorVoce && p.fila === 'agora') && <small className={p.andamento === 'publicando' ? undefined : 'cel-mud__travou'}>{TEXTO_ANDAMENTO[p.andamento]}</small>}
                 {p.andamento === 'publicar' && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, 'Pedido enviado: o Atlas publica o que está pronto.')}>Publicar agora</button>}
                 {repetido(p) && <small className="cel-mud__travou">Repetido: é igual a outro pedido da lista. Pode cancelar este.</small>}
@@ -877,11 +877,14 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
         )}
       </>}
       {abaAtual === 'noar' && noAr.length > 0 && <ul className="cel-mud__lista" aria-label="Já no ar">{noAr.map((p) => linha(p, 'No ar'))}</ul>}
-      <button type="button" className="cel-mud__pedir" onClick={() => setPedindo(true)}>
-        <span className="cel-mud__pedir-mic" aria-hidden="true"><Icone nome="microfone" tamanho={28} /></span>
-        <span className="cel-mud__item-txt"><b>Pedir mudança</b><small>Fale ou escreva o que quer mudar</small></span>
-        <Seta />
-      </button>
+      {/* Sempre embaixo, em qualquer aba (Luiz, 27/12/2026 17h22). */}
+      <div className="cel-mud__rodape">
+        <button type="button" className="cel-mud__pedir" onClick={() => setPedindo(true)}>
+          <span className="cel-mud__pedir-mic" aria-hidden="true"><Icone nome="microfone" tamanho={28} /></span>
+          <span className="cel-mud__item-txt"><b>Pedir mudança</b><small>Fale ou escreva o que quer mudar</small></span>
+          <Seta />
+        </button>
+      </div>
       {sel && (
         <div className="cel-mud__tela" role="dialog" aria-modal="true" aria-labelledby={idTit}>
           <header className="cel-mud__topo">

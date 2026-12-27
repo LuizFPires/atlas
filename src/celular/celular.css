@@ -671,13 +671,14 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud__aba b { font-size: 22px; font-weight: 700; line-height: 1.1; }
 .cel-mud__aba[aria-pressed='true'] { border-bottom-color: var(--lime); color: var(--text); }
 .cel-mud__aba--vez b { color: var(--aviso); }
-.cel-mud--abas { display: flex; flex-direction: column; }
+.cel-mud--abas { display: flex; flex-direction: column; flex: 1 0 auto; }
+.cel-mud__rodape { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 2; margin-top: auto; padding: 10px 0 26px; background: var(--card); } .cel-mud__rodape .cel-mud__pedir { width: 100%; }
 .cel-mud--abas .cel-mud__prontas { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .cel-mud--abas .cel-mud__prontas > span:first-child { color: var(--mute); font-size: 15px; }
 .cel-mud--abas .cel-mud__marca { margin: 8px 6px 8px 0; border-radius: 8px; }
 .cel-mud--abas .cel-mud__pedir { min-height: 64px; padding: 10px 14px; }
 .cel-mud--abas .cel-mud__pedir-mic { width: 42px; height: 42px; }
-.cel-mud__publicar { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 10px 0 30px; background: var(--card); }
+.cel-mud__publicar { position: sticky; bottom: calc(172px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 10px 0 4px; background: var(--card); }
 
 /* Tela "Seu notebook" (27/12/2026). */
 .cel-nb { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--cardB); }

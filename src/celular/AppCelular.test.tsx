@@ -781,6 +781,19 @@ describe('tudo pelo celular', () => {
     expect(within(mud).queryByText(/da fila/)).toBeNull()
   })
 
+  // Luiz (27/12/2026 17h21, print): aprovou outro pedido durante a publicação e ele dizia "quando a anterior terminar", sem anterior nenhuma.
+  test('publicando, sem nada em obra: o próximo da fila diz que começa quando a publicação terminar', async () => {
+    const noar = { ...noarParado, fase: 'rodando' as const, nome: 'orcamentos' }
+    const pedidos = [{ id: 'p2', nome: 'Conserto', status: 'em-andamento' as const, fila: 'fila' as const, posicao: 1, podeCancelar: true, podeDescartar: false }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    await irEtapa('Em obra')
+    expect(screen.getByText('1ª da fila: começa sozinha quando a publicação terminar')).toBeInTheDocument()
+  })
+
   test('tocou em Publicar: o botão dá lugar a "Começando a publicação" enquanto o notebook não começa', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: true }
     const pedidos = [{ id: 'p1', nome: 'Filtros', status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true, prova: 'vista' as const }]
