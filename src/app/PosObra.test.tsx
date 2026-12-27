@@ -798,8 +798,8 @@ test('Construir sem ver as telas: o pedido reaparece na hora em "Com o Atlas", n
   const lado = await screen.findByRole('region', { name: 'Com o Atlas' })
   await userEvent.click(await screen.findByRole('button', { name: new RegExp(it.titulo) }))
   await userEvent.click(await screen.findByRole('button', { name: 'Construir sem ver as telas' }))
-  expect(await within(lado).findByText(/Trocar a cor do botão/)).toBeInTheDocument()
-  expect(within(lado).getByText(/na fila/i)).toBeInTheDocument()
+  // O cartão do desenho dá lugar ao da fila: espera os dois textos juntos (o elemento achado no meio da troca sai da tela).
+  await waitFor(() => { expect(within(lado).getByText(/Trocar a cor do botão/)).toBeInTheDocument(); expect(within(lado).getByText(/na fila/i)).toBeInTheDocument() })
 })
 
 test('pronta esperando publicar: fica em "Com você" com o botão, e a que está sendo feita fica com o Atlas', async () => {
