@@ -8,6 +8,9 @@ import { criarChaveDoNotebook } from '../app/cifra-celular'
 
 /** Luiz (25/12/2026, opção A): dentro da obra, cada parte tem a sua aba na barra de baixo. */
 const irAba = async (nome: 'Obra' | 'Pedidos' | 'Usar' | 'Ajustes') => userEvent.click(within(await screen.findByRole('tablist', { name: 'Partes da obra' })).getByRole('tab', { name: new RegExp(`^${nome}`) }))
+/** As abas de Pedidos (Luiz, 27/12/2026 14h09): uma por etapa, com a quantidade em cima. */
+const abaPedidos = (nome: 'Aprovar' | 'Em obra' | 'Publicar' | 'No ar') => within(screen.getByRole('group', { name: 'Etapas dos pedidos' })).getByRole('button', { name: new RegExp(`^\\d+ ${nome}$`) })
+const irEtapa = (nome: 'Aprovar' | 'Em obra' | 'Publicar' | 'No ar') => userEvent.click(abaPedidos(nome))
 
 const relato = 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado.'
 
@@ -624,6 +627,7 @@ describe('tudo pelo celular', () => {
     await userEvent.click(within(pedir).getByRole('button', { name: 'Mandar o pedido' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'entender', texto: 'Mudar a cor do botão' } })
     expect(screen.queryByRole('dialog', { name: 'Pedir mudança' })).not.toBeInTheDocument()
+    await irEtapa('Publicar')
     await userEvent.click(within(mud).getByRole('button', { name: /Botão maior/ }))
     const det = screen.getByRole('dialog', { name: 'Botão maior' })
     await userEvent.click(within(det).getByRole('button', { name: 'Descartar' }))
@@ -669,7 +673,7 @@ describe('tudo pelo celular', () => {
   })
 
   // Luiz (27/12/2026 11h39, prints): "Com o Atlas 1 pedido" sem nenhum embaixo, e o texto longo cortado sem aviso.
-  test('pedido longo esperando o notebook: fica embaixo de "Com o Atlas", com "Ver tudo" para ler inteiro', async () => {
+  test('pedido longo esperando o notebook: fica na aba "Em obra", com "Ver tudo" para ler inteiro', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
     const api = criarApiCelularFixture({ ligado: false, notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [] } }) } })
     render(<AppCelular api={api} intervalo={20} />)
@@ -682,8 +686,8 @@ describe('tudo pelo celular', () => {
     fireEvent.change(within(pedir).getByLabelText('O que você quer mudar'), { target: { value: `${'Filtros soltos na aba Custos. '.repeat(12)}Fim do pedido.` } })
     await userEvent.click(within(pedir).getByRole('button', { name: 'Mandar o pedido' }))
     const esp = await screen.findByRole('group', { name: 'Pedido esperando o notebook' }, { timeout: 2000 })
-    const titulo = within(mud).getByRole('heading', { name: 'Com o Atlas 1 pedido' })
-    expect(titulo.compareDocumentPosition(esp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(abaPedidos('Em obra')).toHaveTextContent('1')
+    expect(abaPedidos('Em obra')).toHaveAttribute('aria-pressed', 'true')
     expect(esp).not.toHaveTextContent('Fim do pedido.')
     expect(esp).toHaveTextContent('…')
     await userEvent.click(within(esp).getByRole('button', { name: 'Ver tudo' }))
@@ -723,14 +727,16 @@ describe('tudo pelo celular', () => {
     // Dois lados (26/12/2026): o que espera a pessoa e o que está com o Atlas.
     const l = within(mud).getByRole('list', { name: 'Seus pedidos' })
     expect(within(l).getByText('Pronto para você ver')).toBeInTheDocument()
+    await irEtapa('Em obra')
     expect(within(within(mud).getByRole('list', { name: 'Pedidos sendo desenhados' })).getByText('Desenhando')).toBeInTheDocument()
-    await userEvent.click(within(l).getByRole('button', { name: /Logo no Entrar/ }))
+    await irEtapa('Aprovar')
+    await userEvent.click(within(within(mud).getByRole('list', { name: 'Seus pedidos' })).getByRole('button', { name: /Logo no Entrar/ }))
     // Aprovar tela por tela (26/12/2026): as telas vêm do computador e abrem sozinhas (ver TelasCelular.test.tsx).
     await userEvent.click(within(mud).getByRole('button', { name: 'Ver e aprovar tela por tela' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_ver', id: 'l-000000000a' } })
     expect(within(mud).getByText(/abrem aqui sozinhas/)).toBeInTheDocument()
     expect(within(mud).queryByRole('button', { name: 'Aprovar' })).toBeNull()
-    await userEvent.click(within(l).getByRole('button', { name: /Erro some/ }))
+    await userEvent.click(within(within(mud).getByRole('list', { name: 'Seus pedidos' })).getByRole('button', { name: /Erro some/ }))
     await userEvent.type(within(mud).getByLabelText('O que mudar no desenho'), 'logo menor')
     await userEvent.click(within(mud).getByRole('button', { name: 'Redesenhar' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_ajustar', id: 'l-000000000c', texto: 'logo menor' } })
@@ -897,6 +903,7 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'fazer' } })
     await userEvent.click(within(mud).getByRole('button', { name: 'Desistir' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'desistir' } })
+    await irEtapa('Publicar')
     await userEvent.click(within(mud).getByRole('button', { name: /Botão maior/ }))
     const det = screen.getByRole('dialog', { name: 'Botão maior' })
     await userEvent.click(within(det).getByRole('button', { name: 'Não ficou assim' }))
@@ -921,11 +928,16 @@ describe('tudo pelo celular', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
     await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
-    expect(within(mud).getByText('Publicar 2 mudanças')).toBeInTheDocument()
-    expect(within(mud).getByRole('heading', { name: 'Com você 1 coisa' })).toBeInTheDocument()
-    expect(within(mud).getByRole('heading', { name: 'Com o Atlas 1 pedido' })).toBeInTheDocument()
+    // Abre na etapa que espera ele, e cada etapa mostra só o que é dela.
+    expect(abaPedidos('Publicar')).toHaveAttribute('aria-pressed', 'true')
+    expect(['Aprovar', 'Em obra', 'Publicar', 'No ar'].map((n) => abaPedidos(n as 'Aprovar').textContent)).toEqual(['0 Aprovar', '1 Em obra', '2 Publicar', '1 No ar'])
+    expect(within(mud).queryByText('Preços automáticos do orçamento')).not.toBeInTheDocument()
+    await irEtapa('Aprovar')
+    expect(within(mud).getByText('Nada para aprovar agora.')).toBeInTheDocument()
+    await irEtapa('Publicar')
     await userEvent.click(within(mud).getByRole('button', { name: 'Testar as 2 agora' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'testar_prontas' } })
+    await irEtapa('Em obra')
     const fazendo = within(mud).getByRole('group', { name: 'Fazendo agora · 1' })
     expect(within(fazendo).getByText('Preços automáticos do orçamento')).toBeInTheDocument()
     expect(within(fazendo).getByText('Pela Ajuda')).toBeInTheDocument()
@@ -936,6 +948,7 @@ describe('tudo pelo celular', () => {
     // Luiz (26/12/2026 20h20): depois do toque o cartão ficava igual, com o botão, e parecia que não tinha cancelado.
     expect(await within(fazendo).findByText('Cancelando… some daqui em alguns segundos.')).toBeInTheDocument()
     expect(within(fazendo).queryByRole('button', { name: 'Cancelar' })).toBeNull()
+    await irEtapa('Publicar')
     const prontas = within(mud).getByRole('group', { name: 'Publicar 2 mudanças' })
     expect(within(prontas).getByText('Pelo print')).toBeInTheDocument()
     expect(within(prontas).queryByRole('button', { name: 'Descartar' })).not.toBeInTheDocument()
@@ -951,7 +964,7 @@ describe('tudo pelo celular', () => {
   })
 
   // Luiz (26/12/2026 11h24): publicar uma a uma, também pelo celular.
-  test('publicar só as marcadas pelo celular; o resultado do teste aparece embaixo de cada uma', async () => {
+  test('publicar só as marcadas pelo celular; o texto do teste abre no toque', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
     const x = { status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true }
     const pedidos = [{ id: 'p012', nome: 'Selo', prova: 'abriu' as const, respostaTeste: 'Só dá para ver no ar.', ...x }, { id: 'p010', nome: 'Z-API', prova: 'vista' as const, ...x }, { id: 'p013', nome: 'Nova', ...x }]
@@ -961,7 +974,11 @@ describe('tudo pelo celular', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
     await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
-    expect(within(mud).getByText('Só dá para ver no ar.')).toBeInTheDocument()
+    // Protótipo A (27/12/2026): na lista fica só o resultado curto; o texto do teste abre no toque.
+    expect(within(mud).queryByText('Só dá para ver no ar.')).not.toBeInTheDocument()
+    await userEvent.click(within(mud).getByRole('button', { name: /Selo/ }))
+    expect(within(screen.getByRole('dialog', { name: 'Selo' })).getByText('Só dá para ver no ar.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar para as mudanças' }))
     await userEvent.click(within(mud).getByRole('button', { name: 'Publicar as 2 marcadas' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'escolhidas', ids: ['p012', 'p010'] } })
     await userEvent.click(within(mud).getByRole('checkbox', { name: 'Publicar: Nova' }))
@@ -982,7 +999,9 @@ describe('tudo pelo celular', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
     await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
+    await irEtapa('Em obra')
     expect(within(mud).getByText(/75% · termina por volta das 21h20/)).toBeInTheDocument()
+    await irEtapa('Publicar')
     await userEvent.click(within(mud).getByRole('button', { name: /Sem print/ }))
     expect(within(screen.getByRole('dialog', { name: 'Sem print' })).queryByRole('button', { name: 'Ver como ficou' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Voltar para as mudanças' }))
@@ -1079,7 +1098,7 @@ describe('tudo pelo celular', () => {
     await irAba('Pedidos')
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
     expect(screen.queryByText(new RegExp(longo))).not.toBeInTheDocument()
-    await userEvent.click(within(mud).getByRole('button', { name: /Já no ar · 1/ }))
+    await irEtapa('No ar')
     await userEvent.click(within(mud).getByRole('button', { name: /a pré visualização das imagens não/ }))
     const det = screen.getByRole('dialog', { name: 'a pré visualização das imagens não' })
     expect(within(det).getByText(new RegExp(longo))).toBeInTheDocument()
