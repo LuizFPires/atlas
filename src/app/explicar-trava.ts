@@ -38,6 +38,10 @@ export const CODIGOS_INTERNOS = [
 ]
 
 const EXPLICACOES: Record<string, Explicacao> = {
+  // Serviços de fora (26/12/2026).
+  'projeto-errado': { houve: 'O banco ligado a esta obra não é dela, então eu não guardei a chave.', fazer: 'Toque em Colocar no ar para a obra ganhar o banco certo e cole a chave de novo.' },
+  'sem-chave': { houve: 'Eu não tenho mais essa chave para testar.', fazer: 'Cole a chave de novo e toque em Guardar e testar.' },
+  'site-desconhecido': { houve: 'Não achei o endereço desse serviço.', fazer: 'Abra o site do serviço no seu navegador e volte aqui com a chave.' },
   // Licença, Claude e cota
   // M82: montar um app pronto como obra.
   'nao-ativado': { houve: 'Este computador ainda não está ativado no Atlas.', fazer: 'Termine a ativação (o código chega no seu e-mail) e tente de novo.' },

@@ -294,7 +294,7 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       if (dados.etapa === 'descartar' || dados.etapa === 'cancelar' || dados.etapa === 'ver') return { etapa: dados.etapa, id: idDe(/^[\w.-]{1,64}$/) }
       if (dados.etapa === 'nao_ficou') return { etapa: 'nao_ficou', id: idDe(/^[\w.-]{1,64}$/), texto: textoLivre(dados.texto, 3, 4000) }
       // Lista de pedidos (10/12/2026).
-      if (dados.etapa === 'lista_ver' || dados.etapa === 'lista_aprovar' || dados.etapa === 'lista_construir' || dados.etapa === 'lista_tirar') return { etapa: dados.etapa, id: idDe(/^l-[0-9a-f]{10}$/) }
+      if (dados.etapa === 'lista_ver' || dados.etapa === 'lista_aprovar' || dados.etapa === 'lista_construir' || dados.etapa === 'lista_servico_depois' || dados.etapa === 'lista_tirar') return { etapa: dados.etapa, id: idDe(/^l-[0-9a-f]{10}$/) }
       // Aprovar tela por tela (Luiz, 26/12/2026 09h00): as decisões vão juntas, no fim do carrossel.
       if (dados.etapa === 'lista_decidir') {
         const id = idDe(/^l-[0-9a-f]{10}$/)
@@ -307,6 +307,11 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
           return { tela: x.tela, d: 'ajustar', quer: textoLivre(x.quer, 1, 1000) }
         })
         return { etapa: 'lista_decidir', id, telas }
+      }
+      // Serviço de fora (26/12/2026): a chave vai trancada; o servidor não abre.
+      if (dados.etapa === 'servico_chave' || dados.etapa === 'servico_testar') {
+        if (typeof dados.servico !== 'string' || !/^[a-z]{2,20}$/.test(dados.servico)) throw invalido()
+        return dados.etapa === 'servico_testar' ? { etapa: 'servico_testar', servico: dados.servico } : { etapa: 'servico_chave', servico: dados.servico, cifra: cifra(dados.cifra) }
       }
       if (dados.etapa === 'lista_ajustar') return { etapa: 'lista_ajustar', id: idDe(/^l-[0-9a-f]{10}$/), texto: textoLivre(dados.texto, 1, 1000) }
       throw invalido()

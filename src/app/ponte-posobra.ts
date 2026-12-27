@@ -180,12 +180,21 @@ export interface PontePosObra {
   ajustarPedido?(pasta: string, id: string, texto: string): Promise<ItemLista>
   tirarPedido?(pasta: string, id: string): Promise<{ ok: true }>
   /** "Construir sem ver as telas" (Luiz, 26/12/2026): só este pedido, pelo que foi pedido. `construindo` false: vai assim que o Atlas entender. */
-  construirSemVer?(pasta: string, id: string): Promise<{ construindo: boolean }>
-  implementarAprovados?(pasta: string): Promise<{ implementados: number }>
+  construirSemVer?(pasta: string, id: string): Promise<{ construindo: boolean; /** Espera um serviço de fora. */ servico?: boolean }>
+  implementarAprovados?(pasta: string): Promise<{ implementados: number; /** Ficaram esperando um serviço de fora. */ esperando?: number }>
+  /** "Construir e configurar depois" (serviço de fora). */
+  servicoDepois?(pasta: string, id: string): Promise<{ construindo: boolean }>
+  guardarChaveServico?(pasta: string, servico: string, chave: string): Promise<RespostaChave>
+  retestarServico?(pasta: string, servico: string): Promise<RespostaChave>
+  abrirServico?(servico: string, destino: 'site' | 'chaves' | 'saldo'): Promise<void>
 }
 
-export type EstadoItemLista = 'fila' | 'desenhando' | 'pronto' | 'aprovado' | 'bloqueado' | 'erro'
-export interface ItemLista { id: string; texto: string; /** Chegou a versão nova de um arquivo que já estava na lista: o pedido antigo que ela substitui. */ versaoNovaDe?: { id: string; titulo: string }; /** Arquivos que foram junto do pedido (só os nomes). */ arquivos?: string[]; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; /** Desenhando: o que o Atlas está fazendo e o % de verdade. */ andamento?: { txt: string; pct: number }; temPrevia: boolean; /** Só por dentro do sistema: não há desenho para ver, só aprovar. */ semTela?: boolean; entendi?: string; passos?: string[] }
+export type EstadoItemLista = 'fila' | 'desenhando' | 'pronto' | 'aprovado' | 'bloqueado' | 'erro' | 'servico'
+/** Serviço de fora que a mudança usa (Luiz, 26/12/2026 20h21). A chave nunca vem: só os 4 últimos e o resultado do teste. */
+export type ResultadoChave = 'ok' | 'sem-saldo' | 'teto' | 'recusada' | 'sem-permissao' | 'fora-do-ar' | 'nao-sei' | 'sem-teste'
+export interface ServicoFora { id: string; nome: string; curto: string; para: string; custo: { reais: number; premissa: string } | null; aParte: string; site: string; comeca?: string; saldo?: string; /** Página de criar a chave. */ criar?: string; situacao: 'tem' | 'falta' | 'nao-sei'; teste?: { resultado: ResultadoChave; fim: string; em: string } }
+export type RespostaChave = { resultado: ResultadoChave; guardada: boolean; fim?: string } | { erro: 'chave-vazia' | 'chave-incompleta' | 'chave-de-outro' | 'sem-chave-aqui'; outroNome?: string }
+export interface ItemLista { id: string; texto: string; /** Chegou a versão nova de um arquivo que já estava na lista: o pedido antigo que ela substitui. */ versaoNovaDe?: { id: string; titulo: string }; /** Arquivos que foram junto do pedido (só os nomes). */ arquivos?: string[]; titulo: string; estado: EstadoItemLista; criadoEm: string; desde: string; ajustes: string[]; erro?: string; /** Desenhando: o que o Atlas está fazendo e o % de verdade. */ andamento?: { txt: string; pct: number }; temPrevia: boolean; /** Só por dentro do sistema: não há desenho para ver, só aprovar. */ semTela?: boolean; /** Serviços de fora que o pedido usa. */ servicos?: ServicoFora[]; /** Não é pedido: lembra a chave que ficou para depois. */ lembrete?: boolean; entendi?: string; passos?: string[] }
 export interface ItemListaComPrevia extends ItemLista { previa: PreviaPosObra | null; decisoes?: Record<string, DecisaoTela> }
 
 export interface PedidoGuardado { pedido: PedidoPosObra; etapa: 'recebido' | 'entendido'; plano?: PlanoPosObra; criadoEm: string }

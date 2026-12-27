@@ -99,3 +99,39 @@ test('pedido só por dentro na coluna "Com você": diz Aprovar, sem falar em des
   expect(await screen.findByRole('button', { name: /Aprovar: Conferir o webhook.*Ver e aprovar/ })).toBeInTheDocument()
   expect(screen.queryByText(/desenho/)).toBeNull()
 })
+
+// Luiz (26/12/2026 20h21, FIO): o pedido passou a usar o Claude e ninguém avisou que precisava de conta, saldo e chave.
+const ANTHROPIC = { id: 'anthropic', nome: 'Anthropic (Claude)', curto: 'o Claude', para: 'entender as mensagens do WhatsApp', custo: { reais: 15, premissa: '3.300 mensagens por mês' }, aParte: 'O sistema usa uma conta própria.', site: 'https://platform.claude.com', comeca: 'sk-ant-', situacao: 'falta' as const }
+async function comServico(extra: Partial<ReturnType<typeof criarPosObraFixture>> = {}) {
+  const posobra = criarPosObraFixture()
+  await posobra.adicionarPedido!('obra', { tipo: 'mudar', texto: 'Usar o Claude', prints: [] })
+  const listar = posobra.listaPedidos!
+  Object.assign(posobra, { listaPedidos: async (p: string) => (await listar(p)).map((x) => ({ ...x, estado: 'servico' as const, servicos: [ANTHROPIC] })), abrirServico: vi.fn(async () => {}), servicoDepois: vi.fn(async () => ({ construindo: true })), ...extra })
+  render(<ListaPedidos pasta="obra" posobra={posobra} intervaloMs={20} so={['servico']} />)
+  return { posobra, cartao: await screen.findByRole('region', { name: 'Esta mudança precisa de um serviço de fora' }) }
+}
+
+test('serviço de fora: diz para quê e quanto custa; a chave é colada ali, sem exemplo no campo; cada falha diz o que fazer', async () => {
+  const guardar = vi.fn().mockResolvedValueOnce({ erro: 'chave-de-outro', outroNome: 'OpenAI' }).mockResolvedValueOnce({ resultado: 'sem-saldo', guardada: true, fim: 'aaaa' })
+  const retestar = vi.fn(async () => ({ resultado: 'ok' as const, guardada: true }))
+  const { posobra, cartao } = await comServico({ guardarChaveServico: guardar, retestarServico: retestar })
+  const c = within(cartao); const user = userEvent.setup()
+  expect(c.getByText(/entender as mensagens do WhatsApp/)).toBeInTheDocument(); expect(c.getByText('R$ 15 por mês')).toBeInTheDocument()
+  await user.click(c.getByRole('button', { name: 'Já tenho a chave' }))
+  const campo = c.getByLabelText('Chave: Anthropic (Claude)')
+  expect(campo).toHaveAttribute('type', 'password'); expect(campo).not.toHaveAttribute('placeholder')
+  await user.type(campo, 'sk-x'); await user.click(c.getByRole('button', { name: 'Guardar e testar' }))
+  expect(await c.findByRole('alert')).toHaveTextContent('Esta chave é de outro serviço: OpenAI.')
+  await user.click(c.getByRole('button', { name: 'Guardar e testar' }))
+  expect(await c.findByText('A chave está certa, mas a conta está sem saldo.')).toBeInTheDocument()
+  await user.click(c.getByRole('button', { name: 'Abrir a página do saldo' })); expect(posobra.abrirServico).toHaveBeenCalledWith('anthropic', 'saldo')
+  await user.click(c.getByRole('button', { name: 'Testar de novo' }))
+  expect(await c.findByText('A chave funciona.')).toBeInTheDocument()
+})
+
+test('serviço de fora: "Construir e configurar depois" segue sem a chave e avisa que ela fica faltando', async () => {
+  const { posobra, cartao } = await comServico({ guardarChaveServico: vi.fn() })
+  await userEvent.click(within(cartao).getByRole('button', { name: 'Construir e configurar depois' }))
+  expect(posobra.servicoDepois).toHaveBeenCalled()
+  expect(await screen.findByText(/A chave que falta continua aqui/)).toBeInTheDocument()
+})

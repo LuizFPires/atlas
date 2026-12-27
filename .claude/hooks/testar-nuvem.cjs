@@ -268,7 +268,7 @@ var require_plataforma = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		SCRIPT_TROCA
 	};
 }));
-// node_modules/node-pty/lib/utils.js
+// ../atlas/node_modules/node-pty/lib/utils.js
 var require_utils = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2017, Daniel Imms (MIT License).
@@ -313,7 +313,7 @@ var require_utils = /* @__PURE__ */ __commonJSMin(((exports) => {
 	}
 	exports.loadNativeModule = loadNativeModule;
 }));
-// node_modules/node-pty/lib/eventEmitter2.js
+// ../atlas/node_modules/node-pty/lib/eventEmitter2.js
 var require_eventEmitter2 = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2019, Microsoft Corporation (MIT License).
@@ -349,7 +349,7 @@ var require_eventEmitter2 = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return EventEmitter2;
 	}();
 }));
-// node_modules/node-pty/lib/terminal.js
+// ../atlas/node_modules/node-pty/lib/terminal.js
 var require_terminal = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey (MIT License)
@@ -534,7 +534,7 @@ var require_terminal = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return Terminal;
 	}();
 }));
-// node_modules/node-pty/lib/shared/conout.js
+// ../atlas/node_modules/node-pty/lib/shared/conout.js
 var require_conout = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2020, Microsoft Corporation (MIT License).
@@ -546,7 +546,7 @@ var require_conout = /* @__PURE__ */ __commonJSMin(((exports) => {
 	}
 	exports.getWorkerPipeName = getWorkerPipeName;
 }));
-// node_modules/node-pty/lib/windowsConoutConnection.js
+// ../atlas/node_modules/node-pty/lib/windowsConoutConnection.js
 var require_windowsConoutConnection = /* @__PURE__ */ __commonJSMin(((exports, module, this$3) => {
 	/**
 	* Copyright (c) 2020, Microsoft Corporation (MIT License).
@@ -730,7 +730,7 @@ var require_windowsConoutConnection = /* @__PURE__ */ __commonJSMin(((exports, m
 		return ConoutConnection;
 	}();
 }));
-// node_modules/node-pty/lib/windowsPtyAgent.js
+// ../atlas/node_modules/node-pty/lib/windowsPtyAgent.js
 var require_windowsPtyAgent = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey, Peter Sunde (MIT License)
@@ -990,7 +990,7 @@ var require_windowsPtyAgent = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return arg1 && !arg2 || !arg1 && arg2;
 	}
 }));
-// node_modules/node-pty/lib/windowsTerminal.js
+// ../atlas/node_modules/node-pty/lib/windowsTerminal.js
 var require_windowsTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, this$2) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey, Peter Sunde (MIT License)
@@ -1161,7 +1161,7 @@ var require_windowsTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, t
 		return WindowsTerminal;
 	}(terminal_1.Terminal);
 }));
-// node_modules/node-pty/lib/unixTerminal.js
+// ../atlas/node_modules/node-pty/lib/unixTerminal.js
 var require_unixTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
 	var __extends = this$1 && this$1.__extends || (function() {
 		var extendStatics = function(d, b) {
@@ -1442,7 +1442,7 @@ var require_unixTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, this
 		return CustomWriteStream;
 	}();
 }));
-// node_modules/node-pty/lib/index.js
+// ../atlas/node_modules/node-pty/lib/index.js
 var require_lib = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey, Peter Sunde (MIT License)

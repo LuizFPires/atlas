@@ -1,0 +1,17 @@
+/* Serviço de fora (26/12/2026, protótipo "Serviços de fora"). Tokens do Atlas; serve no computador e no celular. */
+.at-sf { display: flex; flex-direction: column; gap: 16px; color: var(--text); font: 16px/1.5 var(--font-text, 'Geist', sans-serif); }
+.at-sf h3 { margin: 0; font-size: 21px; line-height: 1.25; }
+.at-sf p { margin: 0; }
+.at-sf__um { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; background: var(--input); }
+.at-sf__custo { font-size: 22px; font-weight: 700; }
+.at-sf__menor { font-size: 14px; color: var(--mute); }
+.at-sf__campo { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.at-sf__campo input { min-height: 52px; width: 100%; box-sizing: border-box; padding: 0 14px; border-radius: 12px; border: 1px solid var(--mute2); background: var(--bg); color: var(--text); font: 16px var(--font-text, 'Geist', sans-serif); }
+.at-sf__acoes { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.at-sf button { min-height: 48px; padding: 0 20px; border-radius: 12px; border: 1px solid var(--mute2); background: none; color: var(--text); font: 600 16px var(--font-text, 'Geist', sans-serif); cursor: pointer; }
+.at-sf button:disabled { opacity: .6; cursor: default; }
+.at-sf button.at-sf__ok { border: 0; background: var(--lime); color: var(--on-lime); font-weight: 700; }
+.at-sf button.at-sf__link { border: 0; padding: 0 6px; color: var(--mute); font-weight: 400; text-decoration: underline; }
+.at-sf__res { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--aviso); }
+.at-sf__res--certo { border-color: var(--lime); }
+.at-sf button:focus-visible, .at-sf input:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }

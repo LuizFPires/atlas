@@ -293,7 +293,7 @@ var require_plataforma = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		SCRIPT_TROCA
 	};
 }));
-// node_modules/node-pty/lib/utils.js
+// ../atlas/node_modules/node-pty/lib/utils.js
 var require_utils = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2017, Daniel Imms (MIT License).
@@ -338,7 +338,7 @@ var require_utils = /* @__PURE__ */ __commonJSMin(((exports) => {
 	}
 	exports.loadNativeModule = loadNativeModule;
 }));
-// node_modules/node-pty/lib/eventEmitter2.js
+// ../atlas/node_modules/node-pty/lib/eventEmitter2.js
 var require_eventEmitter2 = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2019, Microsoft Corporation (MIT License).
@@ -374,7 +374,7 @@ var require_eventEmitter2 = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return EventEmitter2;
 	}();
 }));
-// node_modules/node-pty/lib/terminal.js
+// ../atlas/node_modules/node-pty/lib/terminal.js
 var require_terminal = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey (MIT License)
@@ -559,7 +559,7 @@ var require_terminal = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return Terminal;
 	}();
 }));
-// node_modules/node-pty/lib/shared/conout.js
+// ../atlas/node_modules/node-pty/lib/shared/conout.js
 var require_conout = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2020, Microsoft Corporation (MIT License).
@@ -571,7 +571,7 @@ var require_conout = /* @__PURE__ */ __commonJSMin(((exports) => {
 	}
 	exports.getWorkerPipeName = getWorkerPipeName;
 }));
-// node_modules/node-pty/lib/windowsConoutConnection.js
+// ../atlas/node_modules/node-pty/lib/windowsConoutConnection.js
 var require_windowsConoutConnection = /* @__PURE__ */ __commonJSMin(((exports, module, this$3) => {
 	/**
 	* Copyright (c) 2020, Microsoft Corporation (MIT License).
@@ -755,7 +755,7 @@ var require_windowsConoutConnection = /* @__PURE__ */ __commonJSMin(((exports, m
 		return ConoutConnection;
 	}();
 }));
-// node_modules/node-pty/lib/windowsPtyAgent.js
+// ../atlas/node_modules/node-pty/lib/windowsPtyAgent.js
 var require_windowsPtyAgent = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey, Peter Sunde (MIT License)
@@ -1015,7 +1015,7 @@ var require_windowsPtyAgent = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return arg1 && !arg2 || !arg1 && arg2;
 	}
 }));
-// node_modules/node-pty/lib/windowsTerminal.js
+// ../atlas/node_modules/node-pty/lib/windowsTerminal.js
 var require_windowsTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, this$2) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey, Peter Sunde (MIT License)
@@ -1186,7 +1186,7 @@ var require_windowsTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, t
 		return WindowsTerminal;
 	}(terminal_1.Terminal);
 }));
-// node_modules/node-pty/lib/unixTerminal.js
+// ../atlas/node_modules/node-pty/lib/unixTerminal.js
 var require_unixTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
 	var __extends = this$1 && this$1.__extends || (function() {
 		var extendStatics = function(d, b) {
@@ -1467,7 +1467,7 @@ var require_unixTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, this
 		return CustomWriteStream;
 	}();
 }));
-// node_modules/node-pty/lib/index.js
+// ../atlas/node_modules/node-pty/lib/index.js
 var require_lib = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey, Peter Sunde (MIT License)
@@ -10538,7 +10538,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		const importantes = limpas.filter((l) => /error|erro|statement|hint|detail|failed|falhou/i.test(l));
 		return (importantes.length ? importantes : limpas.slice(-4)).join(" · ").slice(0, 600);
 	}
-	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5e3, nuvemNaoComecouMs = 9e5 }) {
+	function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => /* @__PURE__ */ new Date(), gerarSenha = () => crypto.randomBytes(24).toString("base64url"), esperaBancoMs = 1e4, tentativasBanco = 120, esperaCotaMs = 6e5, esperasCota = 1008, registrarObra = null, apiAtlas = null, aoPublicar = null, corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5e3, nuvemNaoComecouMs = 9e5 }) {
 		const jobs = /* @__PURE__ */ new Map();
 		const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), ".atlas", "no-ar.json");
 		const lerRegistro = (pasta) => {
@@ -11323,6 +11323,11 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				} catch {
 					e.avisos.push("Os avisos no celular não ficaram prontos agora. O sistema está no ar; o Atlas tenta de novo na próxima publicação.");
 				}
+			}
+			if (servicos) try {
+				if (await servicos.preparar(pasta, ref, token)) contar(e, "Chaves dos serviços de fora guardadas no seu banco.");
+			} catch {
+				e.avisos.push("A chave de um serviço de fora não entrou no banco agora. O sistema está no ar; o Atlas tenta de novo na próxima publicação.");
 			}
 			let cobrancaLigada = false;
 			if (pagamento && obraTemPagamento(cwd)) try {
@@ -13630,6 +13635,18 @@ var init_explicar_trava = __esmMin((() => {
 		"sem-janela"
 	];
 	EXPLICACOES = {
+		"projeto-errado": {
+			houve: "O banco ligado a esta obra não é dela, então eu não guardei a chave.",
+			fazer: "Toque em Colocar no ar para a obra ganhar o banco certo e cole a chave de novo."
+		},
+		"sem-chave": {
+			houve: "Eu não tenho mais essa chave para testar.",
+			fazer: "Cole a chave de novo e toque em Guardar e testar."
+		},
+		"site-desconhecido": {
+			houve: "Não achei o endereço desse serviço.",
+			fazer: "Abra o site do serviço no seu navegador e volte aqui com a chave."
+		},
 		"nao-ativado": {
 			houve: "Este computador ainda não está ativado no Atlas.",
 			fazer: "Termine a ativação (o código chega no seu e-mail) e tente de novo."
