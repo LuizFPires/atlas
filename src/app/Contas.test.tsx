@@ -532,8 +532,14 @@ test('ligar de novo: abre em entrar; caiu em "criar conta", a tela explica e vol
   await userEvent.click(screen.getByRole('button', { name: 'Abrir no meu navegador' }))
   expect(f.siteFora).toHaveBeenCalledWith('github')
   expect(n.fora).not.toHaveBeenCalled()
-  // Na página certa, mas em branco: dá para abrir de novo ali mesmo.
+  // O endereço certo está sempre à vista; em branco, vira o botão da vez.
   act(() => ouvinte?.({ url: 'https://github.com/login/device', pronta: false }))
-  await userEvent.click(screen.getByRole('button', { name: 'Página em branco? Abrir de novo' }))
-  expect(f.abrirCodigo).toHaveBeenCalledTimes(2)
+  await userEvent.click(screen.getByRole('button', { name: 'Prefere o seu navegador? Abrir github.com/login/device' }))
+  expect(f.siteFora).toHaveBeenCalledTimes(2)
+  act(() => ouvinte?.({ url: 'https://github.com/login/device', pronta: false, vazia: true }))
+  expect(screen.getByRole('note')).toHaveTextContent(/O site não apareceu aqui ao lado/)
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir github.com/login/device' }))
+  expect(f.siteFora).toHaveBeenCalledTimes(3)
+  act(() => ouvinte?.({ url: 'https://github.com/login/device', pronta: false, vazia: false }))
+  expect(screen.queryByText(/O site não apareceu aqui ao lado/)).toBeNull()
 })

@@ -105,12 +105,13 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   const comNav = !!navegador
   const [ligadas, setLigadas] = useState<Partial<Record<IdConta, boolean>>>({})
   const [urlSite, setUrlSite] = useState('')
+  const [siteVazio, setSiteVazio] = useState(false)
   const raiz = useRef<HTMLDivElement>(null)
   const [noResend, setNoResend] = useState(false)
   const [resendNoSite, setResendNoSite] = useState(false)
   const [ligEstado, setLigEstado] = useState<'pendente' | 'esperando' | 'erro'>('pendente')
   const areaResend = useRef<HTMLDivElement>(null)
-  useEffect(() => (ligar ? navegador?.aoMudarPagina((p) => { if (!p.conta && !p.guia) setUrlSite(p.url) }) : undefined), [navegador, ligar])
+  useEffect(() => (ligar ? navegador?.aoMudarPagina((p) => { if (!p.conta && !p.guia) { setUrlSite(p.url); setSiteVazio(p.vazia === true) } }) : undefined), [navegador, ligar])
   // Ao abrir: as contas já ligadas contam como prontas, e a tela começa na primeira que falta.
   useEffect(() => {
     if (!ligar) return
@@ -278,7 +279,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                       : <CartaoPasso passo={p} n={passo + 1} total={passos.length} />)}
                     {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel | 'fly' | 'asaas' | 'stripe'} nome={nomeDe(c)} usuario={c.id === 'github' ? contaCerta : null} comecar={direto}
                       onde={() => { const r = (raiz.current?.querySelector('.at-nav__area') ?? raiz.current?.querySelector('.at-guia__site, .at-contas__previa'))?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }}
-                      urlSite={urlSite} onLigado={() => aoLigar(c.id)} onEstado={setLigEstado} sondagemMs={Math.min(sondagemMs, 3000)} />}
+                      urlSite={urlSite} siteVazio={siteVazio} onLigado={() => aoLigar(c.id)} onEstado={setLigEstado} sondagemMs={Math.min(sondagemMs, 3000)} />}
                     {detectada === c.id && <p className="at-contas__detectada" role="status"><Icone nome="check" tamanho={16} /> O Atlas viu sozinho: a sua conta do {c.nome} está pronta.</p>}
                     {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
                   </>

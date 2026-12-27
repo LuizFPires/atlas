@@ -6,7 +6,7 @@ export type Retangulo = { x: number; y: number; width: number; height: number }
 export type IdGuiaSite = 'registro' | 'stripe' | 'asaas' | 'asaas-teste' | 'asaas-conta' | 'stripe-chaves-teste' | 'stripe-chaves'
   /** Ajuda do Atlas (21/12/2026): a página certa dentro do Atlas. */
   | 'github-apps' | 'github-inicio' | 'vercel-novo' | 'vercel-painel' | 'supabase-painel' | 'supabase-plano'
-export type PaginaNavegador = { conta?: IdConta; guia?: IdGuiaSite; url: string; pronta: boolean }
+export type PaginaNavegador = { conta?: IdConta; guia?: IdGuiaSite; url: string; pronta: boolean; /** O site abriu e nada apareceu na tela (o Atlas confere sozinho). */ vazia?: boolean }
 
 export interface PonteNavegador {
   /** `jaTem`: a pessoa já tem a conta; abre em entrar, nunca em criar conta. */

@@ -105,13 +105,14 @@ function realceDoSite(url) {
   return null
 }
 
+const VAZIA_MS = 8_000
 const posicaoValida = (b) => b && ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(b[k]) && b[k] >= 0 && b[k] <= 20000)
 
 /**
  * deps: { criarView() → view (loadURL, setBounds, setVisible, destruir, on(evento), voltar, recarregar, url),
  *         avisar({conta, url, pronta}), abrirFora(url), logadoNoGithub() → Promise<boolean> }
  */
-function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub, repetir = (f) => { const t = setInterval(() => { void f() }, 2000); if (typeof t.unref === 'function') t.unref(); return () => clearInterval(t) } }) {
+function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub, depois = (f, ms) => { const t = setTimeout(() => { void f() }, ms); if (typeof t.unref === 'function') t.unref() }, repetir = (f) => { const t = setInterval(() => { void f() }, 2000); if (typeof t.unref === 'function') t.unref(); return () => clearInterval(t) } }) {
   let view = null
   let contaAtual = null
   let guiaAtual = null
@@ -129,7 +130,26 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub, repetir 
   }
   const soltarObservador = () => { observador = null; if (pararDeOlhar) { try { pararDeOlhar() } catch { /* já parou */ } pararDeOlhar = null } }
 
+  // Página em branco (Igor, 27/12/2026): o site abriu e nada apareceu. O Atlas confere sozinho (só se há algum texto na tela) e
+  // conta à tela, que oferece o caminho certo no navegador do computador. Continua conferindo: se aparecer depois, desavisa.
+  const contarVazia = (url, vazia) => { if (!guiaAtual) avisar({ ...(contaAtual ? { conta: contaAtual } : {}), url: String(url).slice(0, 300), pronta: false, vazia }) }
+  let vez = 0
+  const conferirVazia = (url, avisou = false) => {
+    if (!view || guiaAtual || typeof view.lerTexto !== 'function') return
+    const minha = ++vez
+    depois(async () => {
+      if (minha !== vez || !view) return
+      let texto = null
+      try { texto = String((await view.lerTexto()) ?? '').trim() } catch { return }
+      if (minha !== vez || !view) return
+      if (texto) { if (avisou) contarVazia(url, false); return }
+      if (!avisou) contarVazia(url, true)
+      conferirVazia(url, true)
+    }, VAZIA_MS)
+  }
+
   const pagina = async (url) => {
+    conferirVazia(url)
     if (observador) void olhar(url)
     const css = realceDoSite(url)
     if (css && view && typeof view.inserirCSS === 'function') { try { view.inserirCSS(css) } catch { /* página fechou */ } }
@@ -150,6 +170,7 @@ function criarNavegador({ criarView, avisar, abrirFora, logadoNoGithub, repetir 
     view.on('will-navigate', bloquearFora)
     view.on('will-redirect', bloquearFora)
     view.on('did-navigate', (_e, url) => { void pagina(url) })
+    view.on('did-fail-load', (_e, codigo, _d, url, principal) => { if (principal && codigo !== -3) contarVazia(url, true) })
     view.on('did-navigate-in-page', (_e, url) => { void pagina(url) })
     return view
   }

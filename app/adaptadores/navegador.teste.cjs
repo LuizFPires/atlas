@@ -246,3 +246,25 @@ test('quem já tem a conta abre em entrar, nunca em criar conta (Igor, 27/12/202
   nav.abrirNoComputador('github', true); nav.abrirNoComputador('github')
   assert.deepEqual(fora, ['https://github.com/login', 'https://github.com/signup'])
 })
+
+test('página em branco: o Atlas percebe sozinho, avisa, e desavisa se ela aparecer depois', async () => {
+  const relogio = []; const avisos = []; const ev = {}; let texto = ''; let atual = ''
+  const nav = criarNavegador({
+    criarView: () => ({ on: (n, f) => { ev[n] = f }, setBounds() {}, setVisible() {}, loadURL: (u) => { atual = u; ev['did-navigate']({}, u) }, url: () => atual, lerTexto: async () => texto, destruir() {} }),
+    avisar: (d) => avisos.push(d), abrirFora() {}, logadoNoGithub: async () => false, depois: (f) => { relogio.push(f) },
+  })
+  const u = 'https://github.com/login/device'
+  await nav.abrirEndereco(u, { x: 0, y: 0, width: 10, height: 10 })
+  await relogio.shift()()
+  assert.deepEqual(avisos.at(-1), { url: u, pronta: false, vazia: true })
+  texto = 'Device Activation'
+  await relogio.shift()()
+  assert.deepEqual(avisos.at(-1), { url: u, pronta: false, vazia: false })
+  assert.equal(relogio.length, 0, 'apareceu: para de conferir')
+  // A página não carregou (sem rede, recusada): avisa na hora. Troca de página no meio (-3) não é falha.
+  const antes = avisos.length
+  ev['did-fail-load']({}, -3, '', u, true)
+  assert.equal(avisos.length, antes)
+  ev['did-fail-load']({}, -105, '', u, true)
+  assert.equal(avisos.at(-1).vazia, true)
+})
