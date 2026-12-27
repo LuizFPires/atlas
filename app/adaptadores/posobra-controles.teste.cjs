@@ -181,6 +181,26 @@ test('publicar agora: obra que já está no ar usa sempre o endereço dela, mesm
   assert.equal(usado, 'meu-fio')
 })
 
+// Luiz (27/12/2026 15h31, prints): durante a publicação, o pedido que já estava na metade aparecia como "1ª da fila".
+test('publicar agora: o pedido que estava sendo feito aparece pausado (com o quanto já andou) e não como fila; depois volta ao normal', async () => {
+  const { cwd, ev, mk } = montar()
+  fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(cwd, '.atlas', 'no-ar.json'), JSON.stringify({ nome: 'x', endereco: 'https://x.vercel.app' }))
+  let fase = 'parado'
+  const p = mk({ noAr: { iniciar: async () => { fase = 'rodando' }, estado: () => ({ fase }) }, esperar: async () => { await new Promise((r) => setTimeout(r, 1)) } })
+  const antes = (await p.historico('obra')).find((x) => x.id === 'p001')
+  await p.publicarAgora('obra')
+  const durante = await p.historico('obra')
+  const h = durante.find((x) => x.id === 'p001')
+  assert.deepEqual([h.fila, h.andamento, h.pct, h.podeCancelar, h.terminaEm], ['agora', 'publicando', antes.pct, false, undefined])
+  assert.deepEqual(durante.filter((x) => x.fila === 'agora').map((x) => x.id), ['p001'], 'só um é o da vez')
+  fase = 'noar'
+  await esperarAte(() => ev.religar === 1)
+  await esperarAte(() => !fs.existsSync(path.join(cwd, '.atlas', 'pausa-publicar.json')))
+  const depois = (await p.historico('obra')).find((x) => x.id === 'p001')
+  assert.equal(depois.fila, 'agora'); assert.notEqual(depois.andamento, 'publicando')
+})
+
 test('publicar agora: obra nunca publicada recusa sem mexer em nada', async () => {
   const { p, cwd, ev } = montar()
   const p2 = criarPosObra({ raiz: path.dirname(cwd), disparo: {}, construcao: { linha: { rodando: () => true, parar: () => { ev.parar++ } } }, licenca: {}, git, noAr: { iniciar: async () => {}, estado: () => ({}) } })

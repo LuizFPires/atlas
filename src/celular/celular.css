@@ -685,3 +685,6 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-nb__contas { list-style: none; margin: 0; padding: 0; }
 .cel-nb__contas li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 16px; border-bottom: 1px solid var(--line); }
 .cel-nb__contas b { font-weight: 600; color: var(--lime); } .cel-nb__contas b.falta { color: var(--aviso); }
+
+.cel-mud__publicando { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; background: var(--soft); border: 1px solid var(--lime); }
+.cel-mud__publicando strong { font-size: 18px; } .cel-mud__publicando span { line-height: 1.45; }

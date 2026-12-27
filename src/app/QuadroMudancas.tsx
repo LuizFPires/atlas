@@ -104,7 +104,10 @@ export function CartaoPublicar({ prontas, ocupado, onTestar, onOlhar, onPublicar
 }
 
 /** O pedido que o Atlas está fazendo: %, etapa, último sinal, quanto falta. Parado: por que parou e o que acontece agora. */
-export function CartaoFazendo({ h, parada, sinal, agora, onVerObra, children }: { h: PedidoAnterior; parada: ParadaExplicada | null; sinal?: string | null; agora: number; onVerObra?: () => void; children?: ReactNode }) {
+export function CartaoFazendo({ h, parada: paradaDaObra, sinal, agora, onVerObra, children }: { h: PedidoAnterior; parada: ParadaExplicada | null; sinal?: string | null; agora: number; onVerObra?: () => void; children?: ReactNode }) {
+  // Publicando: a obra está parada de propósito e volta sozinha; não é uma parada para explicar.
+  const publicando = h.andamento === 'publicando'
+  const parada = publicando ? null : paradaDaObra
   const pct = Math.max(0, Math.min(100, Math.round(h.pct ?? 0)))
   const nome = textoDaObra(h.titulo || h.nome, 80)
   const passos = ['Entendeu o pedido', ...(h.desenhou ? ['Desenhou e você aprovou'] : []), 'Construindo', 'Testando', 'Pronto para publicar']
@@ -120,11 +123,11 @@ export function CartaoFazendo({ h, parada, sinal, agora, onVerObra, children }: 
         {parada.voce && onVerObra && <button type="button" className="at-qm__ok" onClick={onVerObra}>{parada.botao ?? 'Ver o que fazer'}</button>}
       </> : (
         <ol className="at-qm__passos">
-          {passos.map((p, i) => <li key={p} className={i < vez ? 'feito' : i === vez ? 'agora' : ''} aria-current={i === vez ? 'step' : undefined}>{i < vez ? <Icone nome="check" tamanho={18} /> : <i aria-hidden="true" />}{p}{i === vez ? ' agora' : ''}</li>)}
+          {passos.map((p, i) => <li key={p} className={i < vez ? 'feito' : i === vez ? 'agora' : ''} aria-current={i === vez ? 'step' : undefined}>{i < vez ? <Icone nome="check" tamanho={18} /> : <i aria-hidden="true" />}{p}{i === vez && !publicando ? ' agora' : ''}</li>)}
         </ol>
       )}
       {!parada && h.andamento && <p>{TEXTO_ANDAMENTO[h.andamento]}</p>}
-      <div className="at-qm__pe">{!parada && ha && <span>Último sinal {ha}</span>}{!parada && Number.isFinite(min) && min > 0 && <span>Falta cerca de {min} min</span>}{children}</div>
+      <div className="at-qm__pe">{!parada && !publicando && ha && <span>Último sinal {ha}</span>}{!parada && Number.isFinite(min) && min > 0 && <span>Falta cerca de {min} min</span>}{children}</div>
     </article>
   )
 }

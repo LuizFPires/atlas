@@ -51,7 +51,7 @@ function useEnviar(pedir: Pedir, ligado: boolean) {
     try { await pedir(tipo, dados); setEnviado(`${recado} ${quando}`); return true } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora. Tente de novo.'); return false } finally { setIndo(false) }
   }
   const avisos = <>{enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}{erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}</>
-  return { indo, fazer, avisos, setErro }
+  return { indo, fazer, avisos, setErro, limpar: () => setEnviado(null) }
 }
 
 /** O Fly.io aparece quando uma obra pediu e ele ainda não está ligado. */
@@ -484,7 +484,7 @@ function TextoDoPedido({ texto = '' }: { texto?: string }) {
   )
 }
 
-export function CartaoMudanca({ falhaPublicar = '', esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false, notebook, subirArquivo }: { /** Por que o notebook recusou a última publicação pedida pelo celular (Luiz, 27/12/2026). */ falhaPublicar?: string; /** Arquivo junto do pedido (Luiz, 25/12/2026): sobe trancado para o notebook. */ notebook?: NotebookCelular | null; subirArquivo?: (c: Cifra) => Promise<string>; /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
+export function CartaoMudanca({ noar = null, falhaPublicar = '', esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false, notebook, subirArquivo }: { /** Colocar no ar: durante a publicação, o passo aparece no lugar do botão (Luiz, 27/12/2026 15h31). */ noar?: NoArCelular | null; /** Por que o notebook recusou a última publicação pedida pelo celular (Luiz, 27/12/2026). */ falhaPublicar?: string; /** Arquivo junto do pedido (Luiz, 25/12/2026): sobe trancado para o notebook. */ notebook?: NotebookCelular | null; subirArquivo?: (c: Cifra) => Promise<string>; /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
   const [naoFicou, setNaoFicou] = useState(false)
   const [naoFicouTxt, setNaoFicouTxt] = useState('')
@@ -499,7 +499,18 @@ export function CartaoMudanca({ falhaPublicar = '', esperando = [], mudanca, lig
   const idNaoFicou = useId()
   const idTit = useId()
   const idPedir = useId()
-  const { indo, fazer, avisos } = useEnviar(pedir, ligado)
+  const { indo, fazer, avisos, limpar } = useEnviar(pedir, ligado)
+  const publicando = noar?.fase === 'rodando' || noar?.fase === 'corrigindo'
+  // Entre o toque em Publicar e o notebook começar, o botão não volta (tocar de novo não adianta nada).
+  const [mandouPublicar, setMandouPublicar] = useState(false)
+  const [viu, setViu] = useState({ publicando, falhaPublicar })
+  if (viu.publicando !== publicando || viu.falhaPublicar !== falhaPublicar) {
+    setViu({ publicando, falhaPublicar })
+    if (publicando || falhaPublicar) { setMandouPublicar(false); limpar() }
+  }
+  useEffect(() => { if (!mandouPublicar || !ligado) return; const t = setTimeout(() => setMandouPublicar(false), 60_000); return () => clearTimeout(t) }, [mandouPublicar, ligado])
+  const passosPub = (noar?.passos ?? []).filter((x) => x.estado !== 'pulado')
+  const passoPub = passosPub.findIndex((x) => x.estado === 'agora')
   const [texto, setTexto] = useState('')
   const id = useId()
   const idFoto = useId()
@@ -620,7 +631,7 @@ export function CartaoMudanca({ falhaPublicar = '', esperando = [], mudanca, lig
   const marcada = (g: (typeof grupos)[number]) => grupos.length === 1 || (escolha[g.id] ?? jaMarcada(g.situacao))
   const marcadas = grupos.filter(marcada)
   const publicarPrimeiro = marcadas.length > 0 && marcadas.every((g) => jaMarcada(g.situacao))
-  const botaoPublicar = <button type="button" className={publicarPrimeiro ? 'cel-botao' : 'cel-botao cel-botao--sec'} disabled={indo || marcadas.length === 0} onClick={() => void fazer('publicar', marcadas.length === grupos.length ? { acao: 'agora' } : { acao: 'escolhidas', ids: marcadas.flatMap((g) => g.itens.map((x) => x.id)) }, 'Pedido enviado: o Atlas publica as mudanças marcadas.')}>{grupos.length === 1 ? (publicarPrimeiro ? 'Publicar' : 'Publicar sem testar') : marcadas.length === 0 ? 'Marque o que publicar' : marcadas.length === grupos.length ? `Publicar as ${grupos.length}` : marcadas.length === 1 ? 'Publicar só a marcada' : `Publicar as ${marcadas.length} marcadas`}</button>
+  const botaoPublicar = <button type="button" className={publicarPrimeiro ? 'cel-botao' : 'cel-botao cel-botao--sec'} disabled={indo || marcadas.length === 0} onClick={() => void fazer('publicar', marcadas.length === grupos.length ? { acao: 'agora' } : { acao: 'escolhidas', ids: marcadas.flatMap((g) => g.itens.map((x) => x.id)) }, 'Pedido enviado: o Atlas publica as mudanças marcadas.').then((ok) => { if (ok) setMandouPublicar(true) })}>{grupos.length === 1 ? (publicarPrimeiro ? 'Publicar' : 'Publicar sem testar') : marcadas.length === 0 ? 'Marque o que publicar' : marcadas.length === grupos.length ? `Publicar as ${grupos.length}` : marcadas.length === 1 ? 'Publicar só a marcada' : `Publicar as ${marcadas.length} marcadas`}</button>
   const listaAtlas = (lista ?? []).filter((x) => x.estado === 'fila' || x.estado === 'desenhando')
   const listaVoce = (lista ?? []).filter((x) => !listaAtlas.includes(x))
   const numeros: Record<AbaPedidos, number> = {
@@ -771,7 +782,7 @@ export function CartaoMudanca({ falhaPublicar = '', esperando = [], mudanca, lig
         {aprovadosLista > 0 && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'lista_implementar' }, 'Combinado: os aprovados foram para a obra. O Atlas avisa quando ficarem prontos.')}>{aprovadosLista === 1 ? 'Implementar 1 aprovado' : `Implementar ${aprovadosLista} aprovados`}</button>}
       </>}
       {abaAtual === 'obra' && <>
-        {numeros.obra > 0 && ligado && !paradaPorVoce && !fazendo.some((p) => p.andamento) && <span className="cel-sub">O Atlas está cuidando destes. Você não precisa fazer nada.</span>}
+        {numeros.obra > 0 && ligado && !paradaPorVoce && !fazendo.some((p) => p.andamento && p.andamento !== 'publicando') && <span className="cel-sub">O Atlas está cuidando destes. Você não precisa fazer nada.</span>}
         {!ligado && listaAtlas.length > 0 && <span className="cel-sub" role="status">O notebook está desligado: quem desenha e constrói é ele. Os pedidos continuam sozinhos quando ele ligar com o Atlas aberto.</span>}
         {esperando.map((e) => (
           <div key={e.id} className="cel-mud__guardado" role="group" aria-label="Pedido esperando o notebook">
@@ -790,9 +801,9 @@ export function CartaoMudanca({ falhaPublicar = '', esperando = [], mudanca, lig
                 </div>
                 {cancelando.includes(p.id) && <small className="cel-mud__travou" role="status">{ligado ? 'Cancelando… some daqui em alguns segundos.' : 'Cancelamento pedido. Acontece quando o notebook ligar.'}</small>}
                 {p.fila === 'agora' && typeof p.pct === 'number'
-                  ? <><div className={`cel-mud__barra${paradaPorVoce ? ' cel-mud__barra--parada' : ''}`} aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>{paradaPorVoce ? `Parada · ${p.pct}% · espera você na aba Obra` : `${p.etapa === 'testando' ? 'Testando agora' : 'Construindo agora'} · ${p.pct}%${p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}`}</small></>
-                  : p.andamento === 'teste' || p.andamento === 'publicar' ? null : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: ${!ligado ? 'começa quando o notebook ligar' : `começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}`}` : paradaPorVoce ? 'Parada · espera você na aba Obra' : 'Sendo feita agora'}</small>}
-                {p.andamento && !(paradaPorVoce && p.fila === 'agora') && <small className="cel-mud__travou">{TEXTO_ANDAMENTO[p.andamento]}</small>}
+                  ? <><div className={`cel-mud__barra${paradaPorVoce || p.andamento === 'publicando' ? ' cel-mud__barra--parada' : ''}`} aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>{p.andamento === 'publicando' ? `Pausado enquanto publica · ${p.pct}%` : paradaPorVoce ? `Parada · ${p.pct}% · espera você na aba Obra` : `${p.etapa === 'testando' ? 'Testando agora' : 'Construindo agora'} · ${p.pct}%${p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}`}</small></>
+                  : p.andamento === 'teste' || p.andamento === 'publicar' || p.andamento === 'publicando' ? null : <small>{p.fila === 'fila' ? `${p.posicao ? `${p.posicao}ª da fila` : 'Esperando a vez'}: ${!ligado ? 'começa quando o notebook ligar' : `começa sozinha${p.comecaEm ? ` por volta das ${quandoPronta(p.comecaEm).split(', ')[1]}` : ' quando a anterior terminar'}`}` : paradaPorVoce ? 'Parada · espera você na aba Obra' : 'Sendo feita agora'}</small>}
+                {p.andamento && !(paradaPorVoce && p.fila === 'agora') && <small className={p.andamento === 'publicando' ? undefined : 'cel-mud__travou'}>{TEXTO_ANDAMENTO[p.andamento]}</small>}
                 {p.andamento === 'publicar' && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('publicar', { acao: 'agora' }, 'Pedido enviado: o Atlas publica o que está pronto.')}>Publicar agora</button>}
                 {repetido(p) && <small className="cel-mud__travou">Repetido: é igual a outro pedido da lista. Pode cancelar este.</small>}
               </div>
@@ -804,12 +815,12 @@ export function CartaoMudanca({ falhaPublicar = '', esperando = [], mudanca, lig
       {abaAtual === 'publicar' && <>
         {grupos.length > 0 && (
           <div className="cel-mud__prontas" role="group" aria-label={grupos.length === 1 ? 'Publicar 1 mudança' : `Publicar ${grupos.length} mudanças`}>
-            {grupos.length > 1 && testandoN === 0 && <span>Deixe marcadas as que vão para o ar agora. As outras continuam prontas, esperando você.</span>}
+            {grupos.length > 1 && testandoN === 0 && !publicando && !mandouPublicar && <span>Deixe marcadas as que vão para o ar agora. As outras continuam prontas, esperando você.</span>}
             <ul className="cel-mud__lista" aria-label="Mudanças prontas">{grupos.map((g) => {
               const resultado = resultadoDoTeste(g.itens.find((x) => x.prova !== 'vista') ?? g.principal)
               return (
                 <li key={g.id} className="cel-mud__pronta">
-                  {grupos.length > 1 && <input type="checkbox" className="cel-mud__marca" checked={marcada(g)} disabled={indo || testandoN > 0} aria-label={`Publicar: ${tituloDaMudanca(g.principal)}`} onChange={(e) => { const v = e.target.checked; setEscolha((x) => ({ ...x, [g.id]: v })) }} />}
+                  {grupos.length > 1 && <input type="checkbox" className="cel-mud__marca" checked={marcada(g)} disabled={indo || testandoN > 0 || publicando || mandouPublicar} aria-label={`Publicar: ${tituloDaMudanca(g.principal)}`} onChange={(e) => { const v = e.target.checked; setEscolha((x) => ({ ...x, [g.id]: v })) }} />}
                   <button type="button" className="cel-mud__item" onClick={() => abrir(g.principal.id)}>
                     <span className="cel-mud__item-txt"><b>{tituloDaMudanca(g.principal)}</b><span className="cel-mud__meta">{etiqueta(g.principal)}<small>{ROTULO_SITUACAO[g.situacao]}{g.itens.length > 1 ? ` · você pediu ${g.itens.length} vezes` : ''}</small></span></span>
                     <Seta />
@@ -818,7 +829,21 @@ export function CartaoMudanca({ falhaPublicar = '', esperando = [], mudanca, lig
                 </li>
               )
             })}</ul>
-            {testandoN > 0 ? <span role="status"><strong>O Atlas está testando.</strong> Leva alguns minutos cada. O resultado aparece aqui, embaixo do nome da mudança.</span> : <>
+            {publicando ? (
+              <div role="status" aria-label="Publicando agora" className="cel-mud__publicando">
+                <strong>Publicando agora</strong>
+                {passoPub >= 0 && <>
+                  <div className="cel-mud__barra" aria-hidden="true"><div style={{ width: `${Math.max(4, Math.round(passoPub / passosPub.length * 100))}%` }} /></div>
+                  <span>{`Passo ${passoPub + 1} de ${passosPub.length}: ${passosPub[passoPub].titulo}`}</span>
+                </>}
+                <span>Costuma levar uns 5 minutos. Você não precisa tocar de novo.</span>
+              </div>
+            ) : mandouPublicar ? (
+              <div role="status" className="cel-mud__publicando">
+                <strong>{ligado ? 'Começando a publicação' : 'Publica quando o notebook ligar'}</strong>
+                <span>{ligado ? 'O notebook começa em até 20 segundos. O andamento aparece aqui.' : 'O pedido está guardado. Você não precisa tocar de novo.'}</span>
+              </div>
+            ) : testandoN > 0 ? <span role="status"><strong>O Atlas está testando.</strong> Leva alguns minutos cada. O resultado aparece aqui, embaixo do nome da mudança.</span> : <>
               {faltaN > 0 ? <span><strong>Falta o Atlas testar {faltaN}.</strong> {ligado ? 'Ele testa no seu computador e avisa aqui.' : 'Ele testa no seu computador assim que ele ligar.'}</span>
                 : atencaoN > 0 ? <span><strong>{atencaoN === 1 ? '1 precisa de atenção.' : `${atencaoN} precisam de atenção.`}</strong> Está escrito acima o que fazer.</span>
                   : <span>{grupos.length === 1 ? 'Ela foi testada.' : 'Todas foram testadas.'} O sistema no ar só muda quando você publicar.</span>}

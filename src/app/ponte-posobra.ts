@@ -106,7 +106,7 @@ export interface PedidoAnterior {
 }
 
 /** Proposta 4 (04/12/2026): a mudança que está sendo feita e travou diz o que houve. */
-export type AndamentoMudanca = 'demorando' | 'parada' | 'cota' | 'teste' | 'publicar'
+export type AndamentoMudanca = 'demorando' | 'parada' | 'cota' | 'teste' | 'publicar' | 'publicando'
 export const TEXTO_ANDAMENTO: Record<AndamentoMudanca, string> = {
   demorando: 'Está demorando mais que o previsto. O Atlas continua trabalhando nela: você não precisa fazer nada.',
   parada: 'Esta mudança parou antes de terminar. O Atlas mostra o motivo e o próximo passo na tela da obra.',
@@ -114,6 +114,8 @@ export const TEXTO_ANDAMENTO: Record<AndamentoMudanca, string> = {
   // Luiz (25/12/2026, FIO "só fica em 95%"): a mudança já foi construída; falta só o teste de ponta a ponta com dados reais.
   teste: 'Já está feita. Falta o teste com dados reais: se ele precisar de você, o Atlas mostra o que fazer na tela da obra.',
   publicar: 'Já está construída. O teste com dados reais só acontece com ela no ar: falta você publicar.',
+  // Luiz (27/12/2026 15h31): a obra para uns minutos enquanto o Atlas publica o que está pronto.
+  publicando: 'O Atlas está publicando o que já ficou pronto. Continua sozinho quando a publicação terminar.',
 }
 export type ProvaMudanca = 'vista' | 'com-erro' | 'sem-prova' | 'abriu' | 'conferindo'
 
