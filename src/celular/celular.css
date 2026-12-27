@@ -666,7 +666,7 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud__item-txt small.cel-lp__chip--pronto { background: var(--lime); color: var(--onLime); font-weight: 600; }
 
 /* Pedidos em abas por etapa (Luiz, 27/12/2026 14h09, protótipo A aprovado). */
-.cel-mud__abas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--cardB); }
+.cel-mud__abas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--cardB); }
 .cel-mud__aba { min-height: 64px; padding: 6px 0 8px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--mute); font: 500 14px 'Geist', sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; }
 .cel-mud__aba b { font-size: 22px; font-weight: 700; line-height: 1.1; }
 .cel-mud__aba[aria-pressed='true'] { border-bottom-color: var(--lime); color: var(--text); }

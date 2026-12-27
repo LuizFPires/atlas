@@ -463,12 +463,12 @@ const SetaVoltar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="n
  */
 const ROTULO_LISTA: Record<EstadoItemLista, string> = { fila: 'Na fila', desenhando: 'Desenhando', pronto: 'Pronto para você ver', aprovado: 'Aprovado', bloqueado: 'O Atlas não faz este', erro: 'Não deu para desenhar', servico: 'Precisa de um serviço de fora' }
 
-type AbaPedidos = 'aprovar' | 'obra' | 'publicar' | 'noar'
-const ABAS_PEDIDOS: readonly AbaPedidos[] = ['aprovar', 'obra', 'publicar', 'noar']
-const VEZ_DELE: readonly AbaPedidos[] = ['aprovar', 'publicar']
-const NOME_ABA_PEDIDOS: Record<AbaPedidos, string> = { aprovar: 'Aprovar', obra: 'Em obra', publicar: 'Publicar', noar: 'No ar' }
+// Uma por etapa, na ordem em que acontece (Luiz, 27/12/2026 17h17 e 17h20).
+type AbaPedidos = 'desenho' | 'aprovar' | 'obra' | 'publicar' | 'noar'
+const ABAS_PEDIDOS: readonly AbaPedidos[] = ['desenho', 'aprovar', 'obra', 'publicar', 'noar']
+const NOME_ABA_PEDIDOS: Record<AbaPedidos, string> = { desenho: 'Desenho', aprovar: 'Aprovar', obra: 'Em obra', publicar: 'Publicar', noar: 'No ar' }
 const VAZIO_ABA_PEDIDOS: Record<AbaPedidos, string> = {
-  aprovar: 'Nada para aprovar agora.', obra: 'Nenhum pedido em obra agora.', publicar: 'Nada pronto para publicar agora.', noar: 'Nenhuma mudança no ar ainda.',
+  desenho: 'Nada sendo desenhado agora.', aprovar: 'Nada para aprovar agora.', obra: 'Nenhum pedido em obra agora.', publicar: 'Nada pronto para publicar agora.', noar: 'Nenhuma mudança no ar ainda.',
 }
 
 const CORTE_PEDIDO = 160
@@ -560,7 +560,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
       // Não foi: o que ele escreveu volta para o campo, para mandar de novo sem repetir.
       if (!ok) { setRecem(null); setTexto(guardado.texto); setFotos(guardado.fotos); setDocs(guardado.docs) }
     })
-    setTexto(''); setFotos([]); setDocs([]); setPedindo(false); setAbaPedidos('obra')
+    setTexto(''); setFotos([]); setDocs([]); setPedindo(false); setAbaPedidos('desenho')
   }
   const [printDoc, setPrintDoc] = useState<string | null>(null)
   const [esperandoPrint, setEsperandoPrint] = useState<string | null>(null)
@@ -645,13 +645,16 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
   const listaAtlas = (lista ?? []).filter((x) => x.estado === 'fila' || x.estado === 'desenhando')
   const listaVoce = (lista ?? []).filter((x) => !listaAtlas.includes(x))
   const esperandoTudo: { id: string; texto?: string; arquivos?: string[]; criado_em: string }[] = [...(recem && !chegou ? [{ id: 'recem', texto: recem.texto, arquivos: recem.arquivos, criado_em: '' }] : []), ...esperando]
+  const esperaVoce = listaVoce.length + (pl ? 1 : 0) + (!pl && mudanca?.guardado ? 1 : 0)
   const numeros: Record<AbaPedidos, number> = {
-    aprovar: listaVoce.length + (pl ? 1 : 0) + (!pl && mudanca?.guardado ? 1 : 0),
-    obra: fazendo.length + listaAtlas.length + esperandoTudo.length,
+    desenho: listaAtlas.length + esperandoTudo.length,
+    aprovar: esperaVoce,
+    obra: fazendo.length,
     publicar: grupos.length,
     noar: noAr.length,
   }
-  const sugerida = ABAS_PEDIDOS.find((a) => VEZ_DELE.includes(a) && numeros[a] > 0) ?? ABAS_PEDIDOS.find((a) => numeros[a] > 0) ?? null
+  const vezDele = (a: AbaPedidos) => (a === 'aprovar' || a === 'publicar') && numeros[a] > 0
+  const sugerida = ABAS_PEDIDOS.find(vezDele) ?? ABAS_PEDIDOS.find((a) => numeros[a] > 0) ?? null
   if (abaPedidos === null && sugerida) setAbaPedidos(sugerida)
   const abaAtual = abaPedidos ?? sugerida ?? 'obra'
   const itemDaLista = (it: NonNullable<MudancaCelular['lista']>[number]) => (
@@ -735,7 +738,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
       {/* Uma aba por etapa (Luiz, 27/12/2026 14h09, protótipo A aprovado). O número fica laranja quando espera ele. */}
       <div className="cel-mud__abas" role="group" aria-label="Etapas dos pedidos">
         {ABAS_PEDIDOS.map((a) => (
-          <button key={a} type="button" aria-pressed={abaAtual === a} className={VEZ_DELE.includes(a) && numeros[a] > 0 ? 'cel-mud__aba cel-mud__aba--vez' : 'cel-mud__aba'} onClick={() => { setAbaPedidos(a); setItemAberto(null) }}><b>{numeros[a]}</b> <span>{NOME_ABA_PEDIDOS[a]}</span></button>
+          <button key={a} type="button" aria-pressed={abaAtual === a} className={vezDele(a) ? 'cel-mud__aba cel-mud__aba--vez' : 'cel-mud__aba'} onClick={() => { setAbaPedidos(a); setItemAberto(null) }}><b>{numeros[a]}</b> <span>{NOME_ABA_PEDIDOS[a]}</span></button>
         ))}
       </div>
       {avisos}
@@ -792,8 +795,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
         {listaVoce.length > 0 && <ul className="cel-lista" aria-label="Seus pedidos">{listaVoce.map(itemDaLista)}</ul>}
         {aprovadosLista > 0 && <button type="button" className="cel-botao" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'lista_implementar' }, 'Combinado: os aprovados foram para a obra. O Atlas avisa quando ficarem prontos.')}>{aprovadosLista === 1 ? 'Implementar 1 aprovado' : `Implementar ${aprovadosLista} aprovados`}</button>}
       </>}
-      {abaAtual === 'obra' && <>
-        {numeros.obra > 0 && ligado && !paradaPorVoce && !fazendo.some((p) => p.andamento && p.andamento !== 'publicando') && <span className="cel-sub">O Atlas está cuidando destes. Você não precisa fazer nada.</span>}
+      {abaAtual === 'desenho' && <>
         {!ligado && listaAtlas.length > 0 && <span className="cel-sub" role="status">O notebook está desligado: quem desenha e constrói é ele. Os pedidos continuam sozinhos quando ele ligar com o Atlas aberto.</span>}
         {esperandoTudo.map((e) => (
           <div key={e.id} className="cel-mud__guardado" role="group" aria-label="Pedido esperando o notebook">
@@ -803,6 +805,11 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
             <span className="cel-sub">{atualizando ? 'O Atlas está se atualizando no notebook. Ele lê o seu pedido assim que voltar, em uns 2 minutos.' : ligado ? 'Já já o Atlas mostra aqui o que entendeu.' : 'O pedido está guardado. Quando o notebook ligar, o Atlas lê e mostra aqui o que entendeu. Nada se perde.'}</span>
           </div>
         ))}
+        {listaAtlas.length > 0 && ligado && <span className="cel-sub">O Atlas está desenhando. Quando ficar pronto, vai para Aprovar.</span>}
+        {listaAtlas.length > 0 && <ul className="cel-lista" aria-label="Pedidos sendo desenhados">{listaAtlas.map(itemDaLista)}</ul>}
+      </>}
+      {abaAtual === 'obra' && <>
+        {numeros.obra > 0 && ligado && !paradaPorVoce && !fazendo.some((p) => p.andamento && p.andamento !== 'publicando') && <span className="cel-sub">O Atlas está cuidando destes. Você não precisa fazer nada.</span>}
         {fazendo.length > 0 && (
           <div role="group" aria-label={`Fazendo agora · ${fazendo.length}`} className="cel-mud__grupo">
             {fazendo.map((p) => (
@@ -822,7 +829,6 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
             ))}
           </div>
         )}
-        {listaAtlas.length > 0 && <ul className="cel-lista" aria-label="Pedidos sendo desenhados">{listaAtlas.map(itemDaLista)}</ul>}
       </>}
       {abaAtual === 'publicar' && <>
         {grupos.length > 0 && (

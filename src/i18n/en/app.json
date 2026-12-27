@@ -1,4 +1,5 @@
 {
+  "O Atlas está desenhando. Quando ficar pronto, vai para Aprovar.": "Atlas is drawing it. When it's ready, it moves to Approve.",
   "O Atlas está se atualizando no notebook. Ele lê o seu pedido assim que voltar, em uns 2 minutos.": "Atlas is updating on the laptop. It will read your request as soon as it's back, in about 2 minutes.",
   "Mandando o pedido": "Sending the request",
   "Esperando o Atlas voltar": "Waiting for Atlas to come back",
@@ -32,7 +33,8 @@
   "Seu notebook": "Your laptop",
   "Ajustando a tampa": "Adjusting the lid",
 "Em obra": "Building",
-"Nada para aprovar agora.": "Nothing to approve right now.",
+"Nada sendo desenhado agora.": "Nothing being drawn right now.",
+  "Nada para aprovar agora.": "Nothing to approve right now.",
 "Nenhum pedido em obra agora.": "No requests being built right now.",
 "Nada pronto para publicar agora.": "Nothing ready to publish right now.",
 "Etapas dos pedidos": "Request stages",

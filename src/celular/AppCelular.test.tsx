@@ -9,8 +9,8 @@ import { criarChaveDoNotebook } from '../app/cifra-celular'
 /** Luiz (25/12/2026, opção A): dentro da obra, cada parte tem a sua aba na barra de baixo. */
 const irAba = async (nome: 'Obra' | 'Pedidos' | 'Usar' | 'Ajustes') => userEvent.click(within(await screen.findByRole('tablist', { name: 'Partes da obra' })).getByRole('tab', { name: new RegExp(`^${nome}`) }))
 /** As abas de Pedidos (Luiz, 27/12/2026 14h09): uma por etapa, com a quantidade em cima. */
-const abaPedidos = (nome: 'Aprovar' | 'Em obra' | 'Publicar' | 'No ar') => within(screen.getByRole('group', { name: 'Etapas dos pedidos' })).getByRole('button', { name: new RegExp(`^\\d+ ${nome}$`) })
-const irEtapa = (nome: 'Aprovar' | 'Em obra' | 'Publicar' | 'No ar') => userEvent.click(abaPedidos(nome))
+const abaPedidos = (nome: 'Desenho' | 'Aprovar' | 'Em obra' | 'Publicar' | 'No ar') => within(screen.getByRole('group', { name: 'Etapas dos pedidos' })).getByRole('button', { name: new RegExp(`^\\d+ ${nome}$`) })
+const irEtapa = (nome: 'Desenho' | 'Aprovar' | 'Em obra' | 'Publicar' | 'No ar') => userEvent.click(abaPedidos(nome))
 
 const relato = 'Tenho uma barbearia com 3 cadeiras e a agenda vive dando horário duplicado.'
 
@@ -699,7 +699,7 @@ describe('tudo pelo celular', () => {
     // O servidor ainda nem respondeu: o cartão já está na tela, na aba Em obra, e a conta já soma.
     const esp = screen.getByRole('group', { name: 'Pedido esperando o notebook' })
     expect(esp).toHaveTextContent('fio-resumo-no-grupo.md')
-    expect(abaPedidos('Em obra')).toHaveTextContent('1')
+    expect(abaPedidos('Desenho')).toHaveTextContent('1')
     soltar()
     await waitFor(() => expect(api.pedidos.at(-1)?.tipo).toBe('mudanca'))
     await new Promise((r) => setTimeout(r, 80))
@@ -736,7 +736,7 @@ describe('tudo pelo celular', () => {
     await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
     await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
     await irAba('Pedidos')
-    await irEtapa('Em obra')
+    await irEtapa('Desenho')
     expect(screen.getByRole('group', { name: 'Pedido esperando o notebook' })).toHaveTextContent('O Atlas está se atualizando no notebook. Ele lê o seu pedido assim que voltar, em uns 2 minutos.')
   })
 
@@ -797,7 +797,7 @@ describe('tudo pelo celular', () => {
   })
 
   // Luiz (27/12/2026 11h39, prints): "Com o Atlas 1 pedido" sem nenhum embaixo, e o texto longo cortado sem aviso.
-  test('pedido longo esperando o notebook: fica na aba "Em obra", com "Ver tudo" para ler inteiro', async () => {
+  test('pedido longo esperando o notebook: fica na aba "Desenho", com "Ver tudo" para ler inteiro', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
     const api = criarApiCelularFixture({ ligado: false, notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos: [] } }) } })
     render(<AppCelular api={api} intervalo={20} />)
@@ -810,8 +810,8 @@ describe('tudo pelo celular', () => {
     fireEvent.change(within(pedir).getByLabelText('O que você quer mudar'), { target: { value: `${'Filtros soltos na aba Custos. '.repeat(12)}Fim do pedido.` } })
     await userEvent.click(within(pedir).getByRole('button', { name: 'Mandar o pedido' }))
     const esp = await screen.findByRole('group', { name: 'Pedido esperando o notebook' }, { timeout: 2000 })
-    expect(abaPedidos('Em obra')).toHaveTextContent('1')
-    expect(abaPedidos('Em obra')).toHaveAttribute('aria-pressed', 'true')
+    expect(abaPedidos('Desenho')).toHaveTextContent('1')
+    expect(abaPedidos('Desenho')).toHaveAttribute('aria-pressed', 'true')
     expect(esp).not.toHaveTextContent('Fim do pedido.')
     expect(esp).toHaveTextContent('…')
     await userEvent.click(within(esp).getByRole('button', { name: 'Ver tudo' }))
@@ -851,8 +851,14 @@ describe('tudo pelo celular', () => {
     // Dois lados (26/12/2026): o que espera a pessoa e o que está com o Atlas.
     const l = within(mud).getByRole('list', { name: 'Seus pedidos' })
     expect(within(l).getByText('Pronto para você ver')).toBeInTheDocument()
-    await irEtapa('Em obra')
+    // Luiz (27/12/2026 17h17): da esquerda para a direita, na ordem em que acontece. O que está sendo desenhado vem antes da obra.
+    expect(within(mud).queryByRole('list', { name: 'Pedidos sendo desenhados' })).toBeNull()
+    await irEtapa('Desenho')
     expect(within(within(mud).getByRole('list', { name: 'Pedidos sendo desenhados' })).getByText('Desenhando')).toBeInTheDocument()
+    expect(screen.getAllByRole('group', { name: 'Etapas dos pedidos' })[0].textContent).toMatch(/Desenho.*Aprovar.*Em obra.*Publicar.*No ar/)
+    expect(abaPedidos('Aprovar').className).toContain('--vez')
+    expect(abaPedidos('Desenho').className).not.toContain('--vez')
+    expect(abaPedidos('Em obra')).toHaveTextContent('0')
     await irEtapa('Aprovar')
     await userEvent.click(within(within(mud).getByRole('list', { name: 'Seus pedidos' })).getByRole('button', { name: /Logo no Entrar/ }))
     // Aprovar tela por tela (26/12/2026): as telas vêm do computador e abrem sozinhas (ver TelasCelular.test.tsx).
@@ -1005,6 +1011,7 @@ describe('tudo pelo celular', () => {
     expect(within(mud).queryByText('Desenhando')).toBeNull()
     expect(within(within(mud).getByRole('list', { name: 'Pedidos sendo desenhados' })).getByText('Espera o notebook ligar')).toBeInTheDocument()
     expect(within(mud).getByText(/O notebook está desligado: quem desenha e constrói é ele/)).toBeInTheDocument()
+    await irEtapa('Em obra')
     expect(within(mud).getByText(/5ª da fila: começa quando o notebook ligar/)).toBeInTheDocument()
     expect(within(mud).queryByText(/por volta das/)).toBeNull()
   })
@@ -1054,10 +1061,10 @@ describe('tudo pelo celular', () => {
     const mud = await screen.findByRole('region', { name: 'Mudanças' })
     // Abre na etapa que espera ele, e cada etapa mostra só o que é dela.
     expect(abaPedidos('Publicar')).toHaveAttribute('aria-pressed', 'true')
-    expect(['Aprovar', 'Em obra', 'Publicar', 'No ar'].map((n) => abaPedidos(n as 'Aprovar').textContent)).toEqual(['0 Aprovar', '1 Em obra', '2 Publicar', '1 No ar'])
+    expect(['Desenho', 'Aprovar', 'Em obra', 'Publicar', 'No ar'].map((n) => abaPedidos(n as 'Desenho').textContent)).toEqual(['0 Desenho', '0 Aprovar', '1 Em obra', '2 Publicar', '1 No ar'])
     expect(within(mud).queryByText('Preços automáticos do orçamento')).not.toBeInTheDocument()
-    await irEtapa('Aprovar')
-    expect(within(mud).getByText('Nada para aprovar agora.')).toBeInTheDocument()
+    await irEtapa('Desenho')
+    expect(within(mud).getByText('Nada sendo desenhado agora.')).toBeInTheDocument()
     await irEtapa('Publicar')
     await userEvent.click(within(mud).getByRole('button', { name: 'Testar as 2 agora' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'testar_prontas' } })
