@@ -4,4 +4,6 @@
 //  - clipboard-sanitized-write: os botões "Copiar" (só escrever; LER a área de transferência continua negado).
 const PERMITIDAS = new Set(['media', 'clipboard-sanitized-write'])
 const permissaoDoApp = (permissao) => PERMITIDAS.has(String(permissao))
-module.exports = { permissaoDoApp }
+// Os sites das contas abertos dentro do Atlas: só ESCREVER na área de transferência (o botão "copiar" deles). Nada de ler, câmera etc.
+const permissaoDoSite = (permissao) => String(permissao) === 'clipboard-sanitized-write'
+module.exports = { permissaoDoApp, permissaoDoSite }

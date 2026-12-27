@@ -92,7 +92,26 @@ export const CHAVE_GITHUB = /^gh[po]_[A-Za-z0-9]{30,251}$/
 /** O formato da chave da Vercel (igual ao do processo principal, contas-cli.cjs). */
 export const chaveVercelValida = (c: string) => /^[A-Za-z0-9_-]{20,200}$/.test(c)
 /** O formato da chave do Fly.io (igual ao do processo principal, contas-cli.cjs). */
-export const chaveFlyValida = (c: string) => c.length <= 4000 && /^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(c)
+export const chaveFlyValida = (c: string) => 'chave' in lerChaveFly(c)
+export type ErroChaveFly = 'vazia' | 'pedaco' | 'outra-coisa'
+/** A chave do Fly.io a partir do que foi colado (igual ao contas-cli.cjs): tira espaços e aspas, aceita colada duas vezes. */
+export function lerChaveFly(bruto: string): { chave: string } | { erro: ErroChaveFly } {
+  const t = String(bruto ?? '').replace(/[\s"'`\u200B-\u200F\u2060\uFEFF]+/g, '')
+  if (!t) return { erro: 'vazia' }
+  // Colada duas vezes: cada cópia começa com FlyV1; vale a última. Sem o "FlyV1", o Atlas põe.
+  const partes = t.split(/FlyV1(?=f[mo]\d_)/)
+  const i = partes[partes.length - 1].search(/f[mo]\d_/)
+  if (i !== 0) return { erro: 'outra-coisa' }
+  const miolo = partes[partes.length - 1]
+  if (!/^[A-Za-z0-9_+/=,-]+$/.test(miolo) || miolo.length > 16_000) return { erro: 'outra-coisa' }
+  if (miolo.length < 40) return { erro: 'pedaco' }
+  return { chave: /^fo/.test(miolo) ? miolo : `FlyV1 ${miolo}` }
+}
+export function textoChaveFly(e: ErroChaveFly): string {
+  if (e === 'vazia') return 'O campo está vazio. No site do Fly.io, clique no botão de copiar ao lado da chave e cole aqui.'
+  if (e === 'pedaco') return 'Veio só um pedaço da chave. No site do Fly.io, clique no botão de copiar ao lado dela (sem selecionar com o mouse) e cole aqui.'
+  return 'O que está no campo não é a chave do Fly.io: deve ser um texto que você copiou antes. No site do Fly.io, clique no botão de copiar ao lado da chave e cole aqui de novo.'
+}
 
 export function criarLigarContasFixture(ligadas: (ContaLigavel | 'fly' | Gateway)[] = [], opcoes: { /** O Atlas novo: entrar no site e digitar o código (o código de exemplo é ab12cd34). */ entrarSupabase?: boolean } = {}): LigarContasFixture & { readonly abertasFly: PaginaFly[]; readonly abertasVercel: number } {
   const est: Record<ContaLigavel, EstadoLigacao> = { github: 'pendente', supabase: 'pendente', hosp: 'pendente' }

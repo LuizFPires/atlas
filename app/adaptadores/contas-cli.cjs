@@ -51,7 +51,20 @@ function arquivoFlyctl(plataforma, arch) {
   return `${so}_${cpu}.${so === 'Windows' ? 'zip' : 'tar.gz'}`
 }
 /** Chave do Fly.io: "FlyV1 fm2_…" (a do painel, pode ter várias partes separadas por vírgula) ou fo1_/fm2_ sozinha. */
-const chaveFlyValida = (c) => typeof c === 'string' && c.length <= 4000 && /^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(c)
+const chaveFlyValida = (c) => typeof c === 'string' && 'chave' in lerChaveFly(c)
+/** Igual à da tela (ponte-ligar-contas.ts): tira espaços e aspas, aceita colada duas vezes (Luiz, 26/12/2026 21h37). */
+function lerChaveFly(bruto) {
+  const t = String(bruto ?? '').replace(/[\s"'`\u200B-\u200F\u2060\uFEFF]+/g, '')
+  if (!t) return { erro: 'vazia' }
+  // Colada duas vezes: cada cópia começa com FlyV1; vale a última. Sem o "FlyV1", o Atlas põe.
+  const partes = t.split(/FlyV1(?=f[mo]\d_)/)
+  const i = partes[partes.length - 1].search(/f[mo]\d_/)
+  if (i !== 0) return { erro: 'outra-coisa' }
+  const miolo = partes[partes.length - 1]
+  if (!/^[A-Za-z0-9_+/=,-]+$/.test(miolo) || miolo.length > 16_000) return { erro: 'outra-coisa' }
+  if (miolo.length < 40) return { erro: 'pedaco' }
+  return { chave: /^fo/.test(miolo) ? miolo : `FlyV1 ${miolo}` }
+}
 
 /** Baixa só do GitHub oficial do Fly.io (https, segue redirecionamento para o armazenamento do próprio GitHub). */
 function baixarArquivo(url, destino, { saltos = 5 } = {}) {
@@ -391,9 +404,8 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ca
     async guardarChaveFly(bruta) {
       // Guarda a chave inteira (com o "FlyV1 " do começo), mesmo que a pessoa tenha colado só o pedaço "fm2_…": é assim que o
       // Fly.io e a ferramenta dele esperam. Espaços e quebras de linha do copiar e colar saem.
-      const colada = String(bruta ?? '').trim().replace(/\s*,\s*/g, ',').replace(/^FlyV1\s+/, 'FlyV1 ')
-      const chave = /^fm\d_/.test(colada) ? `FlyV1 ${colada}` : colada
-      if (!chaveFlyValida(chave)) return { ok: false, motivo: 'formato' }
+      const { chave } = lerChaveFly(bruta)
+      if (!chave) return { ok: false, motivo: 'formato' }
       try {
         const r = await apiFly('GET', '/v1/apps?org_slug=personal', chave)
         if (!r || typeof r !== 'object') return { ok: false, motivo: 'sem-internet' }
@@ -498,4 +510,4 @@ function criarContasCli({ dadosApp, cofre, apiSupabase = null, apiFly = null, ca
   return self
 }
 
-module.exports = { RE_INSTAVEL, RE_BUILD, rodarProcesso, comandoGh, criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE, CHAVE_FLY, CHAVE_VERCEL, chaveVercelValida, FLYCTL, chaveFlyValida, arquivoFlyctl, baixarArquivo }
+module.exports = { RE_INSTAVEL, RE_BUILD, rodarProcesso, comandoGh, criarContasCli, codigoEEndereco, chaveSupabaseValida, CHAVE_SUPABASE, CHAVE_FLY, CHAVE_VERCEL, chaveVercelValida, FLYCTL, chaveFlyValida, lerChaveFly, arquivoFlyctl, baixarArquivo }

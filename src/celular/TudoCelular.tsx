@@ -21,6 +21,7 @@ import { CartaoServico } from '../app/CartaoServico'
 import { textoDaChave } from '../app/servico-textos'
 import { Alca } from './Alca'
 import { conferirChave } from './conferir-chave'
+import { lerChaveFly, textoChaveFly } from '../app/ponte-ligar-contas'
 
 export type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
 
@@ -154,8 +155,9 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
     if (await trancarEMandar('vercel', t)) setChaveVercel('')
   }
   const mandarChaveFly = async () => {
-    const t = chaveFly.trim()
-    if (!/^(FlyV1 )?(fm\d_|fo\d_)[A-Za-z0-9_+/=,-]{30,}$/.test(t)) { setErro('Essa chave não tem o formato do Fly.io: ela começa com FlyV1 fm2_. Copie de novo no site.'); return }
+    const lida = lerChaveFly(chaveFly)
+    if ('erro' in lida) { setChaveFly(''); setErro(textoChaveFly(lida.erro)); return }
+    const t = lida.chave
     if (!podeMandar) { setErro(SO_LIGADO); return }
     if (!notebook?.chave) { setErro('O notebook ainda não mandou o cadeado para a chave. Espere ele ligar e tente de novo.'); return }
     const cifra = await cifrarParaNotebook(notebook.chave, t)

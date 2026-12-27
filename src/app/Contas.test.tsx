@@ -406,7 +406,7 @@ describe('Fly.io, o funcionário dos fundos', () => {
     expect(f.abertasFly).toEqual(['cartao', 'chave'])
     await userEvent.type(screen.getByLabelText('Chave do Fly.io'), 'senha')
     await clicar('Pronto')
-    expect(screen.getByRole('alert')).toHaveTextContent(/não parece a chave do Fly.io/)
+    expect(screen.getByRole('alert')).toHaveTextContent(/não é a chave do Fly.io/)
     await userEvent.clear(screen.getByLabelText('Chave do Fly.io'))
     await userEvent.type(screen.getByLabelText('Chave do Fly.io'), 'FlyV1 fm2_' + 'a'.repeat(60))
     await clicar('Pronto')

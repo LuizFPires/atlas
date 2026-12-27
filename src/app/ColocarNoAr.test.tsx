@@ -443,6 +443,17 @@ describe('o robô no Fly.io', () => {
     await user.click(screen.getByRole('button', { name: 'Criar e ligar o Fly.io →' }))
     expect(onLigarConta).toHaveBeenCalledWith('fly')
   })
+  // Luiz (26/12/2026 21h44, FIO): "já criei a conta no fly.io, já coloquei o token e ainda fica assim". Voltando das contas, a tela
+  // mostrava o erro velho e só oferecia ligar de novo.
+  test('voltou das contas com o Fly.io ligado: diz que está ligado e o botão continua a publicação', async () => {
+    const erro: EstadoNoAr = { fase: 'erro', nome: 'ponto', passos: [{ id: 'robo', estado: 'erro' }], achados: [], endereco: null, erro: { passo: 'robo', motivo: 'fly-desligado' }, avisos: [] }
+    const iniciar = vi.fn(async () => erro)
+    montar({ ...criarNoArFixture(), estado: async () => erro, iniciar, conferirAntes: async () => ({ precisaBanco: false, bancoNovo: false, contaLigada: true, bancosAtivos: null, precisaRobo: true, roboLigado: true }) }, { onLigarConta: vi.fn() })
+    expect(await screen.findByText('O Fly.io já está ligado. Falta só continuar.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Criar e ligar o Fly.io →' })).toBeNull(); expect(screen.queryByText(/código:/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Já liguei: continuar →' }))
+    expect(iniciar).toHaveBeenCalled()
+  })
 })
 
 // Pagamento da obra (30/11/2026): a conta (Asaas ou Stripe) só aparece quando a obra cobra.

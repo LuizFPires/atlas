@@ -20,6 +20,7 @@ const chamar = async (canal, ...args) => {
 
 // Só o que o front precisa; nada de Node exposto.
 contextBridge.exposeInMainWorld('atlasDesktop', {
+  area: { ler: () => chamar('atlas:area:ler') },
   argv: ipcRenderer.sendSync('atlas:argv'),
   plataforma: process.platform === 'darwin' ? 'mac' : 'windows', // M46: as telas usam as palavras do computador do cliente
   // M47: primeiro uso no Mac (o Atlas prepara o computador). No Windows não existe (o instalador já fez).

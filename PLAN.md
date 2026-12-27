@@ -1804,4 +1804,4 @@ tela: Mudanças do sistema
 - [ ] 1. Lista com situação, último teste e custo estimado
 - [ ] 2. Aviso no computador e no celular quando um serviço falha de verdade
 
-Notas: 
+Notas:  | 26/12 (Luiz 21h37 e 21h40, FIO): o botão de copiar dos sites abertos dentro do Atlas era bloqueado em silêncio; agora funciona. Menu do botão direito em todo o app, botão "Colar a chave copiada" em todo campo de chave, e a chave do Fly.io colada com espaço, aspas ou duas vezes é aceita. | 26/12 (Luiz 21h44, FIO): "Colocar no ar" parado por conta desligada percebe quando a conta já foi ligada e oferece continuar. | 26/12 (Luiz 21h45, FIO): "Publicar agora" depois de uma tentativa com erro começa de novo de verdade (antes só abria o erro velho).

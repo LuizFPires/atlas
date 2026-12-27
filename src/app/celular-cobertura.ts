@@ -23,6 +23,7 @@ export const COBERTURA: Record<string, Cobertura> = {
   'atlas:servidor:postar': { interno: 'canal com o servidor (é por ele que o celular fala com o notebook)' },
   // Avisos aos clientes (29/11/2026): ajuste fino do sistema já no ar, não faz a obra andar. Pelo celular, o mesmo se pede em
   // "Pedir mudança" (ex.: "parar o aviso de cancelado"), que já existe no celular.
+  'atlas:area:ler': { interno: 'botão "Colar a chave copiada" do computador; no celular, colar é do próprio teclado' },
   'atlas:avisos:resumo': { excecao: 'Painel dos avisos aos clientes: só leitura do sistema no ar; no celular, quem usa o sistema já vê os avisos chegando.' },
   'atlas:avisos:ligar': { excecao: 'Ligar ou desligar um aviso também se pede em Pedir mudança, que já funciona pelo celular.' },
   'atlas:avisos:teste': { excecao: 'O teste chega no próprio celular do dono; pelo celular, ele confere pedindo um aviso em Pedir mudança.' },

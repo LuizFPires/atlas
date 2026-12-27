@@ -1,6 +1,7 @@
 // "Esta mudança precisa de um serviço de fora" (Luiz, 26/12/2026 20h21, caso do FIO; protótipo aprovado às 20h58): diz para que serve,
 // quanto deve custar e o que falta, ANTES de construir. A chave é colada aqui, guardada no Supabase da própria obra e testada na hora.
 // O mesmo cartão serve ao computador e ao celular (lá a chave vai trancada e o resultado chega pelo próximo recado do computador).
+import { CampoChave } from './CampoChave'
 import { useId, useState } from 'react'
 import type { ServicoFora } from './ponte-posobra'
 import { textoDaObra } from './ponte-cota'
@@ -51,9 +52,9 @@ function Servico({ s, acoes, ocupado, principal }: { s: ServicoFora; acoes: Acoe
         ? <div className="at-sf__acoes"><button type="button" className={ok} disabled={travado} onClick={acoes.ligarFly}>Ligar o Fly.io</button></div>
         : colando ? (
           <>
-            <label className="at-sf__campo" htmlFor={id}>{`Chave: ${nome}`}
-              <input id={id} type="password" autoComplete="off" spellCheck={false} value={chave} disabled={travado} onChange={(e) => { setChave(e.target.value); setResposta(null) }} />
-            </label>
+            <div className="at-sf__campo"><label htmlFor={id}>{`Chave: ${nome}`}</label>
+              <CampoChave id={id} valor={chave} disabled={travado} onMudar={(v) => { setChave(v); setResposta(null) }} />
+            </div>
             <span className="at-sf__menor">{s.comeca && s.id !== 'zapi' ? `Ela começa com ${s.comeca}. ` : ''}Nunca mande a chave por WhatsApp, e-mail ou print: quem tem a chave gasta o seu saldo.</span>
             <div className="at-sf__acoes">{guardar}<button type="button" className="at-sf__link" onClick={() => acoes.abrir(s.id, 'chaves')}>Criar a chave no site</button></div>
           </>
