@@ -67,7 +67,8 @@
 @media (prefers-reduced-motion: reduce) { .at-ct__cartao--lime .at-ct__selo .at-ct__ponto { animation: none; } }
 /* Excluir obra: lixeira no canto do cartão (só obras em andamento) e confirmação que avisa que não tem volta. */
 .at-ct__cartao { position: relative; }
-.at-ct__lixeira { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border-radius: 10px; border: 0; background: rgba(16, 18, 20, 0.84); color: #EDEFEA; display: grid; place-items: center; cursor: pointer; opacity: 0.85; }
+/* Luiz, 27/12/2026: embaixo da cena (150px), para não cobrir o selo "FALTA TERMINAR · ETAPA 4 DE 6". */
+.at-ct__lixeira { position: absolute; right: 10px; top: 104px; width: 36px; height: 36px; border-radius: 10px; border: 0; background: rgba(16, 18, 20, 0.84); color: #EDEFEA; display: grid; place-items: center; cursor: pointer; opacity: 0.85; }
 .at-ct__lixeira:hover, .at-ct__lixeira:focus-visible { opacity: 1; color: #F05A4F; outline: 2px solid #F05A4F; outline-offset: 1px; }
 .at-ct__enviar { right: 52px; }
 .at-ct__enviar--so { right: 10px; }

@@ -1833,4 +1833,4 @@ tela: Painel da obra
 - [ ] 1. Aviso no celular quando depende do dono, quando para de funcionar e quando o objetivo é cumprido
 - [ ] 2. O teste falhou: mostra onde parou e muda o caminho; depois de 3 tentativas, procura outro jeito
 
-Notas:
+Notas: | 27/12 08h12 (Luiz, print): o menu lateral sumia no Canteiro porque a tela de aprovar desenhos usava a mesma classe raiz (.at-ct, position fixed). Classes separadas (at-apv, at-tgratis), botões do cartão embaixo da cena e teste classes-unicas que reprova classe com dois donos. | 27/12 08h24 (Luiz): o cartão "Quando você vai dizer funcionou?" saiu do computador e do celular: ocupava meia tela e pedia para resumir numa frase um sistema com muitas funções. O novo desenho confere, uma a uma, as regras que o dono já contou (projeto.md) e o "Chamar o Claude" investiga o problema relatado e devolve as ações. As telas da parte 1 ficam no código, desligadas, até o desenho novo ser aprovado.

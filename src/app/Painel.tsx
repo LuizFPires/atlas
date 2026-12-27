@@ -438,7 +438,7 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       {!caminho && noAr && (
         <div className="at-pn__pronta" role="status">
           <span className="at-pn__pronta-bola"><Icone nome="check" tamanho={24} /></span>
-          <div className="at-pn__pronta-txt"><b>O {obra.nome} está no ar e funcionando.</b><span>{fraseConserto}</span></div>
+          <div className="at-pn__pronta-txt"><b>O {obra.nome} está no ar.</b><span>{fraseConserto}</span></div>
         </div>
       )}
       {!caminho && concluida && onPublicarAgora && (

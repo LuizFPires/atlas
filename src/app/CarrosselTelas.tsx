@@ -33,7 +33,7 @@ function Desenho({ doc, aparelho, titulo }: { doc: string; aparelho: 'celular' |
     o.observe(el)
     return () => o.disconnect()
   }, [l, a])
-  return <div ref={ref} className="at-ct__moldura"><div className="at-ct__desenho" style={{ width: Math.round(l * escala), height: Math.round(a * escala) }}><iframe title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} style={{ width: l, height: a, transform: `scale(${escala})` }} /></div></div>
+  return <div ref={ref} className="at-apv__moldura"><div className="at-apv__desenho" style={{ width: Math.round(l * escala), height: Math.round(a * escala) }}><iframe title={titulo} sandbox={SANDBOX_PREVIEW} srcDoc={doc} referrerPolicy="no-referrer" tabIndex={-1} style={{ width: l, height: a, transform: `scale(${escala})` }} /></div></div>
 }
 
 interface Props {
@@ -99,91 +99,91 @@ export function CarrosselTelas({ pedido, previa, decisoes, soVer = false, onDeci
   const decidir = (d: 'aprovada' | 'ajustar', quer?: string) => void agir(() => onDecidir(t.id, d, quer), seguir)
   const pedirDiferente = () => { const d = decisoes[t.id]; setTexto(d?.d === 'ajustar' ? d.quer : ''); setPedindo(true) }
   // Rolar uma foto rola a outra: a mudança pode estar mais embaixo, e a comparação é sempre do mesmo pedaço.
-  const juntas = (e: UIEvent<HTMLDivElement>) => { for (const x of caixa.current?.querySelectorAll<HTMLDivElement>('.at-ct__foto') ?? []) if (x !== e.currentTarget && Math.abs(x.scrollTop - e.currentTarget.scrollTop) > 1) x.scrollTop = e.currentTarget.scrollTop }
-  const quadro = (q: Quadro, titulo: string): ReactNode => !q ? <p className="at-ct__vazio">Não consegui mostrar esta tela.</p>
-    : 'img' in q ? <div className={`at-ct__foto at-ct__foto--${t.aparelho}`} tabIndex={0} onScroll={juntas} role="group" aria-label={`${titulo}: role para ver a tela toda`}><img src={q.img} alt={titulo} /></div>
+  const juntas = (e: UIEvent<HTMLDivElement>) => { for (const x of caixa.current?.querySelectorAll<HTMLDivElement>('.at-apv__foto') ?? []) if (x !== e.currentTarget && Math.abs(x.scrollTop - e.currentTarget.scrollTop) > 1) x.scrollTop = e.currentTarget.scrollTop }
+  const quadro = (q: Quadro, titulo: string): ReactNode => !q ? <p className="at-apv__vazio">Não consegui mostrar esta tela.</p>
+    : 'img' in q ? <div className={`at-apv__foto at-apv__foto--${t.aparelho}`} tabIndex={0} onScroll={juntas} role="group" aria-label={`${titulo}: role para ver a tela toda`}><img src={q.img} alt={titulo} /></div>
       : <Desenho doc={q.doc} aparelho={t.aparelho} titulo={titulo} />
   const quando = quandoTirada(t.tiradaEm)
   const nome = textoDaObra(t.nome, 60)
   const esquerda = t.tipo === 'nova'
-    ? <div className="at-ct__sem"><b>Esta tela ainda não existe</b><span>Ela será criada nesta mudança.</span></div>
+    ? <div className="at-apv__sem"><b>Esta tela ainda não existe</b><span>Ela será criada nesta mudança.</span></div>
     : t.tipo === 'conversa'
-      ? <div className="at-ct__sem"><b>É uma conversa, não uma tela do sistema</b><span>O Atlas não consegue fotografar a conversa de hoje. Ao lado, um exemplo de como ela vai ser.</span></div>
+      ? <div className="at-apv__sem"><b>É uma conversa, não uma tela do sistema</b><span>O Atlas não consegue fotografar a conversa de hoje. Ao lado, um exemplo de como ela vai ser.</span></div>
       : quadro(t.antes, t.tipo === 'desenho' ? `${nome}: desenho anterior` : `${nome}: foto de hoje`)
   const rotuloAntes = t.tipo === 'desenho' ? 'Desenho anterior' : 'Hoje'
   const notaAntes = t.tipo === 'desenho' ? 'Não é foto do seu sistema' : t.tipo === 'existe' ? `Foto do seu sistema${quando ? `, ${quando}` : ''}${real?.amostra ? '. Nomes e números de exemplo' : ''}` : ''
   const temPar = t.tipo === 'existe' || t.tipo === 'desenho'
   return createPortal(
-    <div ref={caixa} tabIndex={-1} className="at-ct" role="dialog" aria-modal="true" aria-label={`${textoDaObra(pedido, 80)}: ver tela por tela`}>
-      <header className="at-ct__topo">
+    <div ref={caixa} tabIndex={-1} className="at-apv" role="dialog" aria-modal="true" aria-label={`${textoDaObra(pedido, 80)}: ver tela por tela`}>
+      <header className="at-apv__topo">
         <div>
-          <span className="at-ct__pedido">{textoDaObra(pedido, 80)}</span>
+          <span className="at-apv__pedido">{textoDaObra(pedido, 80)}</span>
           <h2 aria-live="polite">{fim ? 'Você viu todas as telas' : <>Tela {i + 1} de {n}: {nome}</>}</h2>
         </div>
-        {!soVer && <span className="at-ct__placar">{ok} {ok === 1 ? 'aprovada' : 'aprovadas'} · {dif} para ajustar · {n - ok - dif} para ver</span>}
-        {n > CABEM && <button type="button" className="at-ct__sec" aria-expanded={lista} aria-label={`Ver a lista das ${n} telas`} onClick={() => setLista((v) => !v)}>Todas as telas</button>}
-        <button type="button" className="at-ct__sec" onClick={onFechar}>Fechar</button>
+        {!soVer && <span className="at-apv__placar">{ok} {ok === 1 ? 'aprovada' : 'aprovadas'} · {dif} para ajustar · {n - ok - dif} para ver</span>}
+        {n > CABEM && <button type="button" className="at-apv__sec" aria-expanded={lista} aria-label={`Ver a lista das ${n} telas`} onClick={() => setLista((v) => !v)}>Todas as telas</button>}
+        <button type="button" className="at-apv__sec" onClick={onFechar}>Fechar</button>
       </header>
-      {n > CABEM && !soVer && <div className="at-ct__andou" role="progressbar" aria-label="Telas que você já decidiu" aria-valuemin={0} aria-valuemax={n} aria-valuenow={ok + dif}><i style={{ width: `${(ok / n) * 100}%` }} /><i className="at-ct__andou-dif" style={{ width: `${(dif / n) * 100}%` }} /></div>}
-      {lista && <div className="at-ct__fundo" onClick={() => setLista(false)} />}
+      {n > CABEM && !soVer && <div className="at-apv__andou" role="progressbar" aria-label="Telas que você já decidiu" aria-valuemin={0} aria-valuemax={n} aria-valuenow={ok + dif}><i style={{ width: `${(ok / n) * 100}%` }} /><i className="at-apv__andou-dif" style={{ width: `${(dif / n) * 100}%` }} /></div>}
+      {lista && <div className="at-apv__fundo" onClick={() => setLista(false)} />}
       {n > 1 && (n <= CABEM || lista) && (
-        <div className={n > CABEM ? 'at-ct__lista' : 'at-ct__abas'} role="group" aria-label="Telas desta mudança">
+        <div className={n > CABEM ? 'at-apv__lista' : 'at-apv__abas'} role="group" aria-label="Telas desta mudança">
           {telas.map((x, k) => {
             const d = decisoes[x.id]?.d
-            return <button key={x.id} type="button" ref={lista && k === i ? (el) => el?.scrollIntoView?.({ block: 'center' }) : undefined} className={`at-ct__aba${k === i && !fim ? ' at-ct__aba--agora' : ''}${d ? ` at-ct__aba--${d}` : ''}`} aria-current={k === i && !fim ? 'true' : undefined} onClick={() => ir(k)}><i aria-hidden="true" />{n > CABEM && <span className="at-ct__num">{k + 1}</span>}<span>{textoDaObra(x.nome, 60)}</span>{!soVer && <small>{d === 'aprovada' ? 'aprovada' : d === 'ajustar' ? 'ajustar' : 'ver'}</small>}</button>
+            return <button key={x.id} type="button" ref={lista && k === i ? (el) => el?.scrollIntoView?.({ block: 'center' }) : undefined} className={`at-apv__aba${k === i && !fim ? ' at-apv__aba--agora' : ''}${d ? ` at-apv__aba--${d}` : ''}`} aria-current={k === i && !fim ? 'true' : undefined} onClick={() => ir(k)}><i aria-hidden="true" />{n > CABEM && <span className="at-apv__num">{k + 1}</span>}<span>{textoDaObra(x.nome, 60)}</span>{!soVer && <small>{d === 'aprovada' ? 'aprovada' : d === 'ajustar' ? 'ajustar' : 'ver'}</small>}</button>
           })}
         </div>
       )}
       {!fim && <>
-        {temPar && <div className="at-ct__barra">
-          <div className="at-ct__vistas" role="group" aria-label="O que mostrar">
+        {temPar && <div className="at-apv__barra">
+          <div className="at-apv__vistas" role="group" aria-label="O que mostrar">
             {(['ambos', 'antes', 'depois'] as const).map((v) => <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}>{v === 'ambos' ? 'Lado a lado' : v === 'antes' ? `Só ${rotuloAntes.toLowerCase()}` : 'Só como vai ficar'}</button>)}
           </div>
-          {previa.semFoto && t.tipo === 'desenho' && <p className="at-ct__aviso">Não consegui fotografar o seu sistema: {SEM_FOTO[previa.semFoto] ?? SEM_FOTO['nao-fotografou']}. Por isso a comparação é entre dois desenhos.</p>}
+          {previa.semFoto && t.tipo === 'desenho' && <p className="at-apv__aviso">Não consegui fotografar o seu sistema: {SEM_FOTO[previa.semFoto] ?? SEM_FOTO['nao-fotografou']}. Por isso a comparação é entre dois desenhos.</p>}
         </div>}
-        <div className="at-ct__palco">
-          <button type="button" className="at-ct__seta" aria-label="Tela anterior" disabled={i === 0} onClick={() => ir(i - 1)}><Icone nome="seta-esquerda" tamanho={24} /></button>
-          <div key={t.id} className={`at-ct__par${t.aparelho === 'celular' ? ' at-ct__par--celular' : ''}${temPar && vista !== 'ambos' ? ' at-ct__par--um' : ''}`}>
+        <div className="at-apv__palco">
+          <button type="button" className="at-apv__seta" aria-label="Tela anterior" disabled={i === 0} onClick={() => ir(i - 1)}><Icone nome="seta-esquerda" tamanho={24} /></button>
+          <div key={t.id} className={`at-apv__par${t.aparelho === 'celular' ? ' at-apv__par--celular' : ''}${temPar && vista !== 'ambos' ? ' at-apv__par--um' : ''}`}>
             {!(temPar && vista === 'depois') && <figure><figcaption><b>{rotuloAntes}</b>{notaAntes && <span>{notaAntes}</span>}</figcaption>{esquerda}</figure>}
-            {!(temPar && vista === 'antes') && <figure className="at-ct__depois"><figcaption><b>Como vai ficar</b><span>Desenho. Nada foi construído ainda</span></figcaption>{quadro(t.depois, `${nome}: como vai ficar`)}</figure>}
+            {!(temPar && vista === 'antes') && <figure className="at-apv__depois"><figcaption><b>Como vai ficar</b><span>Desenho. Nada foi construído ainda</span></figcaption>{quadro(t.depois, `${nome}: como vai ficar`)}</figure>}
           </div>
-          <button type="button" className="at-ct__seta" aria-label="Próxima tela" disabled={i === n - 1} onClick={() => ir(i + 1)}><Icone nome="seta" tamanho={24} /></button>
+          <button type="button" className="at-apv__seta" aria-label="Próxima tela" disabled={i === n - 1} onClick={() => ir(i + 1)}><Icone nome="seta" tamanho={24} /></button>
         </div>
-        <footer className="at-ct__pe">
-          {t.naoSaiu && <p className="at-ct__aviso">O desenho novo desta tela não saiu. Este é o de antes: conte de outro jeito o que você quer diferente.</p>}
+        <footer className="at-apv__pe">
+          {t.naoSaiu && <p className="at-apv__aviso">O desenho novo desta tela não saiu. Este é o de antes: conte de outro jeito o que você quer diferente.</p>}
           {t.muda && <p><b>O que muda aqui:</b> {textoDaObra(t.muda, 300)}</p>}
-          {i === n - 1 && !!real?.faltaram.length && <p className="at-ct__aviso">Não consegui fotografar: {real.faltaram.map((x) => textoDaObra(x, 40)).join(', ')}. O Atlas constrói como combinado, e você confere antes de publicar.</p>}
+          {i === n - 1 && !!real?.faltaram.length && <p className="at-apv__aviso">Não consegui fotografar: {real.faltaram.map((x) => textoDaObra(x, 40)).join(', ')}. O Atlas constrói como combinado, e você confere antes de publicar.</p>}
           {soVer ? null : pedindo ? (
-            <div className="at-ct__ajuste">
-              <label htmlFor="at-ct-quer">O que você quer diferente nesta tela?</label>
-              <div><textarea id="at-ct-quer" rows={3} autoFocus value={texto} disabled={indo} onChange={(e) => { setTexto(e.target.value); setFalta(false) }} /><Microfone gravando={gravando} onAlternar={alternar} /></div>
-              {falta && <span role="alert" className="at-ct__erro">Conte o que você quer diferente nesta tela.</span>}
-              <div className="at-ct__acoes">
-                <button type="button" className="at-ct__ok" disabled={indo} onClick={() => { if (texto.trim()) decidir('ajustar', texto.trim()); else setFalta(true) }}>{n > 1 ? 'Guardar e continuar' : 'Guardar'}</button>
-                <button type="button" className="at-ct__sec" disabled={indo} onClick={() => setPedindo(false)}>Voltar</button>
+            <div className="at-apv__ajuste">
+              <label htmlFor="at-apv-quer">O que você quer diferente nesta tela?</label>
+              <div><textarea id="at-apv-quer" rows={3} autoFocus value={texto} disabled={indo} onChange={(e) => { setTexto(e.target.value); setFalta(false) }} /><Microfone gravando={gravando} onAlternar={alternar} /></div>
+              {falta && <span role="alert" className="at-apv__erro">Conte o que você quer diferente nesta tela.</span>}
+              <div className="at-apv__acoes">
+                <button type="button" className="at-apv__ok" disabled={indo} onClick={() => { if (texto.trim()) decidir('ajustar', texto.trim()); else setFalta(true) }}>{n > 1 ? 'Guardar e continuar' : 'Guardar'}</button>
+                <button type="button" className="at-apv__sec" disabled={indo} onClick={() => setPedindo(false)}>Voltar</button>
               </div>
             </div>
           ) : (
-            <div className="at-ct__acoes">
-              <button type="button" className="at-ct__ok" disabled={indo} onClick={() => decidir('aprovada')}>Aprovar esta tela</button>
-              <button type="button" className="at-ct__sec" disabled={indo} onClick={pedirDiferente}>Quero diferente</button>
+            <div className="at-apv__acoes">
+              <button type="button" className="at-apv__ok" disabled={indo} onClick={() => decidir('aprovada')}>Aprovar esta tela</button>
+              <button type="button" className="at-apv__sec" disabled={indo} onClick={pedirDiferente}>Quero diferente</button>
               {decisoes[t.id]?.d === 'ajustar' && <span>Você pediu: “{textoDaObra((decisoes[t.id] as { quer: string }).quer, 300)}”</span>}
-              {ok + dif === n && <button type="button" className="at-ct__sec" onClick={() => setFim(true)}>Ir para o fim</button>}
+              {ok + dif === n && <button type="button" className="at-apv__sec" onClick={() => setFim(true)}>Ir para o fim</button>}
             </div>
           )}
         </footer>
       </>}
       {fim && (
-        <section className="at-ct__fim" aria-label="Resumo">
+        <section className="at-apv__fim" aria-label="Resumo">
           <h3>{dif ? <>O Atlas vai redesenhar {dif} {dif === 1 ? 'tela' : 'telas'}</> : n === 1 ? 'A tela está aprovada' : <>As {n} telas estão aprovadas</>}</h3>
           <p>{dif ? (ok ? 'As que você aprovou ficam guardadas. Você só vai ver de novo as que pediu diferente.' : 'Quando o desenho novo ficar pronto, o Atlas avisa.') : 'O Atlas constrói exatamente assim. O sistema no ar só muda quando você publicar.'}</p>
-          <div className="at-ct__acoes">
-            <button type="button" className="at-ct__ok" disabled={indo} onClick={() => void agir(() => onConcluir(dif ? 'redesenhar' : 'construir'))}>{indo ? 'Um instante…' : dif ? 'Redesenhar' : 'Pode construir'}</button>
-            <button type="button" className="at-ct__sec" disabled={indo} onClick={() => ir(0)}>Rever as telas</button>
+          <div className="at-apv__acoes">
+            <button type="button" className="at-apv__ok" disabled={indo} onClick={() => void agir(() => onConcluir(dif ? 'redesenhar' : 'construir'))}>{indo ? 'Um instante…' : dif ? 'Redesenhar' : 'Pode construir'}</button>
+            <button type="button" className="at-apv__sec" disabled={indo} onClick={() => ir(0)}>Rever as telas</button>
           </div>
         </section>
       )}
-      {erro && <p className="at-ct__erro" role="alert">{erro}</p>}
+      {erro && <p className="at-apv__erro" role="alert">{erro}</p>}
     </div>,
     document.body,
   )

@@ -31,20 +31,20 @@ export function AproveitarTeste({ funcionando, faltam, completar, onContas, onTe
   }, [completar, temFaltando])
 
   return (
-    <section className="at-teste">
-      <div className="at-teste__card">
-        <span className="at-teste__rot">AGORA É SEU</span>
-        <h1 className="at-teste__tit">Vamos aproveitar o que você já construiu</h1>
-        <ul className="at-teste__aproveita">
-          <li><i className="at-teste__ok" aria-hidden="true" /><span>A sua ideia, o visual e o nome</span><small>guardados</small></li>
-          <li><i className="at-teste__ok" aria-hidden="true" /><span>{funcionando === 1 ? 'A tela que já funcionava' : `As ${funcionando} telas que já funcionavam`}</span><small>aproveitadas</small></li>
-          <li><i className="at-teste__vai" aria-hidden="true" /><span>{temFaltando ? `As telas que faltam: ${juntar(faltam.slice(0, 6))}${faltam.length > 6 ? ' e mais' : ''}` : 'As telas que faltam para o sistema completo'}</span><small>o Atlas faz</small></li>
+    <section className="at-tgratis">
+      <div className="at-tgratis__card">
+        <span className="at-tgratis__rot">AGORA É SEU</span>
+        <h1 className="at-tgratis__tit">Vamos aproveitar o que você já construiu</h1>
+        <ul className="at-tgratis__aproveita">
+          <li><i className="at-tgratis__ok" aria-hidden="true" /><span>A sua ideia, o visual e o nome</span><small>guardados</small></li>
+          <li><i className="at-tgratis__ok" aria-hidden="true" /><span>{funcionando === 1 ? 'A tela que já funcionava' : `As ${funcionando} telas que já funcionavam`}</span><small>aproveitadas</small></li>
+          <li><i className="at-tgratis__vai" aria-hidden="true" /><span>{temFaltando ? `As telas que faltam: ${juntar(faltam.slice(0, 6))}${faltam.length > 6 ? ' e mais' : ''}` : 'As telas que faltam para o sistema completo'}</span><small>o Atlas faz</small></li>
         </ul>
-        <p className="at-teste__txt">Agora o sistema fica completo, com os dados de verdade e no ar. O que você digitou no teste era só de experimentar e não vem junto.</p>
-        {temFaltando && <p className="at-teste__nota">O Atlas já está desenhando as telas que faltam no protótipo. Você pode ligar as contas enquanto isso.</p>}
-        {erro && <p className="at-teste__erro" role="alert">{erro}</p>}
-        <div className="at-teste__acoes"><Botao onClick={onContas}>Ligar as contas →</Botao></div>
-        <button type="button" className="at-teste__link" onClick={onTelas}>Ver as telas novas no protótipo</button>
+        <p className="at-tgratis__txt">Agora o sistema fica completo, com os dados de verdade e no ar. O que você digitou no teste era só de experimentar e não vem junto.</p>
+        {temFaltando && <p className="at-tgratis__nota">O Atlas já está desenhando as telas que faltam no protótipo. Você pode ligar as contas enquanto isso.</p>}
+        {erro && <p className="at-tgratis__erro" role="alert">{erro}</p>}
+        <div className="at-tgratis__acoes"><Botao onClick={onContas}>Ligar as contas →</Botao></div>
+        <button type="button" className="at-tgratis__link" onClick={onTelas}>Ver as telas novas no protótipo</button>
       </div>
     </section>
   )
