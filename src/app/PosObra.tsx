@@ -56,7 +56,7 @@ interface Props {
 }
 
 const ROTULO_STATUS: Record<StatusPedido, string> = { 'no-ar': 'No ar', 'para-conferir': 'Para conferir', 'em-andamento': 'Em andamento', cancelada: 'Cancelada', descartada: 'Descartada' }
-const SO_PARA_VER = ['pronto', 'aprovado', 'erro', 'bloqueado'] as const
+const SO_PARA_VER = ['servico', 'pronto', 'aprovado', 'erro', 'bloqueado'] as const
 const SO_ANDANDO = ['fila', 'desenhando'] as const
 const rotuloDe = (h: PedidoAnterior) => (h.status === 'em-andamento' && h.andamento === 'publicar' ? 'Falta publicar' : h.status === 'em-andamento' && h.andamento === 'teste' ? 'Feita · falta o teste' : h.status === 'em-andamento' && h.fila === 'agora' ? 'Sendo feita' : h.status === 'em-andamento' && h.fila === 'fila' ? (h.posicao ? `${h.posicao}ª da fila` : 'Na fila') : ROTULO_STATUS[h.status])
 /** Cancelar e descartar (Guilherme, 27/11/2026): o que acontece, em português, antes de confirmar. */
@@ -653,7 +653,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
             onTestar={posobra.testarProntas ? () => void agirHist('testar', async () => { await posobra.testarProntas!(obra.pasta); const h = await posobra.historico(obra.pasta); if (vivo.current) setHistorico(h) }) : undefined}
             onOlhar={onVerTeste ? () => void agirHist('teste', onVerTeste) : undefined}
             aviso={avisoPub} onPublicar={onColocarNoAr ? (ids, todas) => void agirHist('noar', () => onColocarNoAr(ids, todas)) : undefined} />
-          <ListaPedidos pasta={obra.pasta} posobra={posobra} versao={versaoLista} dados={listaItens} so={SO_PARA_VER} onMudou={() => setVersaoLista((v) => v + 1)} onImplementou={() => { setRecadoLista(''); onAcompanhar?.() }} />
+          <ListaPedidos pasta={obra.pasta} posobra={posobra} versao={versaoLista} dados={listaItens} so={SO_PARA_VER} onLigarConta={onLigarConta ? () => onLigarConta('fly') : undefined} onMudou={() => setVersaoLista((v) => v + 1)} onImplementou={() => { setRecadoLista(''); onAcompanhar?.() }} />
           {comVoce === 0 && <p className="at-qm__vazio">Quando o Atlas precisar de um clique seu, ele aparece aqui.</p>}
         </section>
         <section className="at-qm__lado" aria-label="Com o Atlas">

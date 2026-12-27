@@ -202,7 +202,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5_000, nuvemNaoComecouMs = 15 * 60_000 }) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5_000, nuvemNaoComecouMs = 15 * 60_000 }) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -627,6 +627,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, pagamento = n
       sub(e, 'Ligando os avisos no celular', { pct: 97 })
       try { vapid = (await avisos.preparar(pasta, ref, token)).publica; contar(e, 'Avisos no celular ligados.') } catch { e.avisos.push('Os avisos no celular não ficaram prontos agora. O sistema está no ar; o Atlas tenta de novo na próxima publicação.') }
     }
+    // Serviços de fora (26/12/2026): as chaves que a pessoa colou antes de a obra ter banco entram agora.
+    if (servicos) { try { if (await servicos.preparar(pasta, ref, token)) contar(e, 'Chaves dos serviços de fora guardadas no seu banco.') } catch { e.avisos.push('A chave de um serviço de fora não entrou no banco agora. O sistema está no ar; o Atlas tenta de novo na próxima publicação.') } }
     // Pagamento na conta do cliente (30/11/2026): webhook e segredos. Sem isso a cobrança não confirma: aqui o erro PARA.
     let cobrancaLigada = false
     if (pagamento && obraTemPagamento(cwd)) { try { cobrancaLigada = (await pagamento.situacao()).ligado === true } catch { cobrancaLigada = false } }

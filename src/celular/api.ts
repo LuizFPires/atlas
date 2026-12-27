@@ -8,6 +8,7 @@ import { criarTestarFixture, type PonteTestar } from '../app/ponte-testar'
 import type { EstadoRevisao } from '../app/ponte-revisao'
 import { ID_NOTEBOOK, type JeitosDaObra, type MomentoCelular, type NotebookCelular, type TipoPedido, type VisorTelas } from '../app/celular-remoto'
 import { lerChavePublica } from '../app/cifra-celular'
+import type { ResultadoChave, ServicoFora } from '../app/ponte-posobra'
 import { criarAppsProntosFixture, type PonteAppsProntos, type SegmentoApp, type SituacaoApps } from '../app/apps-prontos'
 import { configCompra, iniciarCompra } from '../web/compra'
 import type { PontePlanoCelular } from './PlanoCelular'
@@ -16,6 +17,20 @@ import type { Idioma } from '../i18n/idioma'
 export type { TipoPedido }
 import type { Faltou } from '../app/ponte-ideia'
 import { lerResumoTeste, montarResumoTeste, type ResumoTesteCelular } from '../app/teste-celular'
+
+/** Serviços de fora vindos do computador (dado de fora): só textos curtos, números e ids conhecidos. */
+function lerServicos(v: unknown): ServicoFora[] {
+  const t = (x: unknown, max: number) => (typeof x === 'string' ? x.slice(0, max) : '')
+  return (Array.isArray(v) ? v : []).slice(0, 6).flatMap((x: Record<string, unknown> | null) => {
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !/^[a-z]{2,20}$/.test(x.id) || !t(x.nome, 60)) return []
+    const c = x.custo as { reais?: unknown; premissa?: unknown } | null | undefined
+    const te = x.teste as { resultado?: unknown; em?: unknown } | undefined
+    const https = (u: unknown) => (typeof u === 'string' && /^https:\/\/[a-z0-9.-]+(\/[\w./-]*)?$/i.test(u) ? u.slice(0, 200) : '')
+    return [{ id: x.id, nome: t(x.nome, 60), curto: t(x.curto, 60), para: t(x.para, 120), custo: c && typeof c.reais === 'number' && Number.isFinite(c.reais) ? { reais: Math.max(0, Math.round(c.reais)), premissa: t(c.premissa, 80) } : null, aParte: t(x.aParte, 200), site: https(x.site),
+      ...(t(x.comeca, 12) ? { comeca: t(x.comeca, 12) } : {}), ...(https(x.saldo) ? { saldo: https(x.saldo) } : {}), ...(https(x.criar) ? { criar: https(x.criar) } : {}),
+      situacao: x.situacao === 'tem' || x.situacao === 'nao-sei' ? x.situacao : 'falta', ...(te && typeof te.resultado === 'string' ? { teste: { resultado: t(te.resultado, 20) as ResultadoChave, fim: '', em: t(te.em, 40) } } : {}) }]
+  })
+}
 
 export type FaseProjeto = 'na_fila' | 'perguntas' | 'visual_no_computador' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro' | 'jeitos'
 
@@ -428,7 +443,7 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
   if (mu) {
     const pl = mu.plano && typeof mu.plano === 'object' ? mu.plano as Record<string, unknown> : null
     const STATUS = ['no-ar', 'para-conferir', 'em-andamento', 'cancelada', 'descartada']
-    const ESTADOS_LISTA = ['fila', 'desenhando', 'pronto', 'aprovado', 'bloqueado', 'erro']
+    const ESTADOS_LISTA = ['fila', 'desenhando', 'pronto', 'aprovado', 'bloqueado', 'erro', 'servico']
     m.mudanca = {
       plano: pl && txt(pl.entendi, 600) ? { entendi: txt(pl.entendi, 600), passos: (Array.isArray(pl.passos) ? pl.passos : []).filter((q): q is string => typeof q === 'string').slice(0, 6).map((q) => q.slice(0, 200)), minutos: typeof pl.minutos === 'number' ? pl.minutos : 0, bloqueado: txt(pl.bloqueado, 300) || null } : null,
       previa: (() => { const pv = mu.previa && typeof mu.previa === 'object' ? mu.previa as Record<string, unknown> : null; return pv && typeof pv.desenho === 'number' ? { desenho: pv.desenho, telas: (Array.isArray(pv.telas) ? pv.telas : []).filter((t): t is string => typeof t === 'string').slice(0, 8).map((t) => t.slice(0, 60)), ...(pv.real === true ? { real: true, resumo: txt(pv.resumo, 300) } : {}), ...(lerVisor(pv.visor) ? { visor: lerVisor(pv.visor)! } : {}) } : null })(),
@@ -438,7 +453,7 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
       ...(mu.semVer === true ? { semVer: true } : {}),
       ...(typeof mu.comoFicou === 'string' && /^[\w.-]{1,64}$/.test(mu.comoFicou) ? { comoFicou: mu.comoFicou } : {}),
       // Luiz (25/12/2026 16h33): a lista de pedidos vinha do notebook e era jogada fora aqui ("o pedido sumiu da tela").
-      ...(Array.isArray(mu.lista) ? { lista: lista(mu.lista).slice(0, 30).filter((x) => typeof x.id === 'string' && /^[\w.-]{1,64}$/.test(x.id) && ESTADOS_LISTA.includes(x.estado as string) && txt(x.titulo, 80)).map((x) => ({ id: x.id as string, titulo: txt(x.titulo, 80), texto: txt(x.texto, 2000), ...(Array.isArray(x.arquivos) ? { arquivos: (x.arquivos as unknown[]).filter((n): n is string => typeof n === 'string' && !!n.trim()).slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado as 'erro', desde: txt(x.desde, 40), ajustes: Number.isInteger(x.ajustes) ? Math.max(0, Math.min(99, x.ajustes as number)) : 0, ...(x.semTela === true ? { semTela: true as const } : {}), ...(lerAndamento(x.andamento) ? { andamento: lerAndamento(x.andamento)! } : {}), ...((() => { const v = x.versaoNovaDe as { id?: unknown; titulo?: unknown } | undefined; return v && typeof v.id === 'string' && /^[\w.-]{1,64}$/.test(v.id) && txt(v.titulo, 80) ? { versaoNovaDe: { id: v.id, titulo: txt(v.titulo, 80) } } : {} })()) })) } : {}),
+      ...(Array.isArray(mu.lista) ? { lista: lista(mu.lista).slice(0, 30).filter((x) => typeof x.id === 'string' && /^[\w.-]{1,64}$/.test(x.id) && ESTADOS_LISTA.includes(x.estado as string) && txt(x.titulo, 80)).map((x) => ({ id: x.id as string, titulo: txt(x.titulo, 80), texto: txt(x.texto, 2000), ...(Array.isArray(x.arquivos) ? { arquivos: (x.arquivos as unknown[]).filter((n): n is string => typeof n === 'string' && !!n.trim()).slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado as 'erro', desde: txt(x.desde, 40), ajustes: Number.isInteger(x.ajustes) ? Math.max(0, Math.min(99, x.ajustes as number)) : 0, ...(x.semTela === true ? { semTela: true as const } : {}), ...(lerServicos(x.servicos).length ? { servicos: lerServicos(x.servicos) } : {}), ...(x.lembrete === true ? { lembrete: true as const } : {}), ...(lerAndamento(x.andamento) ? { andamento: lerAndamento(x.andamento)! } : {}), ...((() => { const v = x.versaoNovaDe as { id?: unknown; titulo?: unknown } | undefined; return v && typeof v.id === 'string' && /^[\w.-]{1,64}$/.test(v.id) && txt(v.titulo, 80) ? { versaoNovaDe: { id: v.id, titulo: txt(v.titulo, 80) } } : {} })()) })) } : {}),
       ...(typeof mu.listaNoVisor === 'string' && /^[\w.-]{1,64}$/.test(mu.listaNoVisor) ? { listaNoVisor: mu.listaNoVisor } : {}),
       ...(lerVisor(mu.visor) ? { visor: lerVisor(mu.visor)! } : {}),
     }

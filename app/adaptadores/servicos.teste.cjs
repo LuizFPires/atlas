@@ -153,3 +153,11 @@ test('testar de novo, com o saldo posto: usa a chave que está no cofre; o resul
   await assert.rejects(montarGuardar().s.retestar('obra', 'anthropic'), /sem-chave/)
   assert.equal((await m.s.retestar('obra', 'anthropic')).resultado, 'sem-saldo')
 })
+
+test('publicou pela nuvem (o computador não passou pelo "Colocar no ar"): a chave que esperava entra sozinha', async () => {
+  const { s, ev, publicar } = montarGuardar({ ref: null })
+  await s.guardar('obra', 'anthropic', ANT)
+  publicar('abcdefghijklmnopqrst')
+  await s.situacao('obra', [{ id: 'anthropic' }])
+  assert.equal(ev.posts.length, 1); assert.equal(ev.cofre.size, 0)
+})

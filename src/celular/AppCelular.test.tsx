@@ -760,6 +760,19 @@ describe('tudo pelo celular', () => {
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_aprovar', id: 'l-000000000c' } })
   })
 
+  test('serviço de fora pelo celular: vê o custo e escolhe configurar depois; servidor recebe só o id', async () => {
+    const item = { id: 'l-000000000d', titulo: 'FIO com o Claude', texto: 'x', estado: 'servico' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0, servicos: [{ id: 'anthropic', nome: 'Anthropic (Claude)', curto: 'x', para: 'entender as mensagens', custo: { reais: 15, premissa: 'x' }, aParte: 'y', site: 'https://platform.claude.com', situacao: 'falta' as const }] }
+      const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista: [item], semVer: true } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const cartao = await screen.findByRole('region', { name: 'Esta mudança precisa de um serviço de fora' })
+    expect(within(cartao).getByText('R$ 15 por mês')).toBeInTheDocument()
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Construir e configurar depois' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_servico_depois', id: 'l-000000000d' } })
+  })
+
   // Luiz (26/12/2026 06h23, FIO): "Quando a gente clica no pedido, não aparece nada" (só "Você pediu: “”" de lado) e não dava para
   // tirar o pedido "Desenhando". Agora o toque mostra o pedido inteiro (texto e arquivos) embaixo do cartão, e dá para tirar o pedido
   // em qualquer estado: deslizando o cartão para a esquerda ou pelo botão, sempre com confirmação.

@@ -210,6 +210,9 @@ function criarServicos({ raiz = null, refDe, token, apiSupabase, flyLigado = asy
     async situacao(pasta, lista) {
       pasta = String(pasta)
       const vale = (Array.isArray(lista) ? lista : []).filter((x) => x && achar(x.id))
+      if (Object.values(lerReg(pasta)).some((v) => v && v.esperaBanco) && refDe(pasta)) {
+        try { const tk = await token(); if (tk) await this.preparar(pasta, refDe(pasta), tk) } catch { /* tenta na próxima */ }
+      }
       const nomes = vale.some((x) => x.id !== 'fly') ? await nomesDaObra(pasta) : []
       const out = []
       const reg = lerReg(pasta)
@@ -221,7 +224,7 @@ function criarServicos({ raiz = null, refDe, token, apiSupabase, flyLigado = asy
         else situacao = nomes === null ? 'nao-sei' : s.segredos.filter((g) => g.obrigatorio).every((g) => nomes.some((n) => new RegExp(g.aceita).test(n))) ? 'tem' : 'falta'
         if (v && v.esperaBanco) situacao = 'tem'
         if (v && AINDA_FALTA.includes(v.resultado) && situacao !== 'nao-sei') situacao = 'falta'
-        out.push({ id: s.id, nome: s.nome, curto: s.curto, para: linha(x.para, 120) || s.para, custo: custoDe(s.id, x.usoMes), aParte: s.aParte, site: s.site, ...(s.chave ? { comeca: s.chave.comeca, saldo: s.chave.saldo } : {}), situacao, ...(v ? { teste: { resultado: String(v.resultado), fim: String(v.fim || '').slice(0, 4), em: String(v.testadoEm || '') } } : {}) })
+        out.push({ id: s.id, nome: s.nome, curto: s.curto, para: linha(x.para, 120) || s.para, custo: custoDe(s.id, x.usoMes), aParte: s.aParte, site: s.site, ...(s.chave ? { comeca: s.chave.comeca, saldo: s.chave.saldo, criar: s.chave.criar } : {}), situacao, ...(v ? { teste: { resultado: String(v.resultado), fim: String(v.fim || '').slice(0, 4), em: String(v.testadoEm || '') } } : {}) })
       }
       return out
     },

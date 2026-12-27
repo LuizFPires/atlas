@@ -329,7 +329,6 @@ test('"Construir e configurar depois": vai para a obra com o desenho aprovado e 
   await p.aprovarPedido('obra', id); await p.implementarAprovados('obra')
   assert.deepEqual(await p.servicoDepois('obra', id), { construindo: true })
   assert.match(plan(raiz), /ANTHROPIC_API_KEY/); assert.match(plan(raiz), /prototipo\/versoes\/v002\/telas\/entrar\.html/)
-  assert.deepEqual(await p.listaPedidos('obra'), [])
 })
 
 test('"Construir sem ver as telas" também espera o serviço; quando a chave chega, segue sozinho', async () => {
@@ -355,4 +354,17 @@ test('o pedido ao Claude leva a lista dos serviços e o plano guarda só os que 
   await m.p.adicionarPedido('obra', { tipo: 'mudar', texto: 'x' }, { semDesenhar: true }); await m.p.desenharLista('obra')
   assert.match(entrada, /servicos/); assert.match(entrada, /zapi/)
   assert.deepEqual((await m.p.listaPedidos('obra'))[0].servicos.map((x) => x.id), ['anthropic'])
+})
+
+test('configurar depois: o lembrete da chave fica em "Com você" (sem duplicar) até o serviço funcionar', async () => {
+  const sit = { agora: 'falta' }
+  const { p, id } = await aprovado(sit)
+  await p.construirSemVer('obra', id); await p.servicoDepois('obra', id)
+  let l = await p.listaPedidos('obra')
+  assert.deepEqual(l.map((x) => [x.estado, x.lembrete, x.servicos[0].id]), [['servico', true, 'anthropic']])
+  assert.match(l[0].id, /^l-[0-9a-f]{10}$/)
+  await assert.rejects(p.servicoDepois('obra', l[0].id), /pedido-inexistente/)
+  sit.agora = 'tem'; l = await p.listaPedidos('obra')
+  assert.deepEqual(l, [])
+  sit.agora = 'falta'; assert.deepEqual(await p.listaPedidos('obra'), [], 'ligou uma vez: não volta a pedir por aqui')
 })

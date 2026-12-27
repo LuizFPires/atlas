@@ -17,6 +17,8 @@ import { fichaDaTrava, SITE_DA_TRAVA, type TravaObra } from '../app/travas'
 import type { PedidoResumo, TipoPedido } from './api'
 import { TEXTO_ANDAMENTO, type EstadoItemLista } from '../app/ponte-posobra'
 import { jaMarcada, juntarRepetidas, resultadoDoTeste, ROTULO_SITUACAO, situacaoDoTeste } from '../app/mudancas-prontas'
+import { CartaoServico } from '../app/CartaoServico'
+import { textoDaChave } from '../app/servico-textos'
 import { Alca } from './Alca'
 import { conferirChave } from './conferir-chave'
 
@@ -457,7 +459,7 @@ const SetaVoltar = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="n
  * (fazendo agora, prontas para conferir, já no ar), com título curto e de onde o pedido veio. Os botões de cada mudança ficam no
  * detalhe (tocar na mudança); na lista há um só botão principal ("Publicar as N prontas") e o "Pedir mudança".
  */
-const ROTULO_LISTA: Record<EstadoItemLista, string> = { fila: 'Na fila', desenhando: 'Desenhando', pronto: 'Pronto para você ver', aprovado: 'Aprovado', bloqueado: 'O Atlas não faz este', erro: 'Não deu para desenhar' }
+const ROTULO_LISTA: Record<EstadoItemLista, string> = { fila: 'Na fila', desenhando: 'Desenhando', pronto: 'Pronto para você ver', aprovado: 'Aprovado', bloqueado: 'O Atlas não faz este', erro: 'Não deu para desenhar', servico: 'Precisa de um serviço de fora' }
 
 export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDesenho, mandarFoto, paradaPorVoce = false, notebook, subirArquivo }: { /** Arquivo junto do pedido (Luiz, 25/12/2026): sobe trancado para o notebook. */ notebook?: NotebookCelular | null; subirArquivo?: (c: Cifra) => Promise<string>; /** A obra está parada esperando o dono (aba Obra): a mudança da vez não está andando (Luiz, 25/12/2026, FIO). */ paradaPorVoce?: boolean; esperando?: PedidoResumo[]; mudanca: MudancaCelular | null | undefined; ligado: boolean; pedir: Pedir; abrirDesenho?: () => Promise<string>; /** Sobe a foto e devolve o id dela (o notebook baixa depois). */ mandarFoto?: (f: File) => Promise<string> }) {
   const [ajuste, setAjuste] = useState('')
@@ -601,7 +603,7 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
   const comAtlas = fazendo.length + listaAtlas.length + esperando.length
   const itemDaLista = (it: NonNullable<MudancaCelular['lista']>[number]) => (
               <li key={it.id} className="cel-mud__lista-li">
-                <div className="cel-mud__desliza">
+                {!it.lembrete && <div className="cel-mud__desliza">
                   <button type="button" className="cel-mud__tirar-atras" tabIndex={deslizado === it.id ? 0 : -1} aria-hidden={deslizado !== it.id} aria-label={`Tirar o pedido ${it.titulo} da lista`} onClick={() => setConfirmarTirar(it.id)}><Icone nome="lixeira" /><span>Tirar</span></button>
                 <button type="button" className={`cel-mud__item${deslizado === it.id ? ' cel-mud__item--deslizado' : ''}`} aria-expanded={itemAberto === it.id}
                   onPointerDown={(e) => { arrasto.current = { id: it.id, x: e.clientX, moveu: false }; ignorarToque.current = false }}
@@ -611,7 +613,7 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
                   onClick={() => { if (ignorarToque.current) { ignorarToque.current = false; return } if (deslizado === it.id) { setDeslizado(null); return } setItemAberto(itemAberto === it.id ? null : it.id); setAjusteItem(''); setVisorItem(null); setConfirmarTirar(null) }}>
                   <span className="cel-mud__item-txt"><b>{it.estado === 'pronto' ? (it.semTela ? <>Aprovar: {it.titulo}</> : <>Aprovar o desenho: {it.titulo}</>) : it.titulo}</b><span className="cel-mud__meta"><small className={`cel-lp__chip cel-lp__chip--${it.estado}`}>{tirados.includes(it.id) ? 'Saindo da lista' : mandados.includes(it.id) ? 'Indo para a obra' : !ligado && (it.estado === 'desenhando' || it.estado === 'fila') ? 'Espera o notebook ligar' : ROTULO_LISTA[it.estado]}{ligado && it.estado === 'desenhando' && it.andamento ? ` · ${it.andamento.pct}%` : ''}</small>{ligado && it.estado === 'desenhando' && it.andamento && <small>{it.andamento.txt}</small>}</span></span>
                 </button>
-                </div>
+                </div>}
                 {it.versaoNovaDe && !tirados.includes(it.versaoNovaDe.id) && it.estado !== 'aprovado' && (
                   <div className="cel-mud__confirma" role="group" aria-label="Versão nova do mesmo arquivo">
                     <span className="cel-sub">Este arquivo é a versão nova do pedido “{it.versaoNovaDe.titulo}”. Construir os dois faria o trabalho duas vezes.</span>
@@ -624,6 +626,24 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
                     <span className="cel-sub">{it.estado === 'desenhando' ? 'O Atlas para de desenhar este pedido e ele sai da lista. Nada muda no sistema.' : 'Ele sai da lista. Nada muda no sistema.'}</span>
                     <button type="button" className="cel-botao" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'lista_tirar', id: it.id }, 'Combinado: o pedido sai da lista.').then((ok) => { if (ok) setTirados((x) => [...x, it.id]) }); setConfirmarTirar(null); setDeslizado(null); setItemAberto(null) }}>Sim, tirar</button>
                     <button type="button" className="cel-link" onClick={() => { setConfirmarTirar(null); setDeslizado(null) }}>Não, manter</button>
+                  </div>
+                )}
+                {it.estado === 'servico' && it.servicos && (
+                  <div className="cel-mud__lista-det">
+                    <CartaoServico servicos={it.servicos} ocupado={indo} lembrete={it.lembrete} acoes={{
+                      guardar: async (s, c) => {
+                        const t = c.replace(/\s/g, '')
+                        if (!t) return textoDaChave({ erro: 'chave-vazia' })
+                        if (!notebook?.chave) return { certo: false, titulo: 'O computador ainda não mandou o cadeado para trancar a chave.', fazer: 'Espere ele ligar com o Atlas aberto e tente de novo.' }
+                        const foi = await fazer('mudanca', { etapa: 'servico_chave', servico: s, cifra: await cifrarParaNotebook(notebook.chave, t) }, 'A chave foi, trancada: só o seu notebook abre.')
+                        return foi ? { certo: true, titulo: 'A chave foi, trancada.', fazer: 'O computador guarda e testa. O resultado aparece aqui.' } : null
+                      },
+                      retestar: async (s) => { await fazer('mudanca', { etapa: 'servico_testar', servico: s }, 'Pedido enviado: o computador testa a chave de novo.'); return null },
+                      abrir: (s, d) => { const x = it.servicos!.find((y) => y.id === s); const u = d === 'saldo' ? x?.saldo : x?.criar; if (u) window.open(u, '_blank', 'noopener,noreferrer') },
+                      ligarFly: () => window.open(SITE_FLY, '_blank', 'noopener,noreferrer'),
+                      depois: () => { void fazer('mudanca', { etapa: 'lista_servico_depois', id: it.id }, 'Combinado: o Atlas constrói. A chave que falta continua aqui, em “Com você”.').then((ok) => { if (ok) setMandados((x) => [...x, it.id]) }) },
+                    }} />
+                    {it.servicos.some((s) => s.id === 'fly' && s.situacao === 'falta') && <span className="cel-sub">Depois de criar a conta no Fly.io, ligue ela em Ajustes, na parte das contas.</span>}
                   </div>
                 )}
                 {itemAberto === it.id && (
@@ -648,7 +668,7 @@ export function CartaoMudanca({ esperando = [], mudanca, ligado, pedir, abrirDes
                       <textarea id={idAjusteItem} className="cel-campo" rows={2} value={ajusteItem} onChange={(e) => setAjusteItem(e.target.value)} />
                       <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !ajusteItem.trim()} onClick={() => { void fazer('mudanca', { etapa: 'lista_ajustar', id: it.id, texto: ajusteItem.trim() }, 'Pedido enviado: o Atlas desenha de novo.'); setItemAberto(null); setAjusteItem('') }}>Redesenhar</button>
                     </>}
-                    {mudanca?.semVer && !it.semTela && it.estado !== 'bloqueado' && it.estado !== 'aprovado' && <>
+                    {mudanca?.semVer && !it.semTela && it.estado !== 'servico' && it.estado !== 'bloqueado' && it.estado !== 'aprovado' && <>
                       <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'lista_construir', id: it.id }, 'Combinado: o Atlas constrói sem mostrar as telas antes.').then((ok) => { if (ok) { setMandados((x) => [...x, it.id]); setItemAberto(null) } }) }}>Construir sem ver as telas</button>
                       <span className="cel-sub">O Atlas faz pelo que você pediu. O sistema no ar só muda quando você publicar.</span>
                     </>}

@@ -1420,6 +1420,22 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     return true
   }
   const seguindo = new Set()
+  // "Configurar depois": o pedido vai para a obra, mas a chave que falta continua em "Com você" (sem isto, não havia onde colar).
+  const arquivoFaltam = (pasta) => caminhoSeguro(raiz, pasta, 'posobra', 'servicos-faltam.json')
+  const lerFaltam = (pasta) => { const j = lerJson(arquivoFaltam(pasta)); return Array.isArray(j) ? j.filter((x) => x && typeof x.id === 'string') : [] }
+  const gravarFaltam = (pasta, l) => { garantirSubpasta(raiz, pasta, 'posobra'); gravarAtomico(arquivoFaltam(pasta), JSON.stringify(l) + '\n') }
+  const ID_LEMBRETE = 'l-0000000000'
+  async function lembreteServico(pasta) {
+    const l = lerFaltam(pasta)
+    if (!l.length || !servicos) return []
+    const s = await servicosDoItem(pasta, { plano: { servicos: l } })
+    const faltam = s.filter((x) => x.situacao !== 'tem')
+    if (s.length && faltam.length !== l.length) gravarFaltam(pasta, l.filter((x) => faltam.some((y) => y.id === x.id)))
+    const mostrar = faltam.filter((x) => x.situacao === 'falta')
+    if (!mostrar.length) return []
+    const em = agora().toISOString()
+    return [{ id: ID_LEMBRETE, texto: '', titulo: 'Falta ligar um serviço de fora', estado: 'servico', lembrete: true, criadoEm: em, desde: em, ajustes: [], temPrevia: false, servicos: mostrar }]
+  }
   /** O serviço chegou (ou a pessoa escolheu configurar depois): constrói do jeito que ela já tinha aprovado. */
   async function seguirServico(pasta, it) {
     const k = `${pasta}|${it.id}`
@@ -1542,7 +1558,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         const l = await servicosDoItem(pasta, x)
         if (l.length && !l.some((s) => s.situacao !== 'tem')) await seguirServico(pasta, x).catch(() => {})
       }
-      return lerLista(pasta).map((x, i, todos) => ({ ...itemParaTela(x), ...versaoNovaDe(todos, i) }))
+      return [...(await lembreteServico(pasta)), ...lerLista(pasta).map((x, i, todos) => ({ ...itemParaTela(x), ...versaoNovaDe(todos, i) }))]
     },
     /** "Mandar": o pedido entra na lista na hora e o Atlas começa a desenhar (sem esperar). */
     async adicionarPedido(pasta, pedido, { semDesenhar = false } = {}) {
@@ -1671,6 +1687,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       try { lic = await licenca.verificar() } catch { lic = { ok: false, motivo: 'sem-conexao' } }
       if (!lic || lic.ok !== true) { const e = new Error('sem-licenca'); e.motivo = (lic && lic.motivo) || 'negado'; throw e }
       await seguirServico(pasta, mudarItem(pasta, id, (x) => ({ ...x, servicoDepois: true })))
+      const novos = (it.servicos || []).filter((x) => x.situacao === 'falta').map(({ id: s, para }) => ({ id: s, para }))
+      gravarFaltam(pasta, [...lerFaltam(pasta).filter((x) => !novos.some((y) => y.id === x.id)), ...novos])
       return { construindo: true }
     },
     desenharLista,
