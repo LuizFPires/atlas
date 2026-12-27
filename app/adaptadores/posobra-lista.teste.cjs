@@ -32,7 +32,7 @@ function protoFalso() {
   }
 }
 
-function montar({ resposta = PLANO, perguntar = null, licenca = { ok: true } } = {}) {
+function montar({ resposta = PLANO, perguntar = null, licenca = { ok: true }, servicos = null } = {}) {
   const raiz = tmp()
   fs.mkdirSync(path.join(raiz, 'obra'))
   fs.writeFileSync(path.join(raiz, 'obra', 'PLAN.md'), montarPlanMd('Estoque', [{ nome: 'Base', desc: 'x' }]))
@@ -42,7 +42,7 @@ function montar({ resposta = PLANO, perguntar = null, licenca = { ok: true } } =
   const construcao = { linha: { rodando: () => roda, religar: () => { ev.religar++; roda = true }, ultimoFim: () => null } }
   const proto = protoFalso()
   let t = Date.parse('2026-12-10T23:00:00Z')
-  const p = criarPosObra({ raiz, disparo, construcao, licenca: { verificar: async () => licenca }, prototipo: proto, agora: () => new Date(t += 1000) })
+  const p = criarPosObra({ raiz, disparo, construcao, licenca: { verificar: async () => licenca }, prototipo: proto, servicos, agora: () => new Date(t += 1000) })
   return { raiz, p, proto, ev, parar: () => { roda = false } }
 }
 const plan = (raiz) => fs.readFileSync(path.join(raiz, 'obra', 'PLAN.md'), 'utf8')
@@ -301,4 +301,58 @@ test('pedido por dentro que ficou como erro num Atlas antigo: vira pronto sozinh
   fs.writeFileSync(arq, JSON.stringify(l))
   const [it] = await p.listaPedidos('obra')
   assert.equal(it.estado, 'pronto'); assert.equal(it.semTela, true); assert.equal(it.erro, undefined)
+})
+
+// Serviços de fora, etapa 1 (Luiz, 26/12/2026 20h21): o FIO passou a depender da Anthropic e ninguém avisou. Antes de construir, avisa.
+const COM_CLAUDE = { ...PLANO, titulo: 'FIO entende com o Claude', servicos: [{ id: 'anthropic', para: 'entender as mensagens', usoMes: 3300 }] }
+const servicosFalsos = (sit) => ({ situacao: async (_p, l) => l.map((x) => ({ ...x, nome: 'Anthropic (Claude)', curto: 'o Claude, da Anthropic', custo: { reais: 15, premissa: 'x' }, aParte: 'y', site: 'https://platform.claude.com', situacao: sit.agora })), esquecer() {} })
+async function aprovado(sit) {
+  const m = montar({ resposta: COM_CLAUDE, servicos: servicosFalsos(sit) })
+  const { id } = await m.p.adicionarPedido('obra', { tipo: 'mudar', texto: 'Use o Claude' }, { semDesenhar: true })
+  await m.p.desenharLista('obra')
+  return { ...m, id }
+}
+
+test('falta o serviço: aprovar e implementar não constrói; o pedido espera a pessoa, com o serviço na tela', async () => {
+  const { p, raiz, id, ev } = await aprovado({ agora: 'falta' })
+  assert.equal((await p.listaPedidos('obra'))[0].servicos[0].situacao, 'falta', 'já aparece junto do desenho')
+  await p.aprovarPedido('obra', id)
+  const antes = plan(raiz)
+  assert.deepEqual(await p.implementarAprovados('obra'), { implementados: 0, esperando: 1 })
+  assert.equal(plan(raiz), antes); assert.equal(ev.religar, 0)
+  const [it] = await p.listaPedidos('obra')
+  assert.equal(it.estado, 'servico'); assert.equal(it.servicos[0].custo.reais, 15)
+})
+
+test('"Construir e configurar depois": vai para a obra com o desenho aprovado e a tarefa da chave no PLAN', async () => {
+  const { p, raiz, id } = await aprovado({ agora: 'falta' })
+  await p.aprovarPedido('obra', id); await p.implementarAprovados('obra')
+  assert.deepEqual(await p.servicoDepois('obra', id), { construindo: true })
+  assert.match(plan(raiz), /ANTHROPIC_API_KEY/); assert.match(plan(raiz), /prototipo\/versoes\/v002\/telas\/entrar\.html/)
+  assert.deepEqual(await p.listaPedidos('obra'), [])
+})
+
+test('"Construir sem ver as telas" também espera o serviço; quando a chave chega, segue sozinho', async () => {
+  const sit = { agora: 'falta' }
+  const { p, raiz, id } = await aprovado(sit)
+  assert.deepEqual(await p.construirSemVer('obra', id), { construindo: false, servico: true })
+  assert.equal((await p.listaPedidos('obra'))[0].estado, 'servico')
+  sit.agora = 'tem'
+  await p.listaPedidos('obra')
+  assert.match(plan(raiz), /Pós-obra p001/)
+  assert.deepEqual(await p.listaPedidos('obra'), [])
+})
+
+for (const s of ['tem', 'nao-sei']) test(`serviço "${s}": não trava a construção`, async () => {
+  const { p, id } = await aprovado({ agora: s })
+  await p.aprovarPedido('obra', id)
+  assert.equal((await p.implementarAprovados('obra')).implementados, 1)
+})
+
+test('o pedido ao Claude leva a lista dos serviços e o plano guarda só os que existem no catálogo', async () => {
+  let entrada = ''
+  const m = montar({ servicos: servicosFalsos({ agora: 'tem' }), perguntar: async (...o) => { entrada = JSON.stringify(o); return JSON.stringify({ ...COM_CLAUDE, servicos: [{ id: 'anthropic' }, { id: 'xyz' }] }) } })
+  await m.p.adicionarPedido('obra', { tipo: 'mudar', texto: 'x' }, { semDesenhar: true }); await m.p.desenharLista('obra')
+  assert.match(entrada, /servicos/); assert.match(entrada, /zapi/)
+  assert.deepEqual((await m.p.listaPedidos('obra'))[0].servicos.map((x) => x.id), ['anthropic'])
 })
