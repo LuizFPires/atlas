@@ -822,7 +822,7 @@ export function CartaoMudanca({ falhaPublicar = '', esperando = [], mudanca, lig
               {faltaN > 0 ? <span><strong>Falta o Atlas testar {faltaN}.</strong> {ligado ? 'Ele testa no seu computador e avisa aqui.' : 'Ele testa no seu computador assim que ele ligar.'}</span>
                 : atencaoN > 0 ? <span><strong>{atencaoN === 1 ? '1 precisa de atenção.' : `${atencaoN} precisam de atenção.`}</strong> Está escrito acima o que fazer.</span>
                   : <span>{grupos.length === 1 ? 'Ela foi testada.' : 'Todas foram testadas.'} O sistema no ar só muda quando você publicar.</span>}
-              {falhaPublicar && <span className="cel-erro" role="alert">A última publicação não começou: {falhaPublicar}</span>}
+              {falhaPublicar && <span className="cel-erro" role="alert">{falhaPublicar}</span>}
               <div className="cel-mud__publicar">
                 {publicarPrimeiro && botaoPublicar}
                 {faltaN + atencaoN > 0 && <button type="button" className={publicarPrimeiro ? 'cel-botao cel-botao--sec' : 'cel-botao'} disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'testar_prontas' }, 'Pedido enviado: o Atlas testa e mostra o resultado aqui.')}>{faltaN === 0 ? 'Testar de novo' : faltaN === 1 ? 'Testar agora' : `Testar as ${faltaN} agora`}</button>}
