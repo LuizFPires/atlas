@@ -1804,4 +1804,33 @@ tela: Mudanças do sistema
 - [ ] 1. Lista com situação, último teste e custo estimado
 - [ ] 2. Aviso no computador e no celular quando um serviço falha de verdade
 
-Notas:  | 26/12 (Luiz 21h37 e 21h40, FIO): o botão de copiar dos sites abertos dentro do Atlas era bloqueado em silêncio; agora funciona. Menu do botão direito em todo o app, botão "Colar a chave copiada" em todo campo de chave, e a chave do Fly.io colada com espaço, aspas ou duas vezes é aceita. | 26/12 (Luiz 21h44, FIO): "Colocar no ar" parado por conta desligada percebe quando a conta já foi ligada e oferece continuar. | 26/12 (Luiz 21h45, FIO): "Publicar agora" depois de uma tentativa com erro começa de novo de verdade (antes só abria o erro velho). | 27/12 (FIO, 04h16): uma linha terminava e outra começava em seguida; o "soltar a vez" atrasado da antiga derrubava a nova e o diário dizia "Você pausou a obra". O soltar não atropela mais quem pediu depois, a batida pega a vez de volta se ninguém está com a obra, e perder a vez para a nuvem religa sozinho.
+Notas:  | 26/12 (Luiz 21h37 e 21h40, FIO): o botão de copiar dos sites abertos dentro do Atlas era bloqueado em silêncio; agora funciona. Menu do botão direito em todo o app, botão "Colar a chave copiada" em todo campo de chave, e a chave do Fly.io colada com espaço, aspas ou duas vezes é aceita. | 26/12 (Luiz 21h44, FIO): "Colocar no ar" parado por conta desligada percebe quando a conta já foi ligada e oferece continuar. | 26/12 (Luiz 21h45, FIO): "Publicar agora" depois de uma tentativa com erro começa de novo de verdade (antes só abria o erro velho). | 27/12 (FIO, 04h16): uma linha terminava e outra começava em seguida; o "soltar a vez" atrasado da antiga derrubava a nova e o diário dizia "Você pausou a obra". O soltar não atropela mais quem pediu depois, a batida pega a vez de volta se ninguém está com a obra, e perder a vez para a nuvem religa sozinho. | 27/12 (Luiz 04h08 a 04h20, protótipo https://claude.ai/artifact/XtcKbUP2v1kxsQZiM94jTC aprovado): agente de sucesso. Parte 1 sem Claude: objetivo, prova e próximo passo no topo da obra, na lista e no celular; "no ar" deixou de ser "funcionando". DECISÃO MINHA (para o Luiz conferir): na parte 1 o dono escreve o objetivo (a sugestão tirada da conversa vem na parte 2); "Deixar para depois" encolhe o cartão; publicar depois do teste mantém "Funcionando" e sugere testar de novo.
+
+## Milestone 165 — Agente de sucesso: objetivo, prova e próximo passo
+peso: 3
+spec: docs/superpowers/specs/2026-12-27-agente-de-sucesso-design.md
+tela: Painel da obra
+- [x] 1. O dono diz o que o sistema precisa fazer, e só o teste dele no ar vira "Funcionando"
+- [x] 2. Topo da obra: cartão com um botão quando depende do dono, linha discreta quando não
+- [x] 3. A mesma frase na lista de obras e o mesmo passo no celular
+
+Notas:
+
+## Milestone 166 — Agente de sucesso: o Claude olhando o tempo todo
+peso: 5
+spec: docs/superpowers/specs/2026-12-27-agente-de-sucesso-design.md
+tela: Painel da obra
+- [ ] 1. Sugere o objetivo e a prova pelo que o dono contou
+- [ ] 2. Confere a obra e os erros do sistema no ar, acha o motivo e monta o caminho
+- [ ] 3. "O que o Atlas conferiu" e o ajuste de quanto ele olha, com o gasto medido no FIO
+
+Notas:
+
+## Milestone 167 — Agente de sucesso: avisa e troca o caminho
+peso: 3
+spec: docs/superpowers/specs/2026-12-27-agente-de-sucesso-design.md
+tela: Painel da obra
+- [ ] 1. Aviso no celular quando depende do dono, quando para de funcionar e quando o objetivo é cumprido
+- [ ] 2. O teste falhou: mostra onde parou e muda o caminho; depois de 3 tentativas, procura outro jeito
+
+Notas:

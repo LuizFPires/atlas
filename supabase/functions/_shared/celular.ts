@@ -313,6 +313,9 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
         if (typeof dados.servico !== 'string' || !/^[a-z]{2,20}$/.test(dados.servico)) throw invalido()
         return dados.etapa === 'servico_testar' ? { etapa: 'servico_testar', servico: dados.servico } : { etapa: 'servico_chave', servico: dados.servico, cifra: cifra(dados.cifra) }
       }
+      // Agente de sucesso (27/12/2026): o objetivo da obra e o resultado do teste do dono.
+      if (dados.etapa === 'objetivo') return { etapa: 'objetivo', texto: textoLivre(dados.texto, 3, 300) }
+      if (dados.etapa === 'objetivo_prova') { if (typeof dados.funcionou !== 'boolean') throw invalido(); return { etapa: 'objetivo_prova', funcionou: dados.funcionou } }
       if (dados.etapa === 'lista_ajustar') return { etapa: 'lista_ajustar', id: idDe(/^l-[0-9a-f]{10}$/), texto: textoLivre(dados.texto, 1, 1000) }
       throw invalido()
     }

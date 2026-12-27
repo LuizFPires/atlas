@@ -1,5 +1,6 @@
 // M33 — o que o app do celular precisa do servidor do Atlas. Quem trabalha é sempre o notebook do cliente; aqui só se lê o estado
 // e se deixam pedidos. O servidor decide o dono pelo login do Portal. Sem resposta válida, nada é inventado.
+import type { AcaoCaminho } from '../app/caminho-obra'
 import type { PortalApi, PreviaTroca } from '../web/portal-api'
 import type { ObraStatus } from '../web/obras-status'
 import { criarPrototipoFixture, montarNavegavel } from '../app/ponte-prototipo'
@@ -460,6 +461,15 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
   }
   const ml = o.melhoriaLogin && typeof o.melhoriaLogin === 'object' ? o.melhoriaLogin as Record<string, unknown> : null
   if (ml && txt(ml.texto, 600)) m.melhoriaLogin = { texto: txt(ml.texto, 600) }
+  const suc = o.sucesso && typeof o.sucesso === 'object' ? o.sucesso as Record<string, unknown> : null
+  const cam = suc?.caminho && typeof suc.caminho === 'object' ? suc.caminho as Record<string, unknown> : null
+  if (suc && cam && txt(cam.titulo, 200) && (cam.modo === 'cartao' || cam.modo === 'linha') && ['voce', 'andando', 'funcionando'].includes(cam.tom as string)) {
+    const ob = suc.objetivo && typeof suc.objetivo === 'object' ? suc.objetivo as Record<string, unknown> : {}
+    const acao = ['no-ar', 'publicar', 'pedidos', 'objetivo', 'testar'].includes(cam.acao as string) ? cam.acao as AcaoCaminho : undefined
+    m.sucesso = { caminho: { modo: cam.modo, tom: cam.tom as 'voce', titulo: txt(cam.titulo, 200), texto: txt(cam.texto, 300), ...(acao && txt(cam.botao, 40) ? { acao, botao: txt(cam.botao, 40) } : {}),
+      passos: lista(cam.passos).slice(0, 8).map((q) => ({ nome: txt(q.nome, 100), feito: q.feito === true, agora: q.agora === true })).filter((q) => q.nome) },
+      objetivo: { texto: txt(ob.texto, 300), provadoEm: txt(ob.provadoEm, 30) || null, mudouDepois: ob.mudouDepois === true, falhouEm: txt(ob.falhouEm, 30) || null, publicadoEm: txt(ob.publicadoEm, 30) || null } }
+  }
   const rv = lerRevisao(o.revisao)
   if (rv) m.revisao = rv
   return [o.obra_id, m]

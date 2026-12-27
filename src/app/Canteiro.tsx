@@ -1,3 +1,6 @@
+import { caminhoDaObra, fraseDoCaminho, type CaminhoObra } from './caminho-obra'
+import type { PonteObjetivo } from './ponte-objetivo'
+import type { PedidoAnterior } from './ponte-posobra'
 import { textoAvanco } from './avanco'
 import { LoteIsometrico } from './LoteIsometrico'
 import { textoDaTrava } from './explicar-trava'
@@ -70,9 +73,12 @@ interface Props {
   /** M51: quem trabalha, quem espera na fila e "Mudar a ordem" (Q4Canteiro). */
   construcao?: Pick<PonteConstrucao, 'fila' | 'mudarVez'>
   plano?: Plano
+  /** Agente de sucesso (27/12/2026): a frase do próximo passo em cada obra no ar. */
+  objetivos?: Pick<PonteObjetivo, 'ler'>
+  mudancas?: (pasta: string) => Promise<PedidoAnterior[]>
 }
 
-export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, construcao, plano = 'pro' }: Props) {
+export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, construcao, plano = 'pro', objetivos, mudancas }: Props) {
   const [fila, setFila] = useState<EstadoFila | null>(null)
   const [mudando, setMudando] = useState(false)
   const [erroFila, setErroFila] = useState('')
@@ -121,6 +127,24 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
     })()
     return () => { vivo = false }
   }, [obras, painel, retomar, modo, construcao, versao])
+
+  // A frase de cada obra no ar chega depois dos cartões, para a lista abrir na hora.
+  const [caminhos, setCaminhos] = useState<Record<string, CaminhoObra>>({})
+  useEffect(() => {
+    if (!objetivos || !lidas) return
+    let vivo = true
+    void (async () => {
+      for (const o of lidas.filter((x) => x.noAr)) {
+        try {
+          const [objetivo, pedidos] = await Promise.all([objetivos.ler(o.pasta), mudancas ? mudancas(o.pasta) : Promise.resolve([])])
+          const c = caminhoDaObra({ estado: { etapas: [], agora: [] }, sit: 'concluida', momento: { nivel: 'pronta', titulo: '' }, noAr: true, pedidos, prontas: [], objetivo })
+          if (!vivo) return
+          setCaminhos((a) => ({ ...a, [o.pasta]: c }))
+        } catch { /* sem a frase, o cartão fica como antes */ }
+      }
+    })()
+    return () => { vivo = false }
+  }, [lidas, objetivos, mudancas])
 
   const daqui = useMemo(() => {
     const todas = (lidas ?? []).filter((o) => (modo === 'concluidas' ? o.fase.concluida : !o.fase.concluida))
@@ -230,7 +254,7 @@ export function Canteiro({ modo, obras, painel, retomar, onAbrir, onNova, constr
       })()}
 
       <div className="at-ct__cartoes">
-        {mostradas.map((o) => <Cartao key={o.pasta} o={o} enderecoDe={!o.fase.concluida && o.fase.etapa === 'obra' && painel?.enderecoCanteiro ? () => painel.enderecoCanteiro?.(o.pasta) ?? null : undefined} onAbrir={() => { void abrir(o) }} onExcluir={modo === 'canteiro' && obras.excluir && !o.fase.concluida ? () => { setErroExcluir(''); setExcluindo(o) } : undefined} onEnviar={modo === 'canteiro' && obras.exportar && o.fase.etapa !== 'obra' ? () => { void enviar(o) } : undefined} />)}
+        {mostradas.map((o) => <Cartao key={o.pasta} o={o} caminho={caminhos[o.pasta]} enderecoDe={!o.fase.concluida && o.fase.etapa === 'obra' && painel?.enderecoCanteiro ? () => painel.enderecoCanteiro?.(o.pasta) ?? null : undefined} onAbrir={() => { void abrir(o) }} onExcluir={modo === 'canteiro' && obras.excluir && !o.fase.concluida ? () => { setErroExcluir(''); setExcluindo(o) } : undefined} onEnviar={modo === 'canteiro' && obras.exportar && o.fase.etapa !== 'obra' ? () => { void enviar(o) } : undefined} />)}
       </div>
 
       {avisoTravas && (() => {
@@ -297,7 +321,7 @@ const diaDe = (iso: string | null): string | null => { if (!iso) return null; co
 
 const horaDe = (iso: string): string => { const d = new Date(iso); const h = d.toLocaleTimeString(localDaTela(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: fusoDaTela() }); return h.replace(':', 'h') }
 
-function Cartao({ o, enderecoDe, onAbrir, onExcluir, onEnviar }: { o: Lida; enderecoDe?: () => string | null; onAbrir: () => void; onExcluir?: () => void; onEnviar?: () => void }) {
+function Cartao({ o, caminho, enderecoDe, onAbrir, onExcluir, onEnviar }: { o: Lida; caminho?: CaminhoObra; enderecoDe?: () => string | null; onAbrir: () => void; onExcluir?: () => void; onEnviar?: () => void }) {
   const [emCima, setEmCima] = useState(false)
   const { fase } = o
   const inacabada = fase.etapa !== 'obra'
@@ -324,6 +348,8 @@ function Cartao({ o, enderecoDe, onAbrir, onExcluir, onEnviar }: { o: Lida; ende
           {fase.concluida && o.noAr
             ? <><span className="at-ct__end">{o.noAr.endereco}</span>{diaDe(o.noAr.quando) && <span className="at-ct__linha">Concluída em {diaDe(o.noAr.quando)}</span>}</>
             : <span className="at-ct__linha">{linha}</span>}
+          {/* Parada, na fila ou pausada: o cartão já diz o que há; a frase do caminho não repete nem contradiz. */}
+          {caminho && (!vivo || vivo.tom === 'lime') && <span className={`at-ct__caminho at-ct__caminho--${caminho.tom}`}><span className="at-ct__ponto" aria-hidden="true" />{fraseDoCaminho(caminho)}</span>}
           {vivo?.volta && !passo && !fase.concluida && <span className="at-ct__volta">{vivo.volta}</span>}
           <span className="at-ct__acao">{acao}<Icone nome="seta" tamanho={16} /></span>
         </span>

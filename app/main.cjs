@@ -133,6 +133,7 @@ const contasCli = criarContasCli({ dadosApp: app.getPath('userData'), cofre, env
 // deste computador", embora a tela das contas mostrasse "Ligado" (Guilherme, 27/11/2026).
 app.whenReady().then(() => contasCli.recarregar())
 const { criarDiario } = require('./adaptadores/diario.cjs')
+const { criarObjetivo } = require('./adaptadores/objetivo.cjs')
 const diario = criarDiario() // M41: diário da obra (.atlas/diario.jsonl), escrito pela linha e pelo vigia
 /** Marco do Colocar no ar no diário da obra (vai ao servidor e ao celular pelo canal das travas). Nunca derruba a publicação. */
 const anotarEntrega = (pasta, tipo, texto) => { try { diario.registrar(require('./adaptadores/obra-fs.cjs').pastaDaObra(obras.raiz(), String(pasta)), { tipo, texto }) } catch { /* sem diário */ } }
@@ -631,6 +632,10 @@ handle('atlas:fila:mudar', async (pasta, como) => {
 })
 
 // Painel da obra: andamento, pausa/continua, OK da etapa, modo, canteiro 3D (só 127.0.0.1) e versão de teste.
+const objetivos = criarObjetivo({ raiz: obras.raiz(), diario })
+handle('atlas:objetivo:ler', (pasta) => objetivos.ler(String(pasta)))
+handle('atlas:objetivo:gravar', (pasta, texto) => objetivos.gravar(String(pasta), String(texto ?? '')))
+handle('atlas:objetivo:provar', (pasta, funcionou) => objetivos.provar(String(pasta), funcionou === true))
 handle('atlas:painel:ler', (pasta) => painel.ler(String(pasta)))
 handle('atlas:painel:atividade', (pasta) => painel.atividade(String(pasta)))
 handle('atlas:painel:pausar', (pasta) => painel.pausar(String(pasta)))

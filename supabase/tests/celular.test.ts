@@ -411,6 +411,8 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['mudanca', { etapa: 'lista_ver', id: 'l-0123456789' }, { etapa: 'lista_ver', id: 'l-0123456789' }],
       ['mudanca', { etapa: 'lista_construir', id: 'l-0123456789' }, { etapa: 'lista_construir', id: 'l-0123456789' }],
       ['mudanca', { etapa: 'lista_servico_depois', id: 'l-0123456789' }, { etapa: 'lista_servico_depois', id: 'l-0123456789' }],
+      ['mudanca', { etapa: 'objetivo', texto: 'O FIO anota sozinho', lixo: 1 }, { etapa: 'objetivo', texto: 'O FIO anota sozinho' }],
+      ['mudanca', { etapa: 'objetivo_prova', funcionou: false, x: 1 }, { etapa: 'objetivo_prova', funcionou: false }],
       ['mudanca', { etapa: 'servico_testar', servico: 'anthropic', chave: 'sk-ant-aberta' }, { etapa: 'servico_testar', servico: 'anthropic' }],
       ['mudanca', { etapa: 'lista_aprovar', id: 'l-0123456789' }, { etapa: 'lista_aprovar', id: 'l-0123456789' }],
       ['mudanca', { etapa: 'lista_decidir', id: 'l-0123456789', telas: [{ tela: 't1', d: 'aprovada', lixo: 1 }, { tela: 't2', d: 'ajustar', quer: 'botão maior' }] }, { etapa: 'lista_decidir', id: 'l-0123456789', telas: [{ tela: 't1', d: 'aprovada' }, { tela: 't2', d: 'ajustar', quer: 'botão maior' }] }],

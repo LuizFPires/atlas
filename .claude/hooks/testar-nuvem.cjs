@@ -268,7 +268,7 @@ var require_plataforma = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		SCRIPT_TROCA
 	};
 }));
-// ../atlas/node_modules/node-pty/lib/utils.js
+// node_modules/node-pty/lib/utils.js
 var require_utils = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2017, Daniel Imms (MIT License).
@@ -313,7 +313,7 @@ var require_utils = /* @__PURE__ */ __commonJSMin(((exports) => {
 	}
 	exports.loadNativeModule = loadNativeModule;
 }));
-// ../atlas/node_modules/node-pty/lib/eventEmitter2.js
+// node_modules/node-pty/lib/eventEmitter2.js
 var require_eventEmitter2 = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2019, Microsoft Corporation (MIT License).
@@ -349,7 +349,7 @@ var require_eventEmitter2 = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return EventEmitter2;
 	}();
 }));
-// ../atlas/node_modules/node-pty/lib/terminal.js
+// node_modules/node-pty/lib/terminal.js
 var require_terminal = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey (MIT License)
@@ -534,7 +534,7 @@ var require_terminal = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return Terminal;
 	}();
 }));
-// ../atlas/node_modules/node-pty/lib/shared/conout.js
+// node_modules/node-pty/lib/shared/conout.js
 var require_conout = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2020, Microsoft Corporation (MIT License).
@@ -546,7 +546,7 @@ var require_conout = /* @__PURE__ */ __commonJSMin(((exports) => {
 	}
 	exports.getWorkerPipeName = getWorkerPipeName;
 }));
-// ../atlas/node_modules/node-pty/lib/windowsConoutConnection.js
+// node_modules/node-pty/lib/windowsConoutConnection.js
 var require_windowsConoutConnection = /* @__PURE__ */ __commonJSMin(((exports, module, this$3) => {
 	/**
 	* Copyright (c) 2020, Microsoft Corporation (MIT License).
@@ -730,7 +730,7 @@ var require_windowsConoutConnection = /* @__PURE__ */ __commonJSMin(((exports, m
 		return ConoutConnection;
 	}();
 }));
-// ../atlas/node_modules/node-pty/lib/windowsPtyAgent.js
+// node_modules/node-pty/lib/windowsPtyAgent.js
 var require_windowsPtyAgent = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey, Peter Sunde (MIT License)
@@ -990,7 +990,7 @@ var require_windowsPtyAgent = /* @__PURE__ */ __commonJSMin(((exports) => {
 		return arg1 && !arg2 || !arg1 && arg2;
 	}
 }));
-// ../atlas/node_modules/node-pty/lib/windowsTerminal.js
+// node_modules/node-pty/lib/windowsTerminal.js
 var require_windowsTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, this$2) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey, Peter Sunde (MIT License)
@@ -1161,7 +1161,7 @@ var require_windowsTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, t
 		return WindowsTerminal;
 	}(terminal_1.Terminal);
 }));
-// ../atlas/node_modules/node-pty/lib/unixTerminal.js
+// node_modules/node-pty/lib/unixTerminal.js
 var require_unixTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
 	var __extends = this$1 && this$1.__extends || (function() {
 		var extendStatics = function(d, b) {
@@ -1442,7 +1442,7 @@ var require_unixTerminal = /* @__PURE__ */ __commonJSMin(((exports, module, this
 		return CustomWriteStream;
 	}();
 }));
-// ../atlas/node_modules/node-pty/lib/index.js
+// node_modules/node-pty/lib/index.js
 var require_lib = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
 	* Copyright (c) 2012-2015, Christopher Jeffrey, Peter Sunde (MIT License)
@@ -7252,6 +7252,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const T = {
 				cota: ["parada", `Parou: a cota do seu plano do Claude acabou.${h ? ` Volta sozinha às ${h}.` : " Volta sozinha quando a cota renovar."}`],
 				pausada: ["info", "Você pausou a obra"],
+				vez: ["info", "A nuvem do seu GitHub está com a obra. Quando ela entregar, a obra continua aqui sozinha."],
 				concluiu: ["info", "Terminou um turno de trabalho"],
 				"sem-avanco": ["parada", "Parou sem conseguir avançar. O Atlas vai tentar de novo sozinho."],
 				erro: ["defeito", "Parou com um erro. O Atlas vai tentar de novo sozinho."],
@@ -7481,7 +7482,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				if (vez && !linhas.has(pasta) && !encerrando) try {
 					Promise.resolve(vez.soltar(pasta)).catch(() => {});
 				} catch {}
-				let motivo = reg.muda ? "erro" : parado ? "pausada" : cota || cotaFraca && codigo !== 0 ? "cota" : codigo === 0 ? "concluiu" : codigo === null ? "fechou" : "erro";
+				let motivo = reg.muda ? "erro" : reg.perdeuVez ? "vez" : parado ? "pausada" : cota || cotaFraca && codigo !== 0 ? "cota" : codigo === 0 ? "concluiu" : codigo === null ? "fechou" : "erro";
 				if (motivo === "concluiu" && agora().getTime() - Date.parse(reg.desde) < MIN_TRABALHO_MS) {
 					let pctAgora = 0;
 					try {
@@ -7810,6 +7811,16 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					if (!reg) return;
 					reg.muda = true;
 					reg.fala = `O Claude ficou ${min} minutos sem responder. O Atlas encerrou essa tentativa e recomeça de onde a obra parou.`;
+					reg.parar();
+				},
+				/** A nuvem ficou com a obra (vez.cjs): encerra a linha sem dizer "você pausou", e o vigia religa quando ela entregar. */
+				perdeuVez(pasta) {
+					const reg = linhas.get(pasta);
+					if (!reg) return;
+					reg.perdeuVez = true;
+					try {
+						gravarAtomico(caminhoSeguro(raiz, pasta, ".atlas", "esperando-vez.json"), JSON.stringify({ desde: agora().toISOString() }) + "\n");
+					} catch {}
 					reg.parar();
 				},
 				recentes: (pasta) => (linhas.get(pasta)?.recentes ?? []).slice(),

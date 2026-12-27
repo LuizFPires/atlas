@@ -19,7 +19,7 @@ async function ate(noAr: PonteNoAr) {
   painel.simular.concluirObra()
   render(<TemaProvider><AppDesktop ponte={ponte} api={api} painel={painel} cota={criarCotaFixture()} publicar={criarPublicarFixture()} noAr={noAr} ajuda={criarAjudaFixture()} retomar={criarRetomarFixture({ ...OBRA_PARADA_EXEMPLO, paradaEm: null })} /></TemaProvider>)
   await userEvent.click(await screen.findByRole('button', { name: 'Continuar obra' }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Publicar o sistema →' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Colocar no ar' }))
 }
 
 /** Aba "Usar o sistema": cada item de "Abrir para clientes" é um guia que se abre; o botão do Atlas fica dentro dele. */

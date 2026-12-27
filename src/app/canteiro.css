@@ -112,3 +112,7 @@
 
 /* De onde a obra veio (Luiz, 21/12/2026, opção A): pequeno e apagado, para não disputar com o selo, a barra e a ação. */
 .at-ct__origem { display: inline-flex; align-items: center; gap: 4px; margin-top: -5px; font: 500 10px var(--font-mono); letter-spacing: 0.04em; color: var(--mute); opacity: 0.75; }
+.at-ct__caminho { display: flex; align-items: baseline; gap: 9px; font-size: 15px; line-height: 1.4; color: var(--mute); }
+.at-ct__caminho .at-ct__ponto { flex: none; width: 9px; height: 9px; background: var(--lime); }
+.at-ct__caminho--voce { color: var(--text); }
+.at-ct__caminho--voce .at-ct__ponto { background: var(--aviso); }
