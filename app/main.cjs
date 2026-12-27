@@ -1292,7 +1292,7 @@ app.whenReady().then(async () => { try { dominio.retomar((await obras.listar()).
 setTimeout(() => { const v = () => cota.vigiar().catch(() => {}); v(); setInterval(v, 120_000).unref() }, 20_000).unref()
 setTimeout(() => { const v = () => vigia.rodada().catch(() => {}); v(); setInterval(v, 60_000).unref() }, 30_000).unref()
 // M96: batida de ponto da vez das obras rodando (a cada minuto); a que perdeu a vez para a nuvem é parada e volta pelo vigia.
-setInterval(() => { void vezDaObra.bater(construcao.linha.rodandoTodas(), (pasta) => construcao.linha.parar(pasta)).catch(() => {}) }, 60_000).unref()
+setInterval(() => { void vezDaObra.bater(construcao.linha.rodandoTodas(), (pasta) => construcao.linha.perdeuVez(pasta)).catch(() => {}) }, 60_000).unref()
 aoFimDaLinha = (_pasta, motivo) => { if (motivo === 'concluiu') setTimeout(() => { void vigia.rodada().catch(() => {}) }, 15_000).unref() }
 // Histórico da obra sempre em dia, com a tela aberta ou não (27/11/2026): a cada minuto o cronograma de cada obra anota a hora
 // em que cada etapa foi entregue. Antes, a hora só era anotada quando alguém abria a aba, e o Desempenho saía com números errados.

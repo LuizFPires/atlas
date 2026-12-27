@@ -223,3 +223,36 @@ test('conta do GitHub da obra: o dono do repositório; endereço estranho não v
   assert.equal(contaDoRepo('igor-exemplo/gestao'), 'igor-exemplo')
   for (const x of [null, '', 'a b/c', '<x>/y', '-']) assert.equal(contaDoRepo(x), null)
 })
+
+// FIO (Luiz, 27/12/2026 04h16): a mudança de aparência terminou e o conserto começou em seguida. O computador pegou a vez às
+// 04:16:39.1 e o "soltar" da linha antiga, que ainda guardava o estado no GitHub, chegou às 04:16:39.7. Na batida seguinte a obra
+// não era mais dele e a linha foi derrubada ("Você pausou a obra").
+test('uma linha terminou e outra começou em seguida: o soltar atrasado da antiga não tira a vez da nova', async () => {
+  let soltarGuardar; const guardando = new Promise((ok) => { soltarGuardar = ok })
+  const estado = { trazer: async () => ({ ok: true }), puxar: async () => ({}), guardar: () => guardando }
+  const s = servidorFalso({ pegar: { pega: true, com: 'computador', devolver: false }, soltar: { ok: true } })
+  const v = criarVez(base({ buscar: s.buscar, estado }))
+  await v.pedir('agenda')
+  const antiga = v.soltar('agenda')
+  const nova = v.pedir('agenda')
+  soltarGuardar(); await antiga; await nova
+  assert.deepEqual(s.chamadas.map((c) => c.rota), ['pegar', 'pegar'], 'a vez continua com o computador: nada a soltar')
+  assert.equal(v.podeLigar('agenda'), true)
+  await v.soltar('agenda'); assert.equal(s.chamadas.at(-1).rota, 'soltar', 'sem ninguém depois, solta')
+})
+test('a batida diz que a obra não é mais daqui, mas ninguém está com ela: pega de volta e a linha segue', async () => {
+  const paradas = []
+  const s = servidorFalso({ pegar: { pega: true, com: 'computador', devolver: false }, bater: { com_a_obra: false, devolver: false } })
+  const v = criarVez(base({ buscar: s.buscar }))
+  await v.pedir('agenda'); await v.bater(['agenda'], (p) => paradas.push(p))
+  assert.deepEqual(paradas, []); assert.equal(v.podeLigar('agenda'), true)
+})
+test('a batida diz que a obra é da nuvem, ou o computador dormiu e a nuvem pode ter andado: para a linha', async () => {
+  let t = Date.parse('2026-12-27T07:00:00Z'); let pegar = { pega: false, com: 'nuvem', devolver: true }; const paradas = []
+  const s = servidorFalso({ pegar: () => pegar, bater: { com_a_obra: false, devolver: false } })
+  const v = criarVez(base({ buscar: s.buscar, agora: () => new Date(t) }))
+  pegar = { pega: true, com: 'computador', devolver: false }; await v.pedir('agenda')
+  pegar = { pega: false, com: 'nuvem', devolver: true }; await v.bater(['agenda'], (p) => paradas.push(p)); assert.deepEqual(paradas, ['agenda'])
+  pegar = { pega: true, com: 'computador', devolver: false }; await v.pedir('agenda'); t += 10 * 60_000
+  await v.bater(['agenda'], (p) => paradas.push(p)); assert.deepEqual(paradas, ['agenda', 'agenda'])
+})

@@ -88,6 +88,10 @@ const CAUSAS_TRAZER = ['trazer-sem-github', 'trazer-sem-internet', 'main-atrasad
  *  estado (estado-obra.cjs: trazer/guardar/puxar), dirDe (pasta -> pasta completa da obra) } */
 function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, buscar = globalThis.fetch, ligada = () => false, repoDe = () => null, agora = () => new Date(), estado = null, dirDe = (p) => p }) {
   const guardada = new Map() // pasta -> { pega, com, devolver, em }
+  // Uma linha termina e outra começa em seguida (FIO, 27/12/2026): quem pede depois espera o "soltar" em andamento, e o soltar que
+  // já tem alguém pedindo atrás dele guarda o estado, mas não entrega a vez (chegaria atrasado e derrubaria a linha nova).
+  const pedidos = new Map() // pasta -> quantas vezes pediram a vez
+  const soltando = new Map() // pasta -> promessa do soltar em andamento
   const ativa = (pasta) => { try { return ligada() === true && !!obraDe(pasta) } catch { return false } }
   const obraDe = (pasta) => { try { const r = repoDe(pasta); return r ? idDaObra(r) : null } catch { return null } }
 
@@ -103,6 +107,8 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
     estado(pasta) { return guardada.get(pasta) || null },
     async pedir(pasta) {
       if (!ativa(pasta)) return { pega: true, com: 'computador', devolver: false }
+      pedidos.set(pasta, (pedidos.get(pasta) || 0) + 1)
+      if (soltando.has(pasta)) { try { await soltando.get(pasta) } catch { /* o soltar já trata os erros dele */ } }
       let r
       try {
         const x = await chamar('pegar', pasta)
@@ -147,6 +153,14 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
         try { x = await chamar('bater', pasta) } catch { continue } // sem servidor: segue; a nuvem não pega sem ele
         if (x && x.com_a_obra === true) guardada.set(pasta, { pega: true, com: 'computador', devolver: false, em: agora().getTime() })
         else if (x && x.com_a_obra === false) {
+          // Ninguém com a obra, e a última confirmação é de agora há pouco (a nuvem não teve tempo de andar): pega de volta.
+          const g = guardada.get(pasta)
+          if (g && g.pega && agora().getTime() - g.em < VALE_MS) {
+            try {
+              const p = await chamar('pegar', pasta)
+              if (p && p.pega === true) { guardada.set(pasta, { pega: true, com: 'computador', devolver: false, em: agora().getTime() }); continue }
+            } catch { continue } // sem servidor: segue; confere na próxima batida
+          }
           guardada.set(pasta, { pega: false, com: 'nuvem', devolver: false, em: agora().getTime() })
           try { parar(pasta) } catch { /* segue para as outras */ }
         }
@@ -156,9 +170,15 @@ function criarVez({ cofre, hashComputador, api = process.env.ATLAS_API_URL, busc
       const tinha = guardada.get(pasta)
       guardada.delete(pasta)
       if (!ativa(pasta) || !tinha) return
-      // Entrega guardando antes: a nuvem, se pegar depois, continua do ponto exato.
-      if (estado && tinha.pega) { try { await estado.guardar(dirDe(pasta), 'computador') } catch { /* a nuvem traz o último guardado */ } }
-      try { await chamar('soltar', pasta) } catch { /* a vez vence sozinha em 3 minutos */ }
+      const vez = pedidos.get(pasta)
+      const indo = (async () => {
+        // Entrega guardando antes: a nuvem, se pegar depois, continua do ponto exato.
+        if (estado && tinha.pega) { try { await estado.guardar(dirDe(pasta), 'computador') } catch { /* a nuvem traz o último guardado */ } }
+        if (pedidos.get(pasta) !== vez) return // já pediram de novo: a obra continua aqui
+        try { await chamar('soltar', pasta) } catch { /* a vez vence sozinha em 3 minutos */ }
+      })()
+      soltando.set(pasta, indo)
+      try { await indo } finally { if (soltando.get(pasta) === indo) soltando.delete(pasta) }
     },
     /** Guardar fora da linha (fechar o Atlas, o computador indo dormir, um pedido de mudança novo). Nunca enquanto a nuvem
      *  está com a obra: aí quem guarda é ela, e o computador sobrescreveria o trabalho dela. */
