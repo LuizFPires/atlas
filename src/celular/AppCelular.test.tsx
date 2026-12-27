@@ -697,6 +697,45 @@ describe('tudo pelo celular', () => {
     expect(await within(cartao).findByRole('alert')).toHaveTextContent(/^A publicação das \d\dh\d\d não começou: O GitHub não respondeu\.$/)
   })
 
+  // Luiz (27/12/2026 15h31, prints): publicou, e a tela continuou com o botão "Publicar", como se nada tivesse acontecido.
+  test('publicando: o passo aparece no lugar do botão, e o pedido em obra diz que está pausado', async () => {
+    const passos = [{ titulo: 'Vistoria final', estado: 'feito' as const }, { titulo: 'Banco de dados', estado: 'agora' as const }, { titulo: 'Teste de verdade no endereço', estado: 'falta' as const }]
+    const noar = { ...noarParado, fase: 'rodando' as const, nome: 'orcamentos', passos }
+    const pedidos = [
+      { id: 'p1', nome: 'Filtros', status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true, prova: 'vista' as const },
+      { id: 'p2', nome: 'Cadastro', status: 'em-andamento' as const, fila: 'agora' as const, podeCancelar: false, podeDescartar: false, pct: 23, andamento: 'publicando' as const },
+    ]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = screen.getByRole('region', { name: 'Mudanças' })
+    await irEtapa('Publicar')
+    expect(within(mud).getByRole('status', { name: 'Publicando agora' })).toHaveTextContent('Passo 2 de 3: Banco de dados')
+    expect(within(mud).queryByRole('button', { name: /^Publicar$/ })).toBeNull()
+    expect(within(mud).getByText('Filtros')).toBeInTheDocument()
+    await irEtapa('Em obra')
+    expect(within(mud).getByText('Pausado enquanto publica · 23%')).toBeInTheDocument()
+    expect(within(mud).getByText(/Continua sozinho quando a publicação terminar/)).toBeInTheDocument()
+    expect(within(mud).queryByText(/da fila/)).toBeNull()
+  })
+
+  test('tocou em Publicar: o botão dá lugar a "Começando a publicação" enquanto o notebook não começa', async () => {
+    const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: true }
+    const pedidos = [{ id: 'p1', nome: 'Filtros', status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true, prova: 'vista' as const }]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const cartao = within(screen.getByRole('region', { name: 'Mudanças' })).getByRole('group', { name: 'Publicar 1 mudança' })
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Publicar' }))
+    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
+    expect(await within(cartao).findByText('Começando a publicação')).toBeInTheDocument()
+    expect(within(cartao).queryByRole('button', { name: 'Publicar' })).toBeNull()
+  })
+
   // Luiz (27/12/2026 11h39, prints): "Com o Atlas 1 pedido" sem nenhum embaixo, e o texto longo cortado sem aviso.
   test('pedido longo esperando o notebook: fica na aba "Em obra", com "Ver tudo" para ler inteiro', async () => {
     const noar = { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }
@@ -1004,11 +1043,11 @@ describe('tudo pelo celular', () => {
     await userEvent.click(within(mud).getByRole('button', { name: /Selo/ }))
     expect(within(screen.getByRole('dialog', { name: 'Selo' })).getByText('Só dá para ver no ar.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Voltar para as mudanças' }))
+    await userEvent.click(within(mud).getByRole('checkbox', { name: 'Publicar: Nova' }))
+    expect(within(mud).getByRole('button', { name: 'Publicar as 3' })).toBeInTheDocument()
+    await userEvent.click(within(mud).getByRole('checkbox', { name: 'Publicar: Nova' }))
     await userEvent.click(within(mud).getByRole('button', { name: 'Publicar as 2 marcadas' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'escolhidas', ids: ['p012', 'p010'] } })
-    await userEvent.click(within(mud).getByRole('checkbox', { name: 'Publicar: Nova' }))
-    await userEvent.click(within(mud).getByRole('button', { name: 'Publicar as 3' }))
-    expect(api.pedidos.at(-1)).toEqual({ tipo: 'publicar', obra_id: 'o2', dados: { acao: 'agora' } })
   })
 
   test('hora prevista, "Ver como ficou" e pedido com print (os 3 itens que faltavam do protótipo)', async () => {

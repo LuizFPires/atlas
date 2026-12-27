@@ -1014,7 +1014,10 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const lista = atualizar(pasta)
       tocarTestes(pasta, lista) // o Atlas fechou no meio dos testes: continua
       const plan = lerPlan(pasta)
-      const atual = idAtual(pasta, lista, plan)
+      // Publicando agora: o pedido que estava sendo feito fica pausado e volta sozinho.
+      const pausa = lerJson(arquivoPausa(pasta))
+      const pausado = pausa && pausa.religar && typeof pausa.pedido === 'string' && lista.some((h) => h.id === pausa.pedido && h.status === 'em-andamento') ? pausa.pedido : null
+      const atual = pausado || idAtual(pasta, lista, plan)
       const saida = lista.slice().reverse().map((h) => {
         const status = STATUS.includes(h.status) ? h.status : 'em-andamento'
         const andando = status === 'em-andamento'
@@ -1030,14 +1033,14 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
           status,
           // 'agora' = a linha está nele; 'fila' = esperando a vez. Só o que ainda tem tarefa por fazer pode ser cancelado.
           fila: andando && !esperaTeste && !publicar ? (h.id === atual ? 'agora' : 'fila') : null,
-          podeCancelar: !!falta,
+          podeCancelar: !!falta && h.id !== pausado,
           podeDescartar: status === 'para-conferir',
           ...arq,
           // Tela de Mudanças (03/12/2026): título curto (o do plano, ou tirado do texto), de onde veio, quanto falta e quando ficou pronto.
           titulo: umaLinha(h.titulo, 60) || tituloDoPedido(arq.texto) || umaLinha(h.nome, 40, 'Pedido'),
           origem: origemDoPedido(h, arq.texto),
           ...(publicar ? { andamento: 'publicar' } : esperaTeste ? { andamento: 'teste' } : {}),
-          ...(andando && h.id === atual ? (() => {
+          ...(h.id === pausado ? { andamento: 'publicando', ...(Number.isFinite(pausa.pct) ? { pct: pausa.pct } : {}) } : andando && h.id === atual ? (() => {
             const pct = pctEmAndamento(pasta, h, agora().getTime())
             // Proposta 4 (04/12/2026): mudança que trava não fica muda. Linha parada no meio (depois deste pedido) = 'parada' ou
             // 'cota'; passou do dobro do previsto = 'demorando'. Nesses casos não promete hora de término.
@@ -1263,9 +1266,18 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         }
         const rodava = construcao.linha.rodando(pasta)
         const fila = temFila(pasta) // antes de sair da branch: a fila mora no PLAN dela
+        // Luiz (27/12/2026 15h31): quem estava sendo feito, e quanto já andou. Na base o PLAN não diz, e ele parecia "1ª da fila".
+        let vez = {}
+        if (rodava || fila) {
+          try {
+            const lista = atualizar(pasta)
+            const h = lista.find((x) => x.id === idAtual(pasta, lista, lerPlan(pasta)))
+            if (h) vez = { pedido: h.id, pct: pctEmAndamento(pasta, h, agora().getTime()) }
+          } catch { vez = {} }
+        }
         if (rodava) construcao.linha.parar(pasta)
         pausa = git ? await sairDaBranch(pasta) : { branch: null, wip: false }
-        pausa = { ...pausa, religar: rodava || fila, em: agora().toISOString() }
+        pausa = { ...pausa, religar: rodava || fila, em: agora().toISOString(), ...vez }
         if (ramo) pausa.branch = pausa.branch || pausa.base
         gravarAtomico(arquivoPausa(pasta), JSON.stringify(pausa) + '\n')
         if (ramo) await gOk(pasta, ['checkout', ramo])
