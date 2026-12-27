@@ -1075,6 +1075,18 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(await depois.religarDepoisDeAtualizar()).toEqual([])
   })
 
+  test('tampa pelo celular: ajusta e responde; se o Windows não deixar, diz o que fazer', async () => {
+    const t = await completo()
+    const fila = [[ped(1, 'tampa', {}, '_notebook')], [ped(2, 'tampa', {}, '_notebook')]]
+    const ex = criarExecutorRemoto({ ...t.pontes, tampa: t.tampa }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    expect(t.tampa.ajustar).toHaveBeenCalledTimes(1)
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'feito', mensagem: expect.stringMatching(/tampa fechada/) }))
+    t.tampa.ajustar.mockRejectedValueOnce(new Error('powercfg'))
+    await ex.batida(); await ex.ocioso()
+    expect(t.respostas.at(-1)).toEqual(expect.objectContaining({ estado: 'erro', mensagem: expect.stringMatching(/tampa aberta/) }))
+  })
+
   test('atualizar sem a versão nova baixada: explica e não fecha o Atlas', async () => {
     const t = await completo()
     const instalar = vi.fn(async () => true)

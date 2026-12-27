@@ -398,6 +398,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['repetir', { qualquer: 'coisa' }, {}],
       ['modo', { modo: 'passo' }, { modo: 'passo' }],
       ['atualizar', { x: 1 }, {}],
+      ['tampa', { x: 1 }, {}],
       ['app_pronto', { segmento: 'academia', nome: ' Corpo em Dia ', extra: 1 }, { segmento: 'academia', nome: 'Corpo em Dia' }],
     ]
     for (const [tipo, dados] of pedidos) expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status, tipo).toBe(200)

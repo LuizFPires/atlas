@@ -9,7 +9,7 @@ import { type ArmazemPrototipos, guardarTelasDoProjeto, VALIDADE_PROTOTIPO_DA_OB
 import { ErroRegra, type Deps } from './tipos.ts'
 import { motivoDaLicenca, verificar } from './verificar.ts'
 
-export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes', 'jeito'] as const
+export const TIPOS_PEDIDO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda', 'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes', 'jeito', 'tampa'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO)[number]
 export const FASES = ['na_fila', 'perguntas', 'visual_no_computador', 'desenhando', 'telas_prontas', 'ajustando', 'pensando_nomes', 'nomes_prontos', 'pronto_para_construir', 'construindo', 'erro', 'jeitos'] as const
 export type FaseProjeto = (typeof FASES)[number]
@@ -330,6 +330,8 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
       return { modo: dados.modo }
     // Instalar a versão nova do Atlas no notebook (fecha, instala, reabre e as obras religam sozinhas).
     case 'atualizar': return {}
+    // Luiz (27/12/2026): ajustar a tampa pela tela "Seu notebook".
+    case 'tampa': return {}
     // M82: montar o app pronto como obra nova no notebook. Se o app não for do dono, o servidor recusa a entrega lá.
     case 'app_pronto': {
       const nome = limparTexto(dados.nome, 60)

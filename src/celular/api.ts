@@ -564,6 +564,7 @@ export function lerNotebook(x: unknown): NotebookCelular | null {
     ...(o.noarPergunta === true ? { noarPergunta: true as const } : {}),
     ...(o.supabase && typeof o.supabase === 'object' && typeof (o.supabase as { url?: unknown }).url === 'string' && /^https:\/\/supabase\.com\/dashboard\/cli\/login\?[A-Za-z0-9_=&%.-]{20,600}$/.test((o.supabase as { url: string }).url) ? { supabase: { url: (o.supabase as { url: string }).url } } : {}),
     tampa: typeof o.tampa === 'boolean' ? o.tampa : null,
+    ...(o.tampaPeloCelular === true ? { tampaPeloCelular: true } : {}),
     versao: typeof o.versao === 'string' && /^\d+\.\d+\.\d+$/.test(o.versao) ? o.versao : null,
     versaoNova: typeof o.versaoNova === 'string' && /^\d+\.\d+\.\d+$/.test(o.versaoNova) ? o.versaoNova : null,
   }

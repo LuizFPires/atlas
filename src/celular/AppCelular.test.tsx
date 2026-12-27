@@ -142,6 +142,31 @@ test('notebook desligado: o celular avisa, guarda o pedido e explica como voltar
   expect(screen.getByText(/Abra o Atlas pelo ícone/)).toBeInTheDocument()
 })
 
+// Luiz (27/12/2026 14h34): "Qual deveria ser a função dessa setinha? Hoje não funciona para nada."
+test('notebook ligado: a setinha abre "Seu notebook" com o que ele faz, a versão, as contas e a tampa', async () => {
+  const conta = (ligado: boolean) => ({ ligado, usuario: null })
+  const notebook: NotebookCelular = { contas: { github: conta(true), hosp: conta(true), supabase: conta(false) }, login: null, loginErro: null, chave: null, tampa: false, tampaPeloCelular: true, versao: '0.1.1439', versaoNova: '0.1.1441' }
+  const api = criarApiCelularFixture({ notebook })
+  render(<AppCelular api={api} intervalo={20} />)
+  await userEvent.click(await screen.findByRole('button', { name: /Notebook do escritório/ }))
+  expect(await screen.findByRole('heading', { name: 'Notebook do escritório' })).toBeInTheDocument()
+  const contas = screen.getByRole('region', { name: 'Contas ligadas' })
+  expect(within(contas).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['GitHubLigada', 'SupabaseFalta ligar', 'VercelLigada'])
+  const versao = screen.getByRole('region', { name: 'Versão do Atlas' })
+  expect(within(versao).getByText('0.1.1439')).toBeInTheDocument()
+  await userEvent.click(within(versao).getByRole('button', { name: 'Atualizar agora' }))
+  expect(api.pedidos.at(-1)).toEqual({ tipo: 'atualizar', obra_id: '_notebook', dados: {} })
+  await userEvent.click(screen.getByRole('button', { name: 'Trabalhar com a tampa fechada' }))
+  expect(api.pedidos.at(-1)).toEqual({ tipo: 'tampa', obra_id: '_notebook', dados: {} })
+  expect(await screen.findByText(/ajusta em até 20 segundos/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ver as contas' }))
+  expect(screen.getByRole('dialog', { name: 'Suas contas' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Fechar as contas' }))
+  const fazendo = screen.getByRole('region', { name: 'Fazendo agora' })
+  await userEvent.click(within(fazendo).getAllByRole('button')[0])
+  expect(await screen.findByRole('tablist', { name: 'Partes da obra' })).toBeInTheDocument()
+})
+
 // João (14/12/2026): falou a ideia com o notebook desligado, não viu em lugar nenhum e repetiu 3 vezes (viraram 3 obras).
 test('ideia mandada com o notebook desligado aparece em Minhas obras, esperando o notebook ligar', async () => {
   const api = criarApiCelularFixture({ ligado: false })
@@ -669,7 +694,7 @@ describe('tudo pelo celular', () => {
     const cartao = within(mud).getByRole('group', { name: 'Publicar 1 mudança' })
     expect(within(cartao).queryByRole('alert')).not.toBeInTheDocument()
     await userEvent.click(within(cartao).getByRole('button', { name: /Publicar/ }))
-    expect(await within(cartao).findByRole('alert')).toHaveTextContent('A última publicação não começou: O GitHub não respondeu.')
+    expect(await within(cartao).findByRole('alert')).toHaveTextContent(/^A publicação das \d\dh\d\d não começou: O GitHub não respondeu\.$/)
   })
 
   // Luiz (27/12/2026 11h39, prints): "Com o Atlas 1 pedido" sem nenhum embaixo, e o texto longo cortado sem aviso.

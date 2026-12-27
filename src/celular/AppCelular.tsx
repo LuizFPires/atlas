@@ -33,6 +33,7 @@ import { PlanoCelular } from './PlanoCelular'
 import { CartaoMomento, FolhaAjuda, precisaAgir } from './MomentoCelular'
 import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular } from '../app/celular-remoto'
 import { AppsProntos } from '../app/AppsProntos'
+import { SeuNotebook } from './SeuNotebook'
 import { CartaoMelhoriaLogin, CartaoMudanca, CartaoNoAr, CartaoOcorrencia, CartaoRevisao, CartaoTrava, FolhaContas, contasFaltando, type Pedir } from './TudoCelular'
 import { leitorComCache } from './ponte-testar-celular'
 import type { ResumoTesteCelular } from '../app/teste-celular'
@@ -44,7 +45,7 @@ const PerfilRepresentante = lazy(() => import('../web/PaineisNoApp').then((m) =>
 const JeitosCelular = lazy(() => import('./JeitosCelular').then((m) => ({ default: m.JeitosCelular })))
 const PerfilAdmin = lazy(() => import('../web/PaineisNoApp').then((m) => ({ default: m.PerfilAdmin })))
 
-type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'rascunho' | 'mesma-ideia' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'desligado' | 'testar' | 'prontos' | 'plano'
+type Tela = 'entrar' | 'faceid-ligar' | 'faceid-abrir' | 'obras' | 'rascunho' | 'mesma-ideia' | 'ideia' | 'visual' | 'projeto' | 'obra' | 'notebook' | 'testar' | 'prontos' | 'plano'
 type Aba = 'andamento' | 'concluidas' | 'paradas' | 'excluidas'
 
 const protegido = (d: string) => d.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'')
@@ -1326,7 +1327,32 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
     )
   }
   if (tela === 'plano' && api.plano) return <PlanoCelular ponte={api.plano} onVoltar={irObras} abrirPagamento={(url) => window.location.assign(url)} />
-  if (tela === 'desligado') return <Desligado visto={estado?.computador.visto_em ?? null} onVoltar={irObras} />
+  if (tela === 'notebook' && !estado?.computador.ligado) return <Desligado visto={estado?.computador.visto_em ?? null} onVoltar={irObras} />
+  if (tela === 'notebook') {
+    const nb = estado?.notebook ?? null
+    const noNotebook = async (tipo: TipoPedido, dados?: Record<string, unknown>) => { await pedir(tipo, '_notebook', dados) }
+    // O último pedido da tampa que não deu: o motivo aparece aqui (um pedido novo apaga).
+    const ultimaTampa = (estado?.pedidos ?? []).filter((p) => p.tipo === 'tampa').reduce<PedidoResumo | null>((a, p) => (!a || String(p.criado_em) >= String(a.criado_em) ? p : a), null)
+    const fazendo = [
+      ...(estado?.projetos ?? []).filter((p) => p.fase === 'desenhando').map((p) => ({ id: p.obra_id, nome: p.nome || 'Obra nova', texto: 'Desenhando as telas' })),
+      ...obras.filter((o) => o.estado === 'construindo' && estado?.nuvem?.[o.id]?.com !== 'nuvem').map((o) => {
+        const m = estado?.momentos[o.id]?.mudanca?.pedidos.find((x) => x.fila === 'agora')
+        return { id: o.id, nome: o.nome, texto: m ? `${m.titulo || m.nome}${typeof m.pct === 'number' ? ` · ${m.pct}%` : ''}${m.terminaEm ? ` · termina por volta das ${hora(m.terminaEm)}` : ''}` : `Construindo · ${Math.round(o.percentual)}%` }
+      }),
+    ]
+    return (
+      <main className="cel">
+        <Cabecalho rotulo="Seu notebook" onVoltar={irObras} voltarRotulo="Voltar para Minhas obras" />
+        <div className="cel-corpo">
+          <SeuNotebook notebook={nb} fazendo={fazendo} construindo={obras.some((o) => o.estado === 'construindo' && estado?.nuvem?.[o.id]?.com !== 'nuvem')} onContas={() => setContasAbertas(true)} onTampa={() => noNotebook('tampa')}
+            atualizar={nb?.versaoNova ? <AtualizarNotebook versao={nb.versaoNova} pedir={noNotebook} /> : undefined}
+            onAbrirObra={(id) => { tocar(id); setObraId(id); setTela(obras.some((o) => o.id === id) ? 'obra' : 'projeto') }} />
+          {ultimaTampa?.estado === 'erro' && nb?.tampa === false && <p role="alert" className="cel-sub cel-erro">{ultimaTampa.mensagem}</p>}
+        </div>
+        {contasAbertas && <FolhaContas notebook={nb} ligado pedir={noNotebook} onFechar={() => setContasAbertas(false)} />}
+      </main>
+    )
+  }
   if ((tela === 'obra' || (tela === 'projeto' && projeto?.fase === 'construindo')) && obraId) {
     const obra = obras.find((o) => o.id === obraId) ?? null
     // O mais novo (o servidor manda do mais novo para o mais velho; pela data, para não depender da ordem).
@@ -1334,7 +1360,8 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
       .sort((a, b) => b.criado_em.localeCompare(a.criado_em) || b.id.localeCompare(a.id))[0] ?? null
     // Só o ÚLTIMO pedido de publicar conta: um novo pedido (esperando ou feito) apaga o recado do anterior.
     const ultimoPublicar = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && p.tipo === 'publicar').reduce<PedidoResumo | null>((a, p) => (!a || String(p.criado_em) >= String(a.criado_em) ? p : a), null)
-    const falhaPublicar = ultimoPublicar?.estado === 'erro' ? String(ultimoPublicar.mensagem || 'o notebook não disse o motivo.').slice(0, 280) : ''
+    // Com a hora (Luiz, 27/12/2026 14h51): sem ela, a falha de uma hora atrás parecia ser de agora.
+    const falhaPublicar = ultimoPublicar?.estado === 'erro' ? `A publicação das ${hora(ultimoPublicar.criado_em)} não começou: ${String(ultimoPublicar.mensagem || 'o notebook não disse o motivo.').slice(0, 280)}` : ''
     const esperando = (estado?.pedidos ?? []).filter((p) => p.obra_id === obraId && p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && !!p.texto)
     return <><ObraTela abasLembradas={abasLembradas.current} onVerPrototipo={tokenProto ? () => setProtoAberto(true) : undefined} atividade={estado?.atividades?.[obraId] ?? null} vistoEm={estado?.computador.visto_em ?? null} falhaPublicar={falhaPublicar} esperando={esperando} nuvem={estado?.nuvem?.[obraId] ?? null} acaoNuvem={api.nuvem ? async (a) => { await api.nuvem!({ ...a, obra_id: obraId }) } : undefined} obra={obra} projeto={projeto} pedido={pedidoDaObra} onVoltar={irObras} onPausar={async () => { await pedir('pausar', obraId) }} onContinuar={async () => { await pedir('continuar', obraId) }} teste={estado?.testes[obraId] ?? null} onTestar={() => { setVoltaTestar('obra'); setTela('testar') }} momento={estado?.momentos[obraId] ?? null} ligado={ligado} pedir={async (tipo, dados) => { await pedir(tipo, obraId, dados) }} notebook={estado?.notebook ?? null} mandarFoto={async (f) => api.foto(await reduzirFoto(f, 2500))} subirArquivo={api.arquivo ? (c) => api.arquivo!(c) : undefined} abrirDesenho={projeto?.telas_token ? async () => { const d = await api.telas(projeto.telas_token!); if (!protegido(d)) throw new Error('O desenho não abriu.'); return d } : undefined} />{protoAberto && tokenProto && <PrototipoCheio api={api} nome={nomeProto} token={tokenProto} onFechar={() => setProtoAberto(false)} />}</>
   }
@@ -1380,7 +1407,7 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
       rascunho={rascunho} onRascunho={() => setTela('ideia')}
       onAbrirObra={(id) => { tocar(id); abasLembradas.current.delete(id); setObraId(id); setTela('obra') }}
       onAbrirProjeto={(id) => { tocar(id); setObraId(id); setTela('projeto') }}
-      onNotebook={() => setTela(estado?.computador.ligado ? 'obras' : 'desligado')}
+      onNotebook={() => { if (estado) setTela('notebook') }}
       pedirNotebook={async (tipo, dados) => { await pedir(tipo, '_notebook', dados) }} />
     {pedirCidade && api.guardarCidade && <PerguntaCidade paisInicial={idioma === 'en' ? paisDoNavegador() ?? '' : 'BR'} onGuardar={async (c, u, p) => { await api.guardarCidade!(c, u, p); setPedirCidade(false) }} onAgoraNao={() => setPedirCidade(false)} />}
     </>

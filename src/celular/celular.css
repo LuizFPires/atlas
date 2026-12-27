@@ -678,3 +678,10 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud--abas .cel-mud__pedir { min-height: 64px; padding: 10px 14px; }
 .cel-mud--abas .cel-mud__pedir-mic { width: 42px; height: 42px; }
 .cel-mud__publicar { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 10px 0 30px; background: var(--card); }
+
+/* Tela "Seu notebook" (27/12/2026). */
+.cel-nb { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--cardB); }
+.cel-nb h2 { margin: 0; font-size: 18px; } .cel-nb p { margin: 0; line-height: 1.45; }
+.cel-nb__contas { list-style: none; margin: 0; padding: 0; }
+.cel-nb__contas li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 16px; border-bottom: 1px solid var(--line); }
+.cel-nb__contas b { font-weight: 600; color: var(--lime); } .cel-nb__contas b.falta { color: var(--aviso); }

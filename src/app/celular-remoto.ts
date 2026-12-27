@@ -54,7 +54,7 @@ export interface TravaEnvio { obra_id: string; obra_nome: string; tipo: 'parada'
 const SEM_CAUSA_AJUDA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
 const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', 'retomada', 'entrega']
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
-  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes', 'jeito'] as const
+  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes', 'jeito', 'tampa'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
 export type FaseProjeto = 'na_fila' | 'perguntas' | 'visual_no_computador' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro' | 'jeitos'
 
@@ -137,6 +137,8 @@ export interface NotebookCelular {
   chave: ChavePublicaNotebook | null
   /** A tampa já está ajustada para o notebook trabalhar fechado (na tomada). null = não se aplica (não é Windows). */
   tampa: boolean | null
+  /** Luiz (27/12/2026): este notebook sabe ajustar a tampa a pedido do celular. Atlas antigo: não manda. */
+  tampaPeloCelular?: boolean
   /** Versão do Atlas neste notebook e a versão nova já baixada (pronta para instalar), se houver. */
   versao?: string | null
   versaoNova?: string | null
@@ -287,7 +289,7 @@ export interface PontesRemoto {
 }
 
 const OCUPADO: Record<TipoPedido, string> = {
-  obra_nova: 'Desenhando as telas', decisoes: 'Guardando as suas decisões', jeito: 'Guardando o visual e desenhando as telas', ajuste: 'Ajustando as telas', aprovar_telas: 'Pensando nos nomes', nome: 'Guardando o nome',
+  obra_nova: 'Desenhando as telas', decisoes: 'Guardando as suas decisões', jeito: 'Guardando o visual e desenhando as telas', tampa: 'Ajustando a tampa', ajuste: 'Ajustando as telas', aprovar_telas: 'Pensando nos nomes', nome: 'Guardando o nome',
   construir: 'Preparando a obra', pausar: 'Pausando a obra', continuar: 'Continuando a obra', foto_ajuda: 'Levando a foto para a Ajuda',
   testar: 'Começando o teste da ideia', entrevistar: 'Entrevistando um agente',
   aprovar_etapa: 'Seguindo para a próxima etapa', decidir: 'Seguindo com a sua escolha', ajuda: 'A Ajuda do Atlas está respondendo',
@@ -988,6 +990,14 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         await publicarStatus(true)
         return 'Combinado. O conserto entrou na obra como uma etapa; você acompanha por aqui.'
       }
+      // Tela "Seu notebook" (Luiz, 27/12/2026 14h47): trabalhar com a tampa fechada, pedido pelo celular.
+      case 'tampa': {
+        if (!p.tampa) throw new ErroLeigo(ATUALIZE)
+        const r = await p.tampa.ajustar().catch(() => null)
+        await publicarNotebook(true)
+        if (!r?.ok) throw new ErroLeigo('O Windows não deixou o Atlas mudar isso. Deixe a tampa aberta enquanto houver obra.')
+        return 'Pronto. Na tomada, o notebook continua a obra com a tampa fechada.'
+      }
       case 'atualizar': {
         if (!p.atualizacao) throw new ErroLeigo(ATUALIZE)
         if (!(await p.atualizacao.pronta().catch(() => null))) throw new ErroLeigo('A versão nova ainda está chegando no notebook. Tente de novo em alguns minutos.')
@@ -1224,7 +1234,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const semChave = !!(p.contas?.supabaseEndereco && p.contas?.supabaseCodigo)
     const cfgNuvem = p.nuvem?.liberarNoAr ? await p.nuvem.config().catch(() => null) : null
     const noarPergunta = !!(cfgNuvem && cfgNuvem.ligada && !cfgNuvem.noarPerguntado)
-    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(p.contas?.chaveGithub ? { githubChave: true } : {}), ...(ch?.fixa ? { fechaduraFixa: true } : {}), ...(noarPergunta ? { noarPergunta: true as const } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
+    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, ...(tampa !== null ? { tampaPeloCelular: true } : {}), versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(p.contas?.chaveGithub ? { githubChave: true } : {}), ...(ch?.fixa ? { fechaduraFixa: true } : {}), ...(noarPergunta ? { noarPergunta: true as const } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)
