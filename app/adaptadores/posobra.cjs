@@ -471,7 +471,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   const MAX_PRINT = 3_000_000
   const RE_LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i
   /** Proposta 3 (04/12/2026): "pronta" diz se o Atlas CONFERIU. Vale a ÚLTIMA vez que o fiscal abriu o sistema rodando neste
-   *  computador entre o pedido e o pronto: sem relatório = 'sem-prova'; passo que falhou ou erro na página = 'com-erro'; limpo = 'vista'. */
+   *  computador entre o pedido e o pronto: sem relatório = 'sem-prova'; erro na página = 'com-erro'; passo que o testador não conseguiu = 'abriu'; limpo = 'vista'. */
   function provaDaMudanca(pasta, h) {
     // O fiscal deu o resultado do teste desta mudança: vale mais que o relatório (um passo que só anda com o sistema no ar não é erro).
     const c = h.conferencia
@@ -488,8 +488,9 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       try {
         const rel = lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'ao-vivo', n, 'relatorio.json'))
         if (!rel || !RE_LOCAL.test(String(rel.endereco || ''))) continue
-        const falhou = (Array.isArray(rel.passos) && rel.passos.some((x) => x && x.ok === false)) || (Array.isArray(rel.errosNaPagina) && rel.errosNaPagina.length > 0)
-        return falhou ? 'com-erro' : 'vista'
+        // Erro é só o que a PÁGINA mostrou. Passo que o testador não conseguiu fazer não prova nada, mas também não é defeito (FIO, 27/12/2026).
+        if (Array.isArray(rel.errosNaPagina) && rel.errosNaPagina.length > 0) return 'com-erro'
+        return Array.isArray(rel.passos) && rel.passos.some((x) => x && x.ok === false) ? 'abriu' : 'vista'
       } catch { /* relatório ilegível: tenta o anterior */ }
     }
     return provaDaConferencia(h)
