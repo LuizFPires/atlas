@@ -109,6 +109,8 @@ import { criarAppsProntosApi, criarAppsProntosFixture, type PonteAppsProntos } f
 import { configCompra, iniciarCompra, type ResultadoCompra } from '../web/compra'
 import { criarRevisaoFixture, type PonteRevisao } from './ponte-revisao'
 import { criarPonteFixture, ponteDoAmbiente, type EstadoPreparo, type PonteDesktop } from './ponte'
+import { AgenteSucesso } from './sucesso/AgenteSucesso'
+import type { AcaoSucesso } from './sucesso/ponte-sucesso'
 import { telaInicial, TELA_ATIVACAO, TELA_CELULAR, TELA_CLAUDE, TELA_CONTAS, TELA_NUVEM, TELA_RETOMAR } from './tela'
 import { OndeTrabalha } from './Nuvem'
 import { criarMelhoriaFixture, type PonteMelhoria } from './ponte-melhoria'
@@ -150,6 +152,9 @@ function Obras({ ativo, onNavegar, onFalar, children }: { ativo: IdTela; onNaveg
 /** App desktop: decide a tela inicial (--tela= manda; senão F05 se já ativado, F02 se não) e mantém o computador acordado na obra. */
 let ponteFixture: PonteDesktop | null = null
 const ponteInicial = () => ponteDoAmbiente() ?? (ponteFixture ??= criarPonteFixture())
+
+/** O nome que o agente de sucesso (e o Claude) dá a cada tela de fora da obra. */
+const NOME_DA_TELA: Record<string, string> = { [TELA_ATIVACAO]: 'ativar', [TELA_CLAUDE]: 'entrar-no-claude', [TELA_CONTAS]: 'contas', [TELA_CELULAR]: 'ligar-celular', [TELA_NUVEM]: 'ligar-nuvem', [TELA_RETOMAR]: 'continuar-obra' }
 
 export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celular, obras, arquivos, estilo, importar, prototipo, batismo, consulta, nomes, construcao, modos, painel, cota, ocorrencias, retomar, publicar, noAr, dominio, lojas, lancamento, vendas, posobra, revisao, licenca, ajuda, casos, resumoLicenca, iniciarCompraNoApp, guardarCidade }: { /** Luiz, 11/12/2026: guarda a cidade de quem ainda não disse. Padrão: servidor, pela ponte. */ guardarCidade?: (cidade: string, uf: string, pais: string) => Promise<void>; ponte?: PonteDesktop; api?: AtivacaoApi; /** Lê o tipo e a validade da licença (contador do teste). Padrão: servidor, pela ponte. */ resumoLicenca?: () => Promise<ResumoLicenca | null>; /** Abre o checkout da compra de dentro do app. Padrão: servidor, pela ponte. */ iniciarCompraNoApp?: (p: PedidoCompraNoApp) => Promise<ResultadoCompra>; claude?: PonteClaude; contas?: PonteContas; celular?: PonteCelular; obras?: PonteObras; arquivos?: PonteArquivos; estilo?: PonteEstilo; importar?: PonteImportar; prototipo?: PontePrototipo; batismo?: PonteBatismo; consulta?: PonteConsulta; nomes?: PonteNomes; construcao?: PonteConstrucao; modos?: PonteModoObra; painel?: PontePainel; cota?: PonteCota; ocorrencias?: PonteOcorrencias; retomar?: PonteRetomar; publicar?: PontePublicar; noAr?: PonteNoAr; dominio?: PonteDominio; lojas?: PonteLojas; lancamento?: PonteLancamento; vendas?: PonteVendas; posobra?: PontePosObra; revisao?: PonteRevisao; licenca?: PonteLicenca; ajuda?: PonteAjuda; casos?: PonteCasosAdmin }) {
   const [tela, setTela] = useState<string | null>(null)
@@ -633,7 +638,22 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   } : undefined} abrirGuia={!modoFixture() && ponte.navegador?.abrirGuia ? setGuiaAjuda : undefined} escondida={!!guiaAjuda} historico={conversaDaAjuda(painelAjuda.contexto.pasta)} onConversa={(m) => guardarConversaDaAjuda(painelAjuda.contexto.pasta, m)} onFechar={() => { setPainelAjuda(null); setFotoCelular(null); setGuiaAjuda(null) }} /> : null
   // Pagou: o cartão já virou "Licença ativa" e a tela de compra some sozinha.
   const compra = emailCompra && !licencaNoApp.pagou ? <ComprarAtlas aberto email={emailCompra} onFechar={() => setEmailCompra(null)} iniciar={iniciarCompraPeloApp} abrirPagamento={abrirPagamento} onPagamentoAberto={licencaNoApp.esperarPagamento} /> : null
-  const com = (n0: ReactNode) => { const n = guiaAjuda ? <GuiaSite guia={guiaAjuda} navegador={modoFixture() ? undefined : ponte.navegador} onFim={() => setGuiaAjuda(null)} onVoltar={() => setGuiaAjuda(null)} /> : n0; return <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoTrocarClaude.Provider value={trocarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{compra}{painelDeAjuda ? null : <StatusVoz />}{perguntaCidade}</ContextoLicenca.Provider></ContextoPlano.Provider></ContextoTrocarClaude.Provider></ContextoConectarClaude.Provider></ProvedorIdioma> }
+  // Agente de sucesso: que tela é esta, se ela espera a pessoa ou o Atlas, e o que dá para fazer daqui.
+  const telaDoAgente = guiaAjuda ? 'guia' : religandoConta ? (religandoConta === 'github' ? 'ligar-github' : 'ligar-contas') : tela !== 'F05' ? (NOME_DA_TELA[tela] ?? tela) : (ativo === 'obras' || ativo === 'obra') && fluxo !== 'lista' ? fluxo : ativo
+  const papelDaTela = ['guia', 'ligar-github', 'ligar-contas', ...Object.values(NOME_DA_TELA)].includes(telaDoAgente) ? 'passo' as const : ['publicar', 'publicando'].includes(telaDoAgente) ? 'espera' as const : 'livre' as const
+  const pastaDoAgente = tela === TELA_RETOMAR && paradaF12 ? { nome: paradaF12.nome, pasta: paradaF12.pasta } : obraAtual
+  const irParaObra = (f: 'lista' | 'publicar') => { setReligandoConta(false); setFluxo(f); setTela('F05'); setAtivo('obra') }
+  const acoesDoAgente: Partial<Record<AcaoSucesso, () => void>> = {
+    ...(ponteLigar && pastaDoAgente && !religandoConta ? { 'ligar-github': () => { setGithubVoltou(false); if (tela !== TELA_RETOMAR) irParaObra('lista'); setReligandoConta('github') }, 'ligar-contas': () => { if (tela !== TELA_RETOMAR) irParaObra('lista'); setReligandoConta(true) } } : {}),
+    ...(ponteLigar && telaDoAgente === 'ligar-github' ? { 'codigo-github': () => { const b = document.querySelector<HTMLButtonElement>('[data-codigo-fora]'); if (b) b.click(); else void ponteLigar.siteFora('github').catch(() => {}) } } : {}),
+    ...(tela !== TELA_CLAUDE && tela !== TELA_ATIVACAO ? { 'entrar-claude': conectarClaude } : {}),
+    ...(obraAtual && obraPronta && telaDoAgente !== 'publicar' ? { 'abrir-publicar': () => irParaObra('publicar') } : {}),
+    ...(obraAtual && telaDoAgente !== 'obra' ? { 'abrir-obra': () => irParaObra('lista') } : {}),
+  }
+  const agente = ponte.sucesso && !modoFixture() ? <AgenteSucesso ponte={ponte.sucesso} tela={telaDoAgente} papel={papelDaTela} pasta={pastaDoAgente?.pasta} acoes={acoesDoAgente} pausado={!!painelAjuda || !!emailCompra}
+    nivel={planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max') ? 'sempre' : 'sinais'}
+    onConversar={(a) => abrirAjuda({ origem: 'menu', ...(pastaDoAgente ? { obra: pastaDoAgente.nome, pasta: pastaDoAgente.pasta } : {}), pedido: `O Atlas percebeu: ${a.titulo}. ${a.texto} Me ajude a resolver.` })} /> : null
+  const com = (n0: ReactNode) => { const n = guiaAjuda ? <GuiaSite guia={guiaAjuda} navegador={modoFixture() ? undefined : ponte.navegador} onFim={() => setGuiaAjuda(null)} onVoltar={() => setGuiaAjuda(null)} /> : n0; return <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoTrocarClaude.Provider value={trocarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{agente}{compra}{painelDeAjuda ? null : <StatusVoz />}{perguntaCidade}</ContextoLicenca.Provider></ContextoPlano.Provider></ContextoTrocarClaude.Provider></ContextoConectarClaude.Provider></ProvedorIdioma> }
   // Cortesia/teste vencido: nada funciona, nenhum menu, nenhuma Ajuda. Só o aviso e a compra (que fecha sozinha ao pagar).
   if (licencaNoApp.encerrado && tela !== TELA_ATIVACAO) {
     return <>{<AcessoEncerrado encerrado={licencaNoApp.encerrado} onComprar={abrirCompra} onTrocarConta={trocarConta} onConferir={licencaNoApp.conferir} />}{compra}</>

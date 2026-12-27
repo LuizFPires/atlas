@@ -109,6 +109,8 @@ export interface PonteDesktop {
   sistema?: PonteSistema
   /** Avisos no celular para os clientes do cliente (29/11/2026). */
   avisos?: import('./ponte-avisos').PonteAvisos
+  /** Agente de sucesso, parte 2 (27/12/2026): percebe quem travou e investiga com o Claude. */
+  sucesso?: import('./sucesso/ponte-sucesso').PonteSucesso
   ajuda?: PonteAjuda
   casos?: PonteCasosAdmin
   publicar?: PontePublicar

@@ -244,6 +244,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 o resto da altura e o botão sempre embaixo, sem rolar. */}
             <div className="at-claude__col at-contas__col">
               <span className="at-claude__rotulo">{onVoltar ? 'LIGAR AS CONTAS DA OBRA' : 'LIGAR AS CONTAS'}</span>
+              <div data-agente="" />
               {porQue && <p className="at-contas__porque" role="note">{porQue}</p>}
               <ol className={`at-contas__trilha at-contas__trilha--faixa${totalContas === 1 ? ' at-contas__trilha--unica' : ''}`} aria-label="As contas">
                 {LISTA.map((x, i) => (

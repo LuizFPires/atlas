@@ -1821,10 +1821,10 @@ peso: 5
 spec: docs/superpowers/specs/2026-12-27-agente-de-sucesso-design.md
 tela: Painel da obra
 - [ ] 1. Sugere o objetivo e a prova pelo que o dono contou
-- [ ] 2. Confere a obra e os erros do sistema no ar, acha o motivo e monta o caminho
+- [x] 2. Percebe quem travou em qualquer tela do computador, investiga com o Claude (tela, diário, obra, contas, publicação) e fala primeiro, com um botão
 - [ ] 3. "O que o Atlas conferiu" e o ajuste de quanto ele olha, com o gasto medido no FIO
 
-Notas:
+Notas: | 27/12 20h14 (Luiz, casos do Igor): aprovado construir. O agente olha TODAS as telas, não só a obra. Percebe por regra fixa e de graça (parado num passo 3 min, espera sem andar 8 min, erro que fica ou volta, 3 toques sem efeito, vai e volta); o que o Atlas sabe com certeza responde sem Claude; o resto o Claude do cliente investiga, só lendo. DECISÃO MINHA (para o Luiz conferir): no Max o Claude também olha a cada 20 min de uso; no Pro, só quando há sinal; no máximo 24 vezes por dia. Falta: celular, "O que o Atlas conferiu" e o ajuste.
 
 ## Milestone 167 — Agente de sucesso: avisa e troca o caminho
 peso: 3

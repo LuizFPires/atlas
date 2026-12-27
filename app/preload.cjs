@@ -344,6 +344,8 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     resolver: (pasta, id, segredo, arquivos) => chamar('atlas:ocorrencias:resolver', String(pasta), Number(id), segredo === undefined || segredo === null ? undefined : String(segredo), Array.isArray(arquivos) ? arquivos.map(String).slice(0, 10) : undefined),
     adiar: (pasta, id) => chamar('atlas:ocorrencias:adiar', String(pasta), Number(id)),
   },
+  /** Agente de sucesso: só dados simples (a tela em texto e o sinal). */
+  sucesso: { investigar: (p) => chamar('atlas:sucesso:investigar', JSON.parse(JSON.stringify(p ?? {}))) },
   ajuda: {
     // contexto/histórico viram dados puros (texto); o processo principal revalida tudo e monta o pedido com a regra do conteúdo do cliente.
     conversar: (contexto, historico, mensagem) => chamar('atlas:ajuda:conversar', JSON.parse(JSON.stringify(contexto ?? {})), JSON.parse(JSON.stringify(historico ?? [])), String(mensagem ?? '')),

@@ -865,6 +865,12 @@ handle('atlas:testar:previa', (pasta) => testarIdeia.previa(String(pasta)))
 
 // Ajuda do Atlas (F17): conversar (Claude só leitor), print da janela do Atlas, anexar imagem, abrir página da lista fechada; casos -> API.
 handle('atlas:ajuda:conversar', (contexto, historico, mensagem) => ajuda.conversar(contexto, historico, mensagem))
+// Agente de sucesso (Luiz, 27/12/2026): percebeu que a pessoa pode ter travado; investiga com o Claude dela e devolve o que fazer.
+const agenteSucesso = require('./adaptadores/agente-sucesso.cjs').criarAgenteSucesso({
+  raiz: obras.raiz(), dadosApp: app.getPath('userData'), disparo: disparoLeve, modelo: require('./adaptadores/modelo.cjs').ECONOMICO,
+  contas: () => contasCli.situacao(), noAr: (pasta) => noAr.estado(pasta), diario,
+})
+handle('atlas:sucesso:investigar', (pedido) => agenteSucesso.investigar(pedido))
 handle('atlas:ajuda:pagina', (id) => ajuda.abrirPagina(String(id)))
 handle('atlas:ajuda:print', (pasta) => ajuda.tirarPrint(pasta ? String(pasta) : undefined))
 handle('atlas:ajuda:anexar', (pasta) => ajuda.anexarImagem(pasta ? String(pasta) : undefined))

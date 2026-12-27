@@ -273,7 +273,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, siteVazio = false
           )}
           <div className="at-ligar__codigo"><span>{codigo}</span>{copiado && <em>✓ COPIADO</em>}</div>
           <span className="at-ligar__espera" role="status"><b>Esperando você confirmar no site… o Atlas percebe sozinho.</b><ValidadeCodigo desde={desde} cadaS={Math.max(1, Math.round(sondagemMs / 1000))} /></span>
-          {!siteVazio && <button type="button" className="at-ativ__link" onClick={abrirFora}>{`Prefere o seu navegador? Abrir ${enderecoCodigo}`}</button>}
+          {!siteVazio && <button type="button" className="at-ativ__link" data-codigo-fora onClick={abrirFora}>{`Prefere o seu navegador? Abrir ${enderecoCodigo}`}</button>}
         </>
       ) : <span className="at-ligar__espera" role="status"><Esperando rotulo="Preparando o código" agora="Pedindo o código à conta" costume={[2, 15]} /></span>}
       {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
