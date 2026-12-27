@@ -1,6 +1,7 @@
 // Resend, o carteiro (Luiz, 28/11/2026, protótipo aprovado telas 2 e 3): a 4ª conta, opcional, na tela das contas. Liga a chave,
 // escolhe o domínio e mostra os registros de DNS que o próprio Resend pede, conferindo sozinho de minuto em minuto. Verificado, o
 // Atlas liga os e-mails dos sistemas publicados (no processo principal).
+import { CampoChave } from './CampoChave'
 import { useEffect, useState } from 'react'
 import { Botao, Icone } from '../ui'
 import type { PonteResend, SituacaoResend } from './ponte-resend'
@@ -97,7 +98,7 @@ export function ResendConta({ ponte, onde, sondagemMs = 60_000, sondagemCompraMs
           <span className="at-ligar__trad"><b>Full access</b> quer dizer <b>"acesso completo"</b>: o Atlas precisa dele para cadastrar o seu domínio.</span>
           <div className="at-ligar__campo">
             <label htmlFor="chave-resend" className="at-ligar__oculto">Chave do Resend</label>
-            <input id="chave-resend" type="password" autoComplete="off" spellCheck={false} placeholder="re_…" value={chave} onChange={(e) => setChave(e.target.value)} />
+            <CampoChave id="chave-resend" valor={chave} onMudar={setChave} />
             <Botao onClick={() => void enviarChave()} disabled={!chave.trim() || ocupado}>{ocupado ? 'Conferindo…' : 'Pronto'}</Botao>
           </div>
           {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}

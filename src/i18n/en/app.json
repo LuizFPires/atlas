@@ -1,4 +1,13 @@
 {
+  "O Fly.io já está ligado. Falta só continuar.": "Fly.io is already connected. Just continue.",
+  "A conta do pagamento já está ligada. Falta só continuar.": "The payment account is already connected. Just continue.",
+  "O Atlas parou antes de você ligar a conta. Toque no botão e ele publica o sistema.": "Atlas stopped before you connected the account. Tap the button and it will publish the system.",
+  "Colar a chave copiada": "Paste the copied key",
+  "O que está copiado é uma imagem (um print), e não a chave. Copie a chave no site e toque em Colar de novo.": "What's copied is an image (a screenshot), not the key. Copy the key on the site and tap Paste again.",
+  "Não há nada copiado ainda. Copie a chave no site e toque em Colar de novo.": "Nothing is copied yet. Copy the key on the site and tap Paste again.",
+  "O campo está vazio. No site do Fly.io, clique no botão de copiar ao lado da chave e cole aqui.": "The field is empty. On the Fly.io site, click the copy button next to the key and paste it here.",
+  "Veio só um pedaço da chave. No site do Fly.io, clique no botão de copiar ao lado dela (sem selecionar com o mouse) e cole aqui.": "Only part of the key came through. On the Fly.io site, click the copy button next to it (don't select with the mouse) and paste it here.",
+  "O que está no campo não é a chave do Fly.io: deve ser um texto que você copiou antes. No site do Fly.io, clique no botão de copiar ao lado da chave e cole aqui de novo.": "What's in the field isn't the Fly.io key: it's probably something you copied earlier. On the Fly.io site, click the copy button next to the key and paste it here again.",
   "Cancelando… some daqui em alguns segundos.": "Cancelling… it disappears from here in a few seconds.",
   "Cancelamento pedido. Acontece quando o notebook ligar.": "Cancellation requested. It happens when the laptop turns on.",
   "Aprovar:": "Approve:",

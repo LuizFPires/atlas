@@ -1,0 +1,8 @@
+.at-chave { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.at-chave > input[type='password'] { flex: none; width: 100%; box-sizing: border-box; }
+/* O campo cresceu (botão e aviso embaixo): o botão ao lado fica na altura do campo, sem esticar. */
+:has(> .at-chave) { align-items: flex-start; }
+.at-chave .at-chave__colar { align-self: flex-start; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--lime-txt); background: none; color: var(--lime-txt); font: 600 15px var(--font-text); cursor: pointer; }
+.at-chave .at-chave__colar:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+.at-chave .at-chave__colar:disabled { opacity: .6; cursor: default; }
+.at-chave__aviso { font: 400 14px/1.45 var(--font-text); color: var(--aviso-txt); }

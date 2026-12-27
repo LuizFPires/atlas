@@ -198,7 +198,10 @@ const vigia = criarVigia({ diario, devolver: (p) => posobra.recuperar(String(p),
   // Desistiu de religar sozinho: avisa NA HORA, mesmo com o Atlas minimizado (o painel também mostra o alerta com o motivo).
   aoPrecisar: (pasta, motivo, fala) => { avisarNoCelular('parou', pasta, motivo); void avisarNoComputador({ pasta, nome: nomeDaObra(pasta) }, motivo, fala) } })
 const { criarCronograma } = require('./adaptadores/cronograma.cjs')
-const { permissaoDoApp } = require('./permissoes.cjs')
+const { permissaoDoApp, permissaoDoSite } = require('./permissoes.cjs')
+const areaCopia = require('./area-copia.cjs')
+/** Recortar, copiar e colar com o botão direito (na janela do Atlas e nos sites abertos dentro dele). */
+function menuDoBotaoDireito(wc) { wc.on('context-menu', (_e, p) => { const itens = areaCopia.itensDoMenu(p, idiomaDoDono); if (itens.length) Menu.buildFromTemplate(itens).popup() }) }
 const painel = criarPainel({ chaveSupabase: async () => contasCli.chaveSupabase() || null, fila: filaObras, vigia, diario, cronograma: criarCronograma(), plano: () => planoClaude, raiz: obras.raiz(), modos, construcao, shell, kitDir: process.env.ATLAS_KIT_DIR || kitDirDoApp({ empacotado: app.isPackaged, recursos: process.resourcesPath }) })
 // Cota (F10): detecta o limite do Claude e a renovação (teste barato) e retoma sozinha; o Retomar usa o mesmo adaptador.
 const cota = criarCota({ recursos: recursosClaude, raiz: obras.raiz(), construcao, painel, claudeEstado: estadoClaude, dadosApp: app.getPath('userData'), garantirKit: (pasta) => garantirObra(String(pasta)) })
@@ -850,6 +853,7 @@ handle('atlas:ajuda:print', (pasta) => ajuda.tirarPrint(pasta ? String(pasta) : 
 handle('atlas:ajuda:anexar', (pasta) => ajuda.anexarImagem(pasta ? String(pasta) : undefined))
 handle('atlas:ajuda:colar', (pasta, dataUrl) => ajuda.colarImagem(pasta ? String(pasta) : undefined, String(dataUrl ?? '').slice(0, 30_000_000)))
 // Luiz (25/12/2026 07h16): o Ctrl+V do print às vezes não traz a imagem para a tela; a Ajuda lê o print copiado direto da área de transferência.
+handle('atlas:area:ler', () => areaCopia.lerTexto(require('electron').clipboard))
 handle('atlas:ajuda:printCopiado', () => {
   const img = require('electron').clipboard.readImage()
   if (img.isEmpty()) return null
@@ -929,15 +933,15 @@ handle('atlas:kit:entregar', (obraId) => kit.entregar(String(obraId)))
 handle('atlas:kit:descartar', (obraId) => kit.descartar(String(obraId)))
 
 // Navegador de verdade dentro do Atlas, na tela das contas (navegador.cjs; pedido do Luiz, 23/11/2026). Isolado: sessão própria
-// (o login nos sites fica guardado só nela), sandbox, sem preload nem Node, sem nenhuma permissão (câmera, microfone, arquivos,
-// notificações) e sem download. Só os sites das contas abrem aqui; o resto vai para o navegador do computador.
+// (o login nos sites fica guardado só nela), sandbox, sem preload nem Node, sem permissão (câmera, microfone, arquivos,
+// notificações; só o botão "copiar" do site funciona) e sem download. Só os sites das contas abrem aqui; o resto vai para o navegador do computador.
 const PARTICAO_CONTAS = 'persist:atlas-contas'
 let sessaoContasPronta = false
 const sessaoContas = () => {
   const ses = session.fromPartition(PARTICAO_CONTAS)
   if (!sessaoContasPronta) {
-    ses.setPermissionRequestHandler((_wc, _p, ok) => ok(false))
-    ses.setPermissionCheckHandler(() => false)
+    ses.setPermissionRequestHandler((_wc, p, ok) => ok(permissaoDoSite(p)))
+    ses.setPermissionCheckHandler((_wc, p) => permissaoDoSite(p))
     ses.on('will-download', (e) => e.preventDefault())
     sessaoContasPronta = true
   }
@@ -949,6 +953,7 @@ const navegador = criarNavegador({
     sessaoContas()
     const v = new WebContentsView({ webPreferences: { partition: PARTICAO_CONTAS, sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, devTools: false } })
     const wc = v.webContents
+    menuDoBotaoDireito(wc)
     wc.setWindowOpenHandler(({ url }) => {
       if (urlPermitida(url)) void wc.loadURL(url).catch(() => {})
       else if (/^https:\/\//.test(url)) void shell.openExternal(url)
@@ -1255,6 +1260,7 @@ function abrir() {
     if (fora) void shell.openExternal(fora).catch(() => {})
     return { action: 'deny' }
   })
+  menuDoBotaoDireito(janela.webContents)
   janela.webContents.on('will-navigate', (ev) => ev.preventDefault())
   janela.loadFile(path.join(__dirname, '..', 'dist-app', 'index.html'))
 }

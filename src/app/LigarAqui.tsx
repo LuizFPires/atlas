@@ -1,3 +1,4 @@
+import { CampoChave } from './CampoChave'
 import { useEffect, useRef, useState } from 'react'
 import { Esperando } from '../ui/Progresso'
 import { Botao, Icone } from '../ui'
@@ -6,7 +7,7 @@ import { palavras } from './plataforma'
 import { paginaDoCodigo, paginaSupabase } from './ligar-passo'
 import { EntrarSupabase, PassoSupabase, PlanoB, ValidadeCodigo } from './LigarContas'
 import type { Retangulo } from './ponte-navegador'
-import { PASSO_ORGANIZACAO_SUPABASE, passoAtivacaoPagamento, chaveFlyValida, chaveVercelValida, chavePagamentoDe, type ContaLigavel, type Gateway, type PonteLigarContas } from './ponte-ligar-contas'
+import { PASSO_ORGANIZACAO_SUPABASE, passoAtivacaoPagamento, lerChaveFly, textoChaveFly, chaveVercelValida, chavePagamentoDe, type ContaLigavel, type Gateway, type PonteLigarContas } from './ponte-ligar-contas'
 import './ligar-contas.css'
 
 /**
@@ -120,8 +121,10 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
   const irParaChaveFly = () => { setAviso(''); setEtapaFly('chave'); void ponte.abrirFly?.('chave', onde()).catch(() => {}) }
   const enviarChaveFly = async () => {
     setAviso('')
-    const t = chave.trim()
-    if (!chaveFlyValida(t)) { setAviso('Essa não parece a chave do Fly.io. Ela começa com FlyV1 fm2_ e é bem comprida. Copie de novo pelo botão de copiar do site.'); return }
+    const lida = lerChaveFly(chave)
+    // Errou: o campo fica limpo, para a próxima colagem não se juntar com esta.
+    if ('erro' in lida) { setChave(''); setAviso(textoChaveFly(lida.erro)); return }
+    const t = lida.chave
     setTestando(true)
     try {
       const r = await ponte.chaveFly!(t)
@@ -179,7 +182,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
           </div>
           <div className="at-ligar__campo">
             <label htmlFor="chave-vercel-aqui" className="at-ligar__oculto">Chave da Vercel</label>
-            <input id="chave-vercel-aqui" type="password" autoComplete="off" spellCheck={false} placeholder="Cole a chave aqui" value={chave} onChange={(e) => setChave(e.target.value)} />
+            <CampoChave id="chave-vercel-aqui" valor={chave} onMudar={setChave} />
             <Botao onClick={() => void enviarChaveVercel()} disabled={!chave.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
           </div>
           <span className="at-ativ__txt">A chave fica guardada {palavras().cofre} e no cofre do seu GitHub (para a nuvem colocar no ar pelo celular), nunca num arquivo nem no servidor do Atlas.</span>
@@ -193,7 +196,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
           <span className="at-ativ__txt">{conta === 'asaas' ? 'A chave aparece uma vez só: copie antes de fechar a tela.' : 'Se a chave começar com sk_test_, as cobranças são de teste (de mentira) até você trocar pela de verdade.'}</span>
           <div className="at-ligar__campo">
             <label htmlFor="chave-pagamento-aqui" className="at-ligar__oculto">Chave do {conta === 'stripe' ? 'Stripe' : 'Asaas'}</label>
-            <input id="chave-pagamento-aqui" type="password" autoComplete="off" spellCheck={false} placeholder={conta === 'stripe' ? 'sk_…' : '$aact_…'} value={chave} onChange={(e) => setChave(e.target.value)} />
+            <CampoChave id="chave-pagamento-aqui" valor={chave} onMudar={setChave} />
             <Botao onClick={() => void enviarChavePagamento()} disabled={!chave.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
           </div>
           <span className="at-ativ__txt">A chave fica guardada {palavras().cofre}, nunca num arquivo. O Atlas nunca vê o seu dinheiro.</span>
@@ -213,7 +216,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
           <span className="at-claude__palavra"><Icone nome="ajuda" tamanho={16} /> <b>Create token</b> quer dizer <b>&quot;Criar uma chave&quot;</b></span>
           <div className="at-ligar__campo">
             <label htmlFor="chave-fly-aqui" className="at-ligar__oculto">Chave do Fly.io</label>
-            <input id="chave-fly-aqui" type="password" autoComplete="off" spellCheck={false} placeholder="FlyV1 fm2_…" value={chave} onChange={(e) => setChave(e.target.value)} />
+            <CampoChave id="chave-fly-aqui" valor={chave} onMudar={setChave} />
             <Botao onClick={() => void enviarChaveFly()} disabled={!chave.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
           </div>
           <span className="at-ativ__txt">A chave fica guardada {palavras().cofre}, nunca num arquivo.</span>
@@ -230,7 +233,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
           <PassoSupabase pagina={paginaSupabase(urlSite)} dica={{ en: 'Generate new token', pt: 'Criar uma chave nova' }} onAbrirChaves={() => void ponte.abrirChaves(onde()).catch(() => {})} />
           <div className="at-ligar__campo">
             <label htmlFor="chave-supabase-aqui" className="at-ligar__oculto">Chave do Supabase</label>
-            <input id="chave-supabase-aqui" type="password" autoComplete="off" spellCheck={false} placeholder="sbp_…" value={chave} onChange={(e) => setChave(e.target.value)} />
+            <CampoChave id="chave-supabase-aqui" valor={chave} onMudar={setChave} />
             <Botao onClick={() => void enviarChave()} disabled={!chave.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
           </div>
           <span className="at-ativ__txt">A chave fica guardada {palavras().cofre}, nunca num arquivo.</span>

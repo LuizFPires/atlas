@@ -1,3 +1,4 @@
+import { CampoChave } from './CampoChave'
 import { textoDaObra } from './ponte-cota'
 import { linkDoSite, linksDoPasso } from './links-do-passo'
 import { useEffect, useRef, useState } from 'react'
@@ -318,7 +319,7 @@ export function Ocorrencia({ pasta, ocorrencias, onResolvida, onAdiada, onPedirA
           <div className="at-oc__cartao">
             <span className="at-oc__rotulo">ONDE COLAR A CHAVE</span>
             <label htmlFor="oc-chave">{o.campo.rotulo}</label>
-            <input id="oc-chave" type="password" autoComplete="off" spellCheck={false} placeholder="Cole aqui" value={chave} onChange={(e) => setChave(e.target.value)} />
+            <CampoChave id="oc-chave" valor={chave} onMudar={setChave} />
             <span className="at-oc__nota">{o.campo.dica}</span>
           </div>
         )}

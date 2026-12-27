@@ -1,3 +1,4 @@
+import { CampoChave } from './CampoChave'
 import { useEffect, useRef, useState } from 'react'
 import { Esperando, Progresso, useRelogio } from '../ui/Progresso'
 import { textoDaTrava, comMotivo } from './explicar-trava'
@@ -235,7 +236,7 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
                         </div>
                         <div className="at-ligar__campo">
                           <label htmlFor="chave-vercel" className="at-ligar__oculto">Chave da Vercel</label>
-                          <input id="chave-vercel" type="password" autoComplete="off" spellCheck={false} placeholder="Cole a chave aqui" value={chaveVercel} onChange={(e) => setChaveVercel(e.target.value)} />
+                          <CampoChave id="chave-vercel" valor={chaveVercel} onMudar={setChaveVercel} />
                           <Botao onClick={() => void enviarChaveVercel()} disabled={!chaveVercel.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
                         </div>
                         {avisoVercel && <p className="at-ativ__erro" role="alert">{avisoVercel}</p>}
@@ -268,7 +269,7 @@ export function LigarContas({ ponte, onContinuar, onVoltar, navegador, sondagemM
                         <PassoSupabase pagina={paginaSupabase(urlSite)} dica={l.dica} onAbrirChaves={() => void ponte.abrirChaves(ret(area.current)).catch(() => {})} />
                         <div className="at-ligar__campo">
                           <label htmlFor="chave-supabase" className="at-ligar__oculto">Chave do Supabase</label>
-                          <input id="chave-supabase" type="password" autoComplete="off" spellCheck={false} placeholder="sbp_…" value={chave} onChange={(e) => setChave(e.target.value)} />
+                          <CampoChave id="chave-supabase" valor={chave} onMudar={setChave} />
                           <Botao onClick={() => void enviarChave()} disabled={!chave.trim() || testando}>{testando ? 'Conferindo…' : 'Pronto'}</Botao>
                         </div>
                         {avisoChave && <p className="at-ativ__erro" role="alert">{avisoChave}</p>}

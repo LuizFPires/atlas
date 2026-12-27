@@ -141,7 +141,9 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
     : CORRIGIVEIS_NO_AR.includes(motivoErro) ? 'corrigir'
     : null
   const [consertou, setConsertou] = useState('')
-  const usouConserto = consertou !== '' && consertou === motivoErro
+  // A conta que faltava já está ligada (a tela voltou das contas, ou o Atlas reabriu): o erro é velho, falta só continuar (FIO, 26/12/2026).
+  const jaLigou = (motivoErro === 'fly-desligado' && antes?.precisaRobo === true && antes.roboLigado === true) || (motivoErro === 'pagamento-desligado' && antes?.pagamentoLigado === true)
+  const usouConserto = jaLigou || (consertou !== '' && consertou === motivoErro)
   const usar = (fazer: () => void) => () => { setConsertou(motivoErro); fazer() }
 
   // Deu erro de verdade e o Atlas não conhece o conserto: a Ajuda do Atlas abre sozinha, já sabendo onde parou (uma vez por erro).
@@ -380,9 +382,14 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
           {fase === 'erro' && estado?.erro && (
             <section className="at-noar__card at-noar__card--ambar">
               <span className="at-noar__rot at-noar__rot--ambar">PAROU NO PASSO: {(PASSOS_NO_AR.find((p) => p.id === estado.erro?.passo)?.titulo ?? '').toUpperCase()}</span>
-              <b className="at-noar__tit at-noar__tit--m">{explicarErro(estado.erro.motivo).frase}</b>
-              <span className="at-noar__txt">{explicarErro(estado.erro.motivo).fazer}</span>
-              <span className="at-noar__codigo">código: {estado.erro.motivo}</span>
+              {jaLigou ? <>
+                <b className="at-noar__tit at-noar__tit--m">{motivoErro === 'fly-desligado' ? 'O Fly.io já está ligado. Falta só continuar.' : 'A conta do pagamento já está ligada. Falta só continuar.'}</b>
+                <span className="at-noar__txt">O Atlas parou antes de você ligar a conta. Toque no botão e ele publica o sistema.</span>
+              </> : <>
+                <b className="at-noar__tit at-noar__tit--m">{explicarErro(estado.erro.motivo).frase}</b>
+                <span className="at-noar__txt">{explicarErro(estado.erro.motivo).fazer}</span>
+                <span className="at-noar__codigo">código: {estado.erro.motivo}</span>
+              </>}
               {estado.erro.detalhe && (
                 <details className="at-noar__detalhe">
                   <summary>Ver o erro técnico</summary>
