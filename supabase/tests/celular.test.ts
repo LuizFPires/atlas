@@ -64,6 +64,15 @@ describe('celular → pedidos', () => {
     expect(est.pedidos[0]).toEqual(expect.objectContaining({ tipo: 'mudanca', estado: 'pendente', texto: 'Telas em cinza e castanho' }))
   })
 
+  // Luiz (27/12/2026 11h39, print): o texto longo aparecia cortado em 300 letras, sem aviso, e parecia que o pedido tinha se perdido.
+  it('mudança longa esperando o notebook: o texto volta inteiro, sem cortar', async () => {
+    const { cel } = await preparar()
+    const texto = `${'Na aba Custos, os filtros não ficam presos no topo. '.repeat(20)}Fim do pedido.`
+    await cel('/portal/celular/pedido', { tipo: 'mudanca', obra_id: 'c0123456789abcdef', dados: { etapa: 'entender', texto } })
+    const est = await (await cel('/portal/celular')).json()
+    expect(est.pedidos[0].texto).toBe(texto)
+  })
+
   it('sem login, licença de outro ou tipo/dados inválidos: recusa e nada entra na fila', async () => {
     const { canal, cel, obraNova } = await preparar()
     expect((await cel('/portal/celular/pedido', obraNova(), '')).status).toBe(401)

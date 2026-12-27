@@ -141,8 +141,8 @@ test('religar reaproveita o projeto do Supabase (não cria outro)', async () => 
   await n.iniciar('ponto', 'ponto')
   await n._esperar('ponto')
   assert.equal(n.estado('ponto').fase, 'noar')
-  // Não cria projeto nem muda nada: os únicos POST são as consultas (só leitura) das trancas do banco.
-  assert.ok(!chamadas.api.some((a) => a.m === 'POST' && !a.c.endsWith('/database/query')))
+  // Não cria projeto: os únicos POST são as consultas (só leitura) das trancas do banco e o endereço do sistema (27/12/2026).
+  assert.ok(!chamadas.api.some((a) => a.m === 'POST' && !a.c.endsWith('/database/query') && !(a.c.endsWith('/secrets') && a.corpo.every((x) => x.name === 'ENDERECO_DO_SISTEMA'))))
   assert.ok(chamadas.sql.every((q) => /^select\b/i.test(q)))
 })
 
@@ -796,6 +796,35 @@ function comConfig(base, cfg, patches) {
     return base(m, c, corpo)
   })
 }
+
+// Luiz (27/12/2026, FIO): o botão "Corrigir" precisava do endereço do sistema, e ele teve de colar à mão no Supabase.
+const doEndereco = (api) => api.filter((x) => x.m === 'POST' && x.c.endsWith('/secrets') && Array.isArray(x.corpo)).flatMap((x) => x.corpo).filter((x) => x.name === 'ENDERECO_DO_SISTEMA')
+test('publicar grava sozinho o endereço do sistema nos segredos das funções, mesmo sem login', async () => {
+  const { raiz } = obra()
+  const { d, chamadas } = deps()
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar')
+  assert.deepEqual(doEndereco(chamadas.api), [{ name: 'ENDERECO_DO_SISTEMA', value: 'https://ponto.vercel.app' }])
+})
+
+test('publicar: com domínio próprio, o endereço gravado é o do cliente', async () => {
+  const { raiz } = obra()
+  const { d, chamadas } = deps()
+  const n = criarNoAr({ raiz, ...d, apiSupabase: async (m, c, corpo) => (m === 'GET' && c.endsWith('/config/auth') ? { site_url: 'https://ponto.com.br/' } : d.apiSupabase(m, c, corpo)) })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.deepEqual(doEndereco(chamadas.api).map((x) => x.value), ['https://ponto.com.br'])
+})
+
+test('publicar: se o endereço não gravar, o sistema fica no ar e o Atlas avisa', async () => {
+  const { raiz, cwd } = obra()
+  fs.mkdirSync(path.join(cwd, 'supabase', 'functions'))
+  const { d } = deps()
+  const n = criarNoAr({ raiz, ...d, apiSupabase: async (m, c, corpo) => { if (m === 'POST' && c.endsWith('/secrets') && corpo.some((x) => x.name === 'ENDERECO_DO_SISTEMA')) throw new Error('fora'); return d.apiSupabase(m, c, corpo) } })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar')
+  assert.ok(n.estado('ponto').avisos.some((a) => /endereço do sistema/.test(a)))
+})
 
 test('links de senha: troca o localhost:3000 do projeto novo pelo endereço do sistema e libera o endereço para voltar', async () => {
   const { raiz } = obraComLogin()

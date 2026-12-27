@@ -371,7 +371,7 @@ export function limparJson(x: unknown, fundo = 0): unknown {
 // Luiz (10/12/2026, 07h45): pedido de mudança que espera o notebook mostra o texto no celular (é do próprio dono).
 const textoEsperando = (p: Pedido) => {
   const d = (p.dados ?? {}) as Record<string, unknown>
-  if (p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && typeof d.texto === 'string') return { texto: String(d.texto).slice(0, 300) }
+  if (p.tipo === 'mudanca' && (p.estado === 'pendente' || p.estado === 'entregue') && typeof d.texto === 'string') return { texto: String(d.texto).slice(0, 4000) }
   // 21/12/2026: a ideia esperando o notebook volta com o texto (é do próprio dono), para o celular perguntar "é a mesma ideia?".
   if (p.tipo === 'obra_nova' && p.estado === 'pendente' && typeof d.relato === 'string') return { texto: String(d.relato).slice(0, 300) }
   // 26/12/2026: a chave trancada esperando o computador ligar. Só o nome da conta volta; nunca o embrulho.
