@@ -36,6 +36,9 @@ test('acha a obra parada pelo PLAN; sem obra => null; obra rodando não é parad
   const o = await retomar.obraEmAndamento()
   assert.equal(o.nome, 'Barbearia do Zé'); assert.equal(o.pasta, 'barbearia'); assert.equal(o.pct, 0)
   assert.deepEqual(o.etapa, { n: 1, nome: 'Base' }); assert.ok(o.paradaEm)
+  assert.equal(o.religaSozinha, true) // fechou trabalhando: o vigia religa e a tela avisa
+  fs.writeFileSync(path.join(raiz, 'barbearia', '.atlas', 'estado.json'), JSON.stringify({ pausada: true }))
+  assert.equal((await retomar.obraEmAndamento()).religaSozinha, undefined)
 })
 
 test('obra concluída (100%) não aparece', async () => {

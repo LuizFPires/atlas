@@ -10,6 +10,7 @@ export function noArParaCelular(est: EstadoNoAr, extra: { novidade?: boolean; su
     passos: passosDaObra(est).map((q) => ({ titulo: q.titulo, estado: est.passos.find((x) => x.id === q.id)?.estado ?? 'falta' })),
     achados: est.achados.slice(0, 8).map((a) => a.slice(0, 300)),
     erro: est.erro ? textoDaTrava(est.erro.motivo, 'Colocar no ar').slice(0, 400) : null,
+    ...(est.soNoComputador ? { soNoComputador: true } : {}),
     ...(est.acesso?.email ? { acesso: { email: String(est.acesso.email).slice(0, 200), senha: !!est.acesso.senha } } : {}),
   }
 }

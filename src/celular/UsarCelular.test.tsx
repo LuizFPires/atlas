@@ -69,3 +69,10 @@ test('computador desligado com a nuvem ligada: "Colocar no ar" vai e o recado di
   expect(pedir).toHaveBeenCalledWith('publicar', { acao: 'colocar', nome: 'talkin' })
   expect(await screen.findByText(/a nuvem do seu GitHub coloca no ar/)).toBeInTheDocument()
 })
+
+// FIO (28/12/2026): sistema com robô ou cobrança só é publicado pelo computador. O celular não promete a nuvem.
+test('sistema que só o computador publica: com ele desligado, diz que publica assim que ligar (não promete a nuvem)', async () => {
+  render(<CartaoUsar nome="FIO" noar={{ ...noar, soNoComputador: true }} ligado={false} naNuvem pedir={vi.fn(async () => {})} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Publicar agora' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('O computador está desligado, e só ele publica este sistema. O pedido está guardado: ele publica sozinho assim que o Atlas abrir lá.')
+})

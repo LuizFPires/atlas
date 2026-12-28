@@ -303,3 +303,20 @@ test('há um "Colocar no ar" esperando e o computador ainda está com a obra: a 
   n.d.noArNuvem = async () => ({ fase: 'noar' })
   assert.deepEqual(await rodar(n.d), { motivo: 'concluiu' })
 })
+
+// FIO (28/12/2026, 12h56): a nuvem pegou o "Publicar agora" de um sistema com robô, não podia publicar e o pedido se perdeu.
+test('sistema com robô ou cobrança: a máquina avisa o servidor, para o pedido de publicar ficar com o computador', async () => {
+  const pedir = async (arquivo) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-robo-'))
+    if (arquivo) { fs.mkdirSync(path.dirname(path.join(dir, arquivo)), { recursive: true }); fs.writeFileSync(path.join(dir, arquivo), 'app = "x"') }
+    const m = montar({ dir })
+    let corpo = null
+    const buscar = m.d.buscar
+    m.d.buscar = async (url, init) => { if (url.endsWith('/tarefa')) corpo = JSON.parse(init.body); return buscar(url, init) }
+    await rodar(m.d)
+    return corpo
+  }
+  assert.deepEqual(await pedir('robo/fly.toml'), { so_computador: true })
+  assert.deepEqual(await pedir('supabase/functions/pagamento-webhook/index.ts'), { so_computador: true })
+  assert.deepEqual(await pedir(null), {})
+})

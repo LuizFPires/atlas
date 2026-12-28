@@ -1053,6 +1053,8 @@ test('vez da obra: fechar o Atlas no meio do trabalho não solta a vez (a nuvem 
   c.linha.religar('obra')
   c.encerrar(); await new Promise((r) => setTimeout(r, 20))
   assert.deepEqual(soltas, [])
+  // 28/12/2026: fica anotado como "fechou" (não "pausada"): ao abrir, o vigia religa sozinho.
+  assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'linha.json'), 'utf8')).motivo, 'fechou')
 })
 
 // Guilherme (27/11/2026): "não há mais nada para construir" avisado 8 vezes em 1 hora; Talkin (11/12): o mesmo nome perguntado 3

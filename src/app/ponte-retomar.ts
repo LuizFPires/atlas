@@ -28,6 +28,8 @@ export interface ObraParada {
   naNuvemAgora?: boolean
   /** Luiz (26/12/2026): a última tentativa não trouxe o que a nuvem fez; a tela já abre dizendo o que fazer. */
   impedida?: CausaTrazer
+  /** FIO (28/12/2026): trabalhava quando o Atlas fechou; ele a religa sozinho logo depois de abrir. */
+  religaSozinha?: boolean
   /** O nome da conta do GitHub onde a obra está guardada. */
   contaGithub?: string
 }

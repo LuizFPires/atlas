@@ -1,4 +1,9 @@
 {
+"Enquanto o Atlas estiver fechado, a obra espera. Ela continua quando você abre o Atlas pelo ícone e toca em Continuar.": "While Atlas is closed, the project waits. It continues when you open Atlas from its icon and tap Continue.",
+"As que estavam trabalhando voltam sozinhas em até 1 minuto. Para não esperar, toque em Continuar todas.": "The ones that were working come back on their own within 1 minute. To skip the wait, tap Continue all.",
+"Ela volta sozinha em até 1 minuto. Para não esperar, toque em Continuar obra.": "It comes back on its own within 1 minute. To skip the wait, tap Continue project.",
+"Agora não, deixar pausada": "Not now, keep it paused",
+"O computador está desligado, e só ele publica este sistema. O pedido está guardado: ele publica sozinho assim que o Atlas abrir lá.": "The computer is off, and only it can publish this system. Your request is saved: it publishes on its own as soon as Atlas opens there.",
 "O robô do sistema foi publicado, mas não ficou ligado. O que ele faz sozinho (horários, lembretes, mensagens) não vai acontecer. Conte isso na Ajuda do Atlas, que ele conserta.": "The system's robot was published, but it did not stay on. What it does by itself (schedules, reminders, messages) will not happen. Tell Atlas Help about it and it will fix it.",
 "Combinando a senha do robô com o servidor": "Matching the robot's password with the server",
 "Vendo se o robô ficou ligado": "Checking that the robot stayed on",
@@ -3410,7 +3415,7 @@
 "Endereço grátis: {0}.vercel.app": "Free address: {0}.vercel.app",
 "Enquanto as contas são aprovadas, o Atlas prepara tudo o que as lojas pedem: textos, telas de exemplo, ícone e política de privacidade.": "While the accounts are approved, Atlas prepares everything the stores ask for: texts, sample screens, icon and privacy policy.",
 "Enquanto estiver público, qualquer pessoa na internet pode ver o código do seu sistema (não os dados dos seus clientes, nem as senhas, que ficam no Supabase). O Atlas volta para privado sozinho quando o GitHub liberar.": "While it's public, anyone on the internet can see your system's code (not your customers' data, nor the passwords, which stay in Supabase). Atlas sets it back to private on its own when GitHub frees it up.",
-"Enquanto o Atlas estiver fechado, a obra espera. Ela continua quando você abre o Atlas pelo ícone e toca em Continuar.": "While Atlas is closed, the project waits. It continues when you open Atlas from its icon and tap Continue.",
+"Enquanto o Atlas estiver fechado, a obra espera. Ela continua quando você abre o Atlas pelo ícone.": "While Atlas is closed, the project waits. It continues when you open Atlas from its icon.",
 "Enquanto você estava fora,": "While you were away,",
 "Entender os modos": "Understand the modes",
 "Entendi": "Got it",

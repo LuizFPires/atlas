@@ -15,6 +15,9 @@ const { obraTemPagamento } = require('./pagamento-obra.cjs')
 const rede = require('./no-ar-rede.cjs')
 const { noArParaCelular } = require('../../src/app/noar-celular.ts')
 
+/** Sistema com robô (Fly.io) ou cobrança: só o computador publica. */
+const soNoComputador = (dir) => Boolean(ondeRobo(dir)) || obraTemPagamento(dir)
+
 const VERSOES = { vercel: '66', supabase: '3' }
 const PUBLICAR_MS = 5_000
 const BATER_MS = 60_000
@@ -49,7 +52,7 @@ async function rodarNoArNaNuvem({ dir, tarefa, env, rodar, perguntar, publicar, 
     await publicar({ fase: 'erro', nome: tarefa.nome || null, endereco: null, novidade: false, sugestao: tarefa.nome || null, aviso: null, passos: [], achados: [], erro: motivo })
     return { fase: 'espera-computador' }
   }
-  if (ondeRobo(dir) || obraTemPagamento(dir)) return parar('Este sistema tem um robô ou cobrança online: por enquanto ele vai para o ar com o computador ligado. Ligue o computador e toque em Colocar no ar de novo.')
+  if (soNoComputador(dir)) return parar('Este sistema tem um robô ou cobrança online: por enquanto ele vai para o ar com o computador ligado. Ligue o computador e toque em Colocar no ar de novo.')
   if (!env.ATLAS_VERCEL_TOKEN) return parar('Falta liberar o colocar no ar pela nuvem (as chaves da Vercel e do Supabase no cofre do seu GitHub). Ligue o computador uma vez e toque em Liberar.')
   if (tarefa.acao === 'corrigir') return parar('A correção do que a vistoria achou ainda é feita com o computador ligado. Ligue o computador e toque em Corrigir e continuar.')
   const cofre = cofreDaMaquina({ 'contas/supabase': env.ATLAS_SUPABASE_TOKEN, 'contas/vercel': env.ATLAS_VERCEL_TOKEN })
@@ -90,4 +93,4 @@ async function rodarNoArNaNuvem({ dir, tarefa, env, rodar, perguntar, publicar, 
   }
 }
 
-module.exports = { rodarNoArNaNuvem, cofreDaMaquina }
+module.exports = { rodarNoArNaNuvem, soNoComputador, cofreDaMaquina }

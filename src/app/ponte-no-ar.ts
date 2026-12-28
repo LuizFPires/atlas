@@ -11,6 +11,8 @@ export interface EstadoNoAr {
   fase: FaseNoAr
   /** Luiz, 19/12/2026: a publicação está na nuvem do GitHub do cliente (o computador só acompanha). */
   nuvem?: boolean
+  /** Sistema com robô ou cobrança: a nuvem não publica, só o computador (FIO, 28/12/2026). */
+  soNoComputador?: boolean
   /** A nuvem já deu notícia: só então a pessoa pode fechar o Atlas. */
   nuvemComecou?: boolean
   /** Foi pelo computador (e não pela nuvem) por este motivo. */

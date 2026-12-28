@@ -101,6 +101,7 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
   }, [nuvemDesde, tentativas, esperaNuvemMs])
   const quando = quandoParou(obra.paradaEm, agora())
   const varias = outras.length > 0
+  const voltaSozinha = !aviso && nuvemDesde === null && [obra, ...outras].some((o) => o.religaSozinha)
   const emNuvem = !varias && obra.naNuvemAgora === true && !!onDeixarNaNuvem
 
   // Luiz, 18/12/2026: cada obra religa por conta própria. Uma que não volta agora (nuvem ou trazer do GitHub) não segura as outras;
@@ -218,10 +219,13 @@ export function Retomar({ obra, outras = [], nome, retomar, onContinuou, onAgora
             </div>
           )}
           {falhou && <p className="at-rt__nota" role="status">{falhou}</p>}
-          <button type="button" className="at-rt__link" onClick={onAgoraNao}>Agora não</button>
+          {voltaSozinha && !falhou && <p className="at-rt__nota">{varias ? 'As que estavam trabalhando voltam sozinhas em até 1 minuto. Para não esperar, toque em Continuar todas.' : 'Ela volta sozinha em até 1 minuto. Para não esperar, toque em Continuar obra.'}</p>}
+          <button type="button" className="at-rt__link" onClick={onAgoraNao}>{voltaSozinha ? 'Agora não, deixar pausada' : 'Agora não'}</button>
         </div>
       </div>
-      <span className="at-rt__rodape">Enquanto o Atlas estiver fechado, a obra espera. Ela continua quando você abre o Atlas pelo ícone e toca em Continuar.</span>
+      {voltaSozinha
+        ? <span className="at-rt__rodape">Enquanto o Atlas estiver fechado, a obra espera. Ela continua quando você abre o Atlas pelo ícone.</span>
+        : <span className="at-rt__rodape">Enquanto o Atlas estiver fechado, a obra espera. Ela continua quando você abre o Atlas pelo ícone e toca em Continuar.</span>}
     </div>
   )
 }

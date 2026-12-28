@@ -127,7 +127,7 @@ async function testarNaNuvem(d, tarefa, env, post) {
 const ESPERA_PERGUNTA_MS = 4 * 60_000
 /** Luiz, 11/12/2026 21h26: as perguntas aos agentes, com o notebook desligado. Responde a primeira e, enquanto chegarem outras
  *  (até 4 minutos sem nenhuma), responde também. Bate a vez a cada minuto. */
-async function entrevistarNaNuvem(d, primeira, env, post) {
+async function entrevistarNaNuvem(d, primeira, env, post, postCom) {
   const motor = d.entrevistarNuvem || require('./testar-nuvem.cjs').entrevistarNaNuvem
   const disparo = disparoDaNuvem(d, env)
   const publicar = publicadorDoTeste(d)
@@ -146,7 +146,7 @@ async function entrevistarNaNuvem(d, primeira, env, post) {
     if (d.agora().getTime() - desde >= ESPERA_PERGUNTA_MS) break
     if (d.agora().getTime() - ultimaBatida >= 60_000) { ultimaBatida = d.agora().getTime(); try { const b = await post('/nuvem/maquina/vez/bater'); if (b && (b.com_a_obra === false || b.devolver)) break } catch { /* a vez vence sozinha */ } }
     await d.esperar(5_000)
-    try { tarefa = (await post('/nuvem/maquina/tarefa')) || { tipo: null } } catch { tarefa = { tipo: null } }
+    try { tarefa = (await pedirTarefa(d, postCom)) || { tipo: null } } catch { tarefa = { tipo: null } }
   }
   d.log(`Entrevistas na nuvem: ${respondidas} resposta(s).`)
   return { motivo: respondidas ? 'concluiu' : 'erro' }
@@ -178,6 +178,14 @@ async function publicarNaNuvem(d, tarefa, env, post, postCom) {
   } catch (e) { d.log(`O colocar no ar parou: ${e && e.message}`); return { motivo: 'erro' } }
   d.log(`Colocar no ar pela nuvem: ${r.fase}.`)
   return { motivo: r.fase === 'noar' || r.fase === 'espera-computador' || r.fase === 'vistoria' ? 'concluiu' : 'erro' }
+}
+
+/** Pergunta se o celular deixou trabalho. Sistema com robô ou cobrança só é publicado pelo computador (FIO, 28/12/2026): avisa, para o
+ *  "Colocar no ar" ficar esperando por ele em vez de a nuvem pegar e devolver um erro. */
+function pedirTarefa(d, postCom) {
+  let so = false
+  try { so = require('./noar-nuvem.cjs').soNoComputador(d.dir) } catch { so = false }
+  return postCom('/nuvem/maquina/tarefa', so ? { so_computador: true } : {})
 }
 
 async function rodar(d) {
@@ -239,9 +247,9 @@ async function rodar(d) {
     // trabalho novo no GitHub, roda de novo (do main atualizado). Rodada sem nada novo (obra pronta ou travada) encerra.
     // Luiz, 11/12/2026 18h57: um "Testar a ideia" esperando (o celular pediu com o computador desligado) roda aqui, no lugar do /construir.
     let tarefa = { tipo: null }
-    try { tarefa = (await post('/nuvem/maquina/tarefa')) || { tipo: null } } catch { tarefa = { tipo: null } }
+    try { tarefa = (await pedirTarefa(d, postCom)) || { tipo: null } } catch { tarefa = { tipo: null } }
     if (tarefa.tipo === 'testar') fim = await testarNaNuvem(d, tarefa, env, post)
-    else if (tarefa.tipo === 'entrevistar') fim = await entrevistarNaNuvem(d, tarefa, env, post)
+    else if (tarefa.tipo === 'entrevistar') fim = await entrevistarNaNuvem(d, tarefa, env, post, postCom)
     else if (tarefa.tipo === 'publicar') fim = await publicarNaNuvem(d, tarefa, env, post, postCom)
     else for (let ciclo = 1; ; ciclo++) {
       await d.rodar('git', ['checkout', '-q', 'main'], { cwd: d.dir, env })

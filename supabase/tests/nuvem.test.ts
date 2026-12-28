@@ -452,6 +452,17 @@ describe('Testar a ideia na nuvem, com o computador desligado', () => {
     expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toEqual({ tipo: null })
   })
 
+  // FIO, 28/12/2026 12h56: a nuvem não publica sistema com robô ou cobrança. O pedido fica com o computador em vez de se perder.
+  it('sistema com robô: a nuvem não pega o "Colocar no ar"; ele espera o computador. "Corrigir" também', async () => {
+    const x = await montar()
+    await x.cel({ tipo: 'publicar', obra_id: 'agenda', dados: { acao: 'agora' } })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa', { so_computador: true })).json()).toEqual({ tipo: null })
+    expect((await x.estado()).pedidos.find((p: { tipo: string }) => p.tipo === 'publicar')).toMatchObject({ estado: 'pendente' })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toMatchObject({ tipo: 'publicar', acao: 'agora' })
+    await x.cel({ tipo: 'publicar', obra_id: 'agenda', dados: { acao: 'corrigir' } })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toEqual({ tipo: null })
+  })
+
   // Luiz, 19/12/2026 04h24: "Vamos deixar por default o colocar no ar com o computador desligado. Não precisa ter o clique."
   it('o computador pede o colocar no ar NA NUVEM: partida, o notebook não leva o pedido e a nuvem pega; o andamento volta ao computador', async () => {
     const x = await montar()

@@ -5653,6 +5653,32 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	];
 	const MAX_TENTATIVAS = BACKOFF_MIN.length;
 	const TRABALHOU_MS = 3e5;
+	const RELIGA_ATE_MS = 864e5;
+	/** FIO (28/12/2026, 12h34): o Atlas fechou no meio do trabalho. O linha.json fica "rodando" sem ninguém rodando (ou "fechou", quando
+	*  deu tempo de anotar), e a obra esperava um clique para sempre. Devolve o fim de verdade ({ desde, fimEm }); null = não é este caso. */
+	function caiuNoMeio(dir, rodando) {
+		if (rodando) return null;
+		const l = lerJson(path.join(dir, ".atlas", "linha.json"));
+		if (!l || typeof l !== "object" || !(l.estado === "rodando" || l.estado === "parou" && l.motivo === "fechou")) return null;
+		const desde = Date.parse(l.desde) || 0;
+		let sinal = 0;
+		try {
+			sinal = require("node:fs").statSync(path.join(dir, ".canteiro", "eventos.jsonl")).mtimeMs;
+		} catch {
+			sinal = 0;
+		}
+		return {
+			desde,
+			fim: l.estado === "parou" ? Date.parse(l.fimEm) || desde : Math.max(desde, sinal)
+		};
+	}
+	/** Ela volta sozinha ao abrir o Atlas? Só a que trabalhava há menos de um dia, por terminar, com modo escolhido e sem pausa sua. */
+	function religaAoAbrir(dir, rodando, t) {
+		const c = caiuNoMeio(dir, rodando);
+		if (!c || t - c.fim > RELIGA_ATE_MS || pctDoPlan(dir) >= 100) return false;
+		if ((lerJson(path.join(dir, ".atlas", "estado.json")) || {}).pausada === true) return false;
+		return ["automatico", "passo-a-passo"].includes((lerJson(path.join(dir, ".atlas", "modo.json")) || {}).modo);
+	}
 	const VIGIADOS = /* @__PURE__ */ new Set([
 		"sem-avanco",
 		"erro",
@@ -5661,6 +5687,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const MOTIVO = {
 		"sem-avanco": "A linha de produção ligou, mas não conseguiu trabalhar e parou em seguida.",
 		erro: "A linha de produção parou com um erro.",
+		fechou: "O Atlas foi fechado (ou o computador desligou) no meio do trabalho.",
 		"kit-indisponivel": "Não consegui baixar as instruções da obra (sem internet ou o servidor do Atlas não respondeu).",
 		"kit-faltando": "Não consegui baixar as instruções da obra (sem internet ou o servidor do Atlas não respondeu).",
 		"claude-nao-logado": "O Claude deste computador saiu da conta: é preciso entrar de novo.",
@@ -5847,10 +5874,17 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		let acordou = 0;
 		async function olhar(pasta) {
 			const dir = pastaDaObra(raiz, pasta);
-			const l = lerJson(path.join(dir, ".atlas", "linha.json"));
+			let l = lerJson(path.join(dir, ".atlas", "linha.json"));
 			const v = ler(pasta);
 			const t = agora().getTime();
 			if (!l || typeof l !== "object") return;
+			const caiu = caiuNoMeio(dir, construcao.linha.rodando(pasta));
+			if (caiu) l = {
+				...l,
+				estado: "parou",
+				motivo: "fechou",
+				fimEm: new Date(caiu.fim).toISOString()
+			};
 			if (devolver && require("node:fs").existsSync(path.join(dir, ".atlas", "pausa-publicar.json"))) try {
 				const r = await devolver(pasta);
 				if (r && r.ok && !r.nada) anotar(pasta, "retomada", "Depois de publicar, a obra voltou para onde estava.");
@@ -5947,6 +5981,25 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						return;
 					}
 				} catch {}
+			}
+			if (caiu) {
+				if (!religaAoAbrir(dir, false, t) || fila && fila.naFila && fila.naFila(pasta)) return;
+				if (!v && caiu.fim - caiu.desde >= TRABALHOU_MS) {
+					if (await falta(pasta)) return;
+					try {
+						await garantirKit(pasta);
+						construcao.linha.religar(pasta);
+						anotar(pasta, "retomada", "O Atlas foi fechado no meio do trabalho. A obra continuou sozinha, de onde parou.");
+						return;
+					} catch (e) {
+						if (e && (e.message === "ja-rodando" || e.message === "obra-na-nuvem")) return;
+					}
+				}
+				l = {
+					...l,
+					motivo: "erro",
+					fala: ""
+				};
 			}
 			if (l.estado === "parou" && l.motivo === "concluiu" && pctDoPlan(dir) < 100) {
 				const local = lerJson(path.join(dir, ".atlas", "estado.json")) || {};
@@ -6192,7 +6245,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					situacao: "tentando",
 					tentativa,
 					de: MAX_TENTATIVAS,
-					motivo: saiu ? MOTIVO_LOGIN : textoDe(l.motivo),
+					motivo: saiu ? MOTIVO_LOGIN : textoDe(caiu ? "fechou" : l.motivo),
 					codigo: saiu ? "claude-nao-logado" : l.motivo,
 					...saiu ? { religouLogin: MAX_RELIGAR_LOGIN } : {},
 					...comFala,
@@ -6345,6 +6398,7 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	}
 	module.exports = {
 		criarVigia,
+		religaAoAbrir,
 		limparFala,
 		BACKOFF_MIN,
 		MAX_TENTATIVAS
@@ -7507,7 +7561,7 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				if (vez && !linhas.has(pasta) && !encerrando) try {
 					Promise.resolve(vez.soltar(pasta)).catch(() => {});
 				} catch {}
-				let motivo = reg.muda ? "erro" : reg.perdeuVez ? "vez" : parado ? "pausada" : cota || cotaFraca && codigo !== 0 ? "cota" : codigo === 0 ? "concluiu" : codigo === null ? "fechou" : "erro";
+				let motivo = reg.muda ? "erro" : reg.perdeuVez ? "vez" : parado ? encerrando ? "fechou" : "pausada" : cota || cotaFraca && codigo !== 0 ? "cota" : codigo === 0 ? "concluiu" : codigo === null ? "fechou" : "erro";
 				if (motivo === "concluiu" && agora().getTime() - Date.parse(reg.desde) < MIN_TRABALHO_MS) {
 					let pctAgora = 0;
 					try {
@@ -12287,6 +12341,19 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				return "recomecou";
 			},
 			estado(pasta) {
+				const est = this.estadoCru(pasta);
+				let so = false;
+				try {
+					so = Boolean(ondeRobo(cwdDe(String(pasta)))) || require_pagamento_obra().obraTemPagamento(cwdDe(String(pasta)));
+				} catch {
+					so = false;
+				}
+				return so && est ? {
+					...est,
+					soNoComputador: true
+				} : est;
+			},
+			estadoCru(pasta) {
 				pasta = String(pasta);
 				const e = jobs.get(pasta);
 				if (e) return publico(e);
@@ -14932,6 +14999,7 @@ function noArParaCelular$1(est, extra = {}) {
 		})),
 		achados: est.achados.slice(0, 8).map((a) => a.slice(0, 300)),
 		erro: est.erro ? textoDaTrava(est.erro.motivo, "Colocar no ar").slice(0, 400) : null,
+		...est.soNoComputador ? { soNoComputador: true } : {},
 		...est.acesso?.email ? { acesso: {
 			email: String(est.acesso.email).slice(0, 200),
 			senha: !!est.acesso.senha
@@ -15397,6 +15465,8 @@ const { criarNoAr, ondeRobo } = require_no_ar();
 const { obraTemPagamento } = require_pagamento_obra();
 const rede = require_no_ar_rede();
 const { noArParaCelular } = (init_noar_celular(), __toCommonJS(noar_celular_exports));
+/** Sistema com robô (Fly.io) ou cobrança: só o computador publica. */
+const soNoComputador = (dir) => Boolean(ondeRobo(dir)) || obraTemPagamento(dir);
 const VERSOES = {
 	vercel: "66",
 	supabase: "3"
@@ -15463,7 +15533,7 @@ async function rodarNoArNaNuvem({ dir, tarefa, env, rodar, perguntar, publicar, 
 		});
 		return { fase: "espera-computador" };
 	};
-	if (ondeRobo(dir) || obraTemPagamento(dir)) return parar("Este sistema tem um robô ou cobrança online: por enquanto ele vai para o ar com o computador ligado. Ligue o computador e toque em Colocar no ar de novo.");
+	if (soNoComputador(dir)) return parar("Este sistema tem um robô ou cobrança online: por enquanto ele vai para o ar com o computador ligado. Ligue o computador e toque em Colocar no ar de novo.");
 	if (!env.ATLAS_VERCEL_TOKEN) return parar("Falta liberar o colocar no ar pela nuvem (as chaves da Vercel e do Supabase no cofre do seu GitHub). Ligue o computador uma vez e toque em Liberar.");
 	if (tarefa.acao === "corrigir") return parar("A correção do que a vistoria achou ainda é feita com o computador ligado. Ligue o computador e toque em Corrigir e continuar.");
 	const cofre = cofreDaMaquina({
@@ -15553,5 +15623,6 @@ async function rodarNoArNaNuvem({ dir, tarefa, env, rodar, perguntar, publicar, 
 }
 module.exports = {
 	rodarNoArNaNuvem,
+	soNoComputador,
 	cofreDaMaquina
 };
