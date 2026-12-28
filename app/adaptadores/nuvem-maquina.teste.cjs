@@ -290,3 +290,16 @@ test('tarefa "publicar": roda o colocar no ar com as chaves só nas ferramentas,
   assert.deepEqual(m.estado, ['trazer:/repo', 'guardar:/repo:nuvem'])
   assert.equal(m.rotas.at(-1), '/nuvem/maquina/vez/soltar')
 })
+
+test('há um "Colocar no ar" esperando e o computador ainda está com a obra: a nuvem espera a vez em vez de ir embora (Igor, 27/12/2026)', async () => {
+  const m = montar({ pegar: { pega: false, com: 'computador', esperando_publicar: true } })
+  assert.deepEqual(await rodar(m.d), { motivo: 'computador' })
+  assert.equal(m.d.agora().getTime(), 4 * 60_000, 'espera até 4 minutos; depois o computador publica')
+  assert.ok(m.rotas.every((x) => x === '/nuvem/maquina/vez/pegar'))
+  const respostas = [{ pega: false, com: 'computador', esperando_publicar: true }, { pega: true }]
+  const n = montar({ tarefa: { tipo: 'publicar', acao: 'colocar' } })
+  const buscar = n.d.buscar
+  n.d.buscar = async (url, init) => url.endsWith('/vez/pegar') ? { ok: true, status: 200, json: async () => respostas.shift() } : buscar(url, init)
+  n.d.noArNuvem = async () => ({ fase: 'noar' })
+  assert.deepEqual(await rodar(n.d), { motivo: 'concluiu' })
+})

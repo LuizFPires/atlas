@@ -366,6 +366,7 @@ const noAr = criarNoAr({
     },
     iniciar: (pasta, nome) => nuvemCfg.publicarNaNuvem(dirDaObraVez(pasta), 'colocar', nome),
     andamento: (pasta) => nuvemCfg.andamentoNaNuvem(dirDaObraVez(pasta)),
+    desistir: (pasta) => nuvemCfg.desistirDaNuvem(dirDaObraVez(pasta)),
   },
   // Depois de publicar: entra no sistema no ar como o dono (conta de teste) e confere se ele chega ao painel (Guilherme, 04/12/2026).
   conferirDono: (a) => require('./adaptadores/conferir-dono.cjs').conferirDono({ ...a, capturar: (o) => require('./adaptadores/print-sistema.cjs').capturarTela(o) }),
@@ -864,6 +865,12 @@ handle('atlas:testar:previa', (pasta) => testarIdeia.previa(String(pasta)))
 
 // Ajuda do Atlas (F17): conversar (Claude só leitor), print da janela do Atlas, anexar imagem, abrir página da lista fechada; casos -> API.
 handle('atlas:ajuda:conversar', (contexto, historico, mensagem) => ajuda.conversar(contexto, historico, mensagem))
+// Agente de sucesso (Luiz, 27/12/2026): percebeu que a pessoa pode ter travado; investiga com o Claude dela e devolve o que fazer.
+const agenteSucesso = require('./adaptadores/agente-sucesso.cjs').criarAgenteSucesso({
+  raiz: obras.raiz(), dadosApp: app.getPath('userData'), disparo: disparoLeve, modelo: require('./adaptadores/modelo.cjs').ECONOMICO,
+  contas: () => contasCli.situacao(), noAr: (pasta) => noAr.estado(pasta), diario,
+})
+handle('atlas:sucesso:investigar', (pedido) => agenteSucesso.investigar(pedido))
 handle('atlas:ajuda:pagina', (id) => ajuda.abrirPagina(String(id)))
 handle('atlas:ajuda:print', (pasta) => ajuda.tirarPrint(pasta ? String(pasta) : undefined))
 handle('atlas:ajuda:anexar', (pasta) => ajuda.anexarImagem(pasta ? String(pasta) : undefined))
@@ -995,12 +1002,12 @@ const navegador = criarNavegador({
   abrirFora: (u) => { if (/^https:\/\//.test(u)) void shell.openExternal(u) },
   logadoNoGithub: async () => (await sessaoContas().cookies.get({ url: 'https://github.com', name: 'logged_in' })).some((c) => c.value === 'yes'),
 })
-handle('atlas:navegador:abrir', (conta, b) => navegador.abrir(String(conta), b))
+handle('atlas:navegador:abrir', (conta, b, jaTem) => navegador.abrir(String(conta), b, jaTem === true))
 handle('atlas:navegador:posicionar', (b) => navegador.posicionar(b))
 handle('atlas:navegador:mostrar', (sim) => navegador.mostrar(sim === true))
 handle('atlas:navegador:voltar', () => navegador.voltar())
 handle('atlas:navegador:recarregar', () => navegador.recarregar())
-handle('atlas:navegador:fora', (conta) => navegador.abrirNoComputador(String(conta)))
+handle('atlas:navegador:fora', (conta, jaTem) => navegador.abrirNoComputador(String(conta), jaTem === true))
 handle('atlas:navegador:pronta', (conta) => navegador.pronta(String(conta)))
 handle('atlas:navegador:fechar', () => navegador.fechar())
 handle('atlas:navegador:guia', (guia, b) => navegador.abrirGuia(String(guia), b))
@@ -1015,10 +1022,18 @@ handle('atlas:planilha:levar', (pasta, sim) => planilhaObra.levarDados(String(pa
 handle('atlas:planilha:relato', (pasta) => planilhaObra.relato(String(pasta)))
 handle('atlas:contas:situacao', () => contasCli.situacao())
 handle('atlas:contas:estado', (conta) => contasCli.estado(String(conta)))
+// Igor (27/12/2026): o site ao lado foi parar em "criar conta", em branco. A página do código abre de novo, com o mesmo código.
+const paginaDoCodigo = {}
+handle('atlas:contas:abrirCodigo', (conta, b) => {
+  const u = paginaDoCodigo[String(conta)]
+  if (!u) throw new Error('sem-codigo')
+  return navegador.abrirEndereco(u, b)
+})
 handle('atlas:contas:ligar', async (conta, b) => {
   const c = String(conta)
   if (c === 'hosp') await garantirFerramentas()
   const r = await contasCli.ligar(c)
+  paginaDoCodigo[c] = r.url
   // Pedido pelo celular (retângulo vazio): o site abre no celular da pessoa, não ao lado do notebook.
   if (b && b.width > 0 && b.height > 0) { try { await navegador.abrirEndereco(r.url, b) } catch { /* sem painel ao lado: a tela oferece abrir no navegador do computador */ } }
   return { codigo: r.codigo }

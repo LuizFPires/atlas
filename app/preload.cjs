@@ -110,12 +110,12 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
   },
   // Navegador dentro do Atlas (tela das contas): a tela diz QUAL conta e ONDE desenhar; o endereço é fixo no processo principal.
   navegador: {
-    abrir: (conta, b) => chamar('atlas:navegador:abrir', String(conta), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
+    abrir: (conta, b, jaTem) => chamar('atlas:navegador:abrir', String(conta), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }, jaTem === true),
     posicionar: (b) => chamar('atlas:navegador:posicionar', { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
     mostrar: (sim) => chamar('atlas:navegador:mostrar', sim === true),
     voltar: () => chamar('atlas:navegador:voltar'),
     recarregar: () => chamar('atlas:navegador:recarregar'),
-    fora: (conta) => chamar('atlas:navegador:fora', String(conta)),
+    fora: (conta, jaTem) => chamar('atlas:navegador:fora', String(conta), jaTem === true),
     // M58: guias com o site ao lado; só o NOME do guia (o endereço é fixo no processo principal).
     abrirGuia: (guia, b) => chamar('atlas:navegador:guia', String(guia), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
     foraGuia: (guia) => chamar('atlas:navegador:guiaFora', String(guia)),
@@ -164,6 +164,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     estado: (conta) => chamar('atlas:contas:estado', String(conta)),
     ligar: (conta, b) => chamar('atlas:contas:ligar', String(conta), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
     siteFora: (conta) => chamar('atlas:contas:siteFora', String(conta)),
+    abrirCodigo: (conta, b) => chamar('atlas:contas:abrirCodigo', String(conta), { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
     abrirChaves: (b) => chamar('atlas:contas:abrirChaves', { x: Number(b?.x), y: Number(b?.y), width: Number(b?.width), height: Number(b?.height) }),
     chaveSupabase: (chave) => chamar('atlas:contas:chaveSupabase', String(chave ?? '')),
     supabaseEntrar: (b) => chamar('atlas:contas:supabaseEntrar', b ? { x: Number(b.x), y: Number(b.y), width: Number(b.width), height: Number(b.height) } : null),
@@ -343,6 +344,8 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     resolver: (pasta, id, segredo, arquivos) => chamar('atlas:ocorrencias:resolver', String(pasta), Number(id), segredo === undefined || segredo === null ? undefined : String(segredo), Array.isArray(arquivos) ? arquivos.map(String).slice(0, 10) : undefined),
     adiar: (pasta, id) => chamar('atlas:ocorrencias:adiar', String(pasta), Number(id)),
   },
+  /** Agente de sucesso: só dados simples (a tela em texto e o sinal). */
+  sucesso: { investigar: (p) => chamar('atlas:sucesso:investigar', JSON.parse(JSON.stringify(p ?? {}))) },
   ajuda: {
     // contexto/histórico viram dados puros (texto); o processo principal revalida tudo e monta o pedido com a regra do conteúdo do cliente.
     conversar: (contexto, historico, mensagem) => chamar('atlas:ajuda:conversar', JSON.parse(JSON.stringify(contexto ?? {})), JSON.parse(JSON.stringify(historico ?? [])), String(mensagem ?? '')),

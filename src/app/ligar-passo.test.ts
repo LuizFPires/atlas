@@ -26,3 +26,11 @@ test('código: a instrução segue a página (entrar primeiro, depois o código)
   expect(paginaDoCodigo('github', 'https://github.com/login?return_to=%2Flogin%2Fdevice')).toBe('github-entrar')
   expect(paginaDoCodigo('hosp', '')).toBe('codigo')
 })
+
+test('ligar com código: "criar conta" e as outras páginas do GitHub não são a página do código', () => {
+  expect(paginaDoCodigo('github', 'https://github.com/signup')).toBe('criar')
+  expect(paginaDoCodigo('github', 'https://github.com/signup?source=login')).toBe('criar')
+  expect(paginaDoCodigo('github', 'https://github.com/')).toBe('outra')
+  expect(paginaDoCodigo('github', 'https://github.com/login/device/success')).toBe('codigo')
+  expect(paginaDoCodigo('github', 'https://github.com/password_reset')).toBe('github-entrar')
+})

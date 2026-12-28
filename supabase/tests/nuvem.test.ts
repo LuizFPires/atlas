@@ -473,6 +473,20 @@ describe('Testar a ideia na nuvem, com o computador desligado', () => {
     expect(await (await x.pc('/nuvem/publicar/andamento', { obra_id: lig.obra_id })).json()).toEqual({ noar: null })
   })
 
+  // Igor, 27/12/2026: a nuvem não começou e o pedido ficou lá, podendo publicar depois, sem o clique.
+  it('a nuvem não começou: o computador tira o pedido e ela não publica mais; já pego, não tira', async () => {
+    const x = await montar()
+    await x.pc('/nuvem/publicar', { obra_id: x.obra_id, acao: 'colocar', nome: 'agenda-da-ana' })
+    await x.pc('/nuvem/vez/pegar', { obra_id: x.obra_id, lugar: 'computador' })
+    expect(await (await x.maquina('/nuvem/maquina/vez/pegar')).json()).toMatchObject({ pega: false, esperando_publicar: true })
+    expect(await (await x.pc('/nuvem/publicar/desistir', { obra_id: x.obra_id })).json()).toEqual({ tirado: true })
+    expect(await (await x.maquina('/nuvem/maquina/vez/pegar')).json()).not.toHaveProperty('esperando_publicar')
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toEqual({ tipo: null })
+    await x.pc('/nuvem/publicar', { obra_id: x.obra_id, acao: 'colocar', nome: 'agenda-da-ana' })
+    expect(await (await x.maquina('/nuvem/maquina/tarefa')).json()).toMatchObject({ tipo: 'publicar' })
+    expect(await (await x.pc('/nuvem/publicar/desistir', { obra_id: x.obra_id })).json()).toEqual({ tirado: false })
+  })
+
   it('pedido inválido ou obra sem o celular ligado: recusa (o computador publica ele mesmo)', async () => {
     const x = await montar()
     const lig = { obra_id: x.obra_id }

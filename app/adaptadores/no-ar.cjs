@@ -202,7 +202,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5_000, nuvemNaoComecouMs = 15 * 60_000 }) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5_000, nuvemNaoComecouMs = 15 * 60_000, nuvemDesisteMs = 5 * 60_000 }) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -455,16 +455,23 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
   }
 
   const novoEstado = (nome) => ({ fase: 'rodando', nome, passos: Object.fromEntries(PASSOS.map((p) => [p, 'falta'])), achados: [], endereco: null, erro: null, avisos: [], acesso: null, email: null, esperandoCota: false, sub: null, duracoes: {}, diario: [], inicioPasso: null })
-  const publico = (e) => e && ({ ...(e.nuvem ? { nuvem: true } : {}), ...(e.porQueNoComputador ? { porQueNoComputador: e.porQueNoComputador } : {}), ...(e.sozinho ? { sozinho: true } : {}), ...(e.conserto ? { conserto: e.conserto } : {}), fase: e.fase, nome: e.nome, passos: PASSOS.map((id) => ({ id, estado: e.passos[id] })), achados: [...e.achados], endereco: e.endereco, erro: e.erro, avisos: [...e.avisos], acesso: e.acesso ? { ...e.acesso } : null, email: e.email ? { ...e.email } : null, esperandoCota: e.esperandoCota === true, sub: e.sub ? { ...e.sub } : null, duracoes: { ...(e.duracoes || {}) }, diario: (e.diario || []).map((l) => ({ ...l })) })
+  const publico = (e) => e && ({ ...(e.nuvem ? { nuvem: true } : {}), ...(e.nuvem && e.nuvemComecou ? { nuvemComecou: true } : {}), ...(e.porQueNoComputador ? { porQueNoComputador: e.porQueNoComputador } : {}), ...(e.sozinho ? { sozinho: true } : {}), ...(e.conserto ? { conserto: e.conserto } : {}), fase: e.fase, nome: e.nome, passos: PASSOS.map((id) => ({ id, estado: e.passos[id] })), achados: [...e.achados], endereco: e.endereco, erro: e.erro, avisos: [...e.avisos], acesso: e.acesso ? { ...e.acesso } : null, email: e.email ? { ...e.email } : null, esperandoCota: e.esperandoCota === true, sub: e.sub ? { ...e.sub } : null, duracoes: { ...(e.duracoes || {}) }, diario: (e.diario || []).map((l) => ({ ...l })) })
+
+  /** Tira da nuvem o pedido que ela ainda não pegou. true = saiu: só este computador publica. Na dúvida (ela pegou, sem rede), false. */
+  async function retirarDaNuvem(pasta) {
+    try { const r = await nuvem.desistir(pasta); return !!r && r.tirado === true } catch { return false }
+  }
 
   /** O colocar no ar que está na nuvem: o computador só acompanha o andamento que ela conta (o mesmo do celular). */
   async function acompanharNuvem(pasta, e) {
     const inicio = agora().getTime()
+    let desistirEm = inicio + nuvemDesisteMs // depois, uma tentativa por minuto
     for (;;) {
       let a = null
       try { a = await nuvem.andamento(pasta) } catch { a = null }
       const est = a && a.est && typeof a.est === 'object' ? a.est : null
       if (est && typeof est.fase === 'string') {
+        e.nuvemComecou = true
         e.fase = est.fase
         for (const q of Array.isArray(est.passos) ? est.passos : []) if (q && Object.prototype.hasOwnProperty.call(e.passos, q.id) && typeof q.estado === 'string') e.passos[q.id] = q.estado
         e.achados = (Array.isArray(est.achados) ? est.achados : []).filter((x) => typeof x === 'string').slice(0, 8)
@@ -477,6 +484,11 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
       } else if (a && a.fase === 'erro') {
         e.fase = 'erro'; e.erro = { passo: 'vistoria', motivo: 'nuvem-parou' }
         return
+      } else if (!e.nuvemComecou && nuvem.desistir && agora().getTime() > desistirEm && (desistirEm = agora().getTime() + 60_000) && (await retirarDaNuvem(pasta))) {
+        // Igor (27/12/2026): a nuvem não começou. O pedido saiu de lá (ela não publica mais) e este computador publica, sem clique.
+        e.nuvem = false; delete e.commitNuvem
+        e.porQueNoComputador = 'nuvem-nao-comecou'
+        return rodar(pasta, e)
       } else if (agora().getTime() - inicio > nuvemNaoComecouMs) {
         e.fase = 'erro'; e.erro = { passo: 'vistoria', motivo: 'nuvem-nao-comecou' }
         return
@@ -1155,6 +1167,8 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
           } catch { porQue = 'nuvem-recusou' }
         } else if (pode && typeof pode.motivo === 'string') porQue = pode.motivo
       }
+      // Um pedido antigo que a nuvem não pegou não pode publicar depois, por cima deste.
+      if (nuvem && nuvem.desistir) await retirarDaNuvem(pasta)
       const e = novoEstado(nome)
       if (porQue) e.porQueNoComputador = porQue
       if (fora) e.fora = fora

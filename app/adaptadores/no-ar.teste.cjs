@@ -1845,3 +1845,28 @@ test('publicada pela nuvem: o computador guarda a hora, a versão e que nada fic
   const reg = JSON.parse(fs.readFileSync(path.join(cwd, '.atlas', 'no-ar.json'), 'utf8'))
   assert.equal(reg.commit, sha); assert.ok(Date.parse(reg.quando)); assert.deepEqual(reg.fora, [])
 })
+
+// Igor, 27/12/2026 19h27: a nuvem achou a obra ocupada, foi embora, e a tela ficou 15 minutos dizendo "pode fechar".
+test('a nuvem não começou em 5 minutos: o Atlas retira o pedido de lá e publica pelo computador sozinho', async () => {
+  const { raiz } = obra(); const { d, chamadas } = deps()
+  let desistiu = 0
+  const n = criarNoAr({ raiz, ...d, nuvemDesisteMs: -1, nuvem: { pode: async () => ({ ok: true }), iniciar: async () => {}, andamento: async () => null, desistir: async () => { desistiu++; return { tirado: true } } } })
+  const e0 = await n.iniciar('ponto', 'ponto')
+  assert.equal(e0.nuvem, true)
+  assert.notEqual(e0.nuvemComecou, true, 'ainda não pode dizer "pode fechar"')
+  await n._esperar('ponto')
+  const e = n.estado('ponto')
+  assert.equal(e.fase, 'noar'); assert.notEqual(e.nuvem, true); assert.equal(e.porQueNoComputador, 'nuvem-nao-comecou')
+  assert.equal(desistiu, 1)
+  assert.ok(chamadas.vercel.some((v) => v.args[0] === 'deploy'))
+})
+test('a nuvem pegou o pedido na última hora: o computador não publica junto; segue acompanhando e diz que ela começou', async () => {
+  const { raiz } = obra(); const { d, chamadas } = deps()
+  const vistos = []
+  const respostas = [null, { est: { fase: 'rodando', passos: [], achados: [], endereco: null, erro: null } }, { est: { fase: 'noar', passos: [], achados: [], endereco: 'https://ponto.vercel.app', erro: null } }]
+  const n = criarNoAr({ raiz, ...d, nuvemDesisteMs: -1, nuvem: { pode: async () => ({ ok: true }), iniciar: async () => {}, andamento: async () => { vistos.push(n.estado('ponto')?.nuvemComecou === true); return respostas.shift() ?? null }, desistir: async () => ({ tirado: false }) } })
+  await n.iniciar('ponto', 'ponto'); await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar')
+  assert.deepEqual(vistos, [false, false, true])
+  assert.deepEqual(chamadas.vercel, [])
+})

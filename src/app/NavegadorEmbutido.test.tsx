@@ -58,3 +58,27 @@ test('sair da tela das contas fecha o navegador (o login fica guardado)', () => 
   r.unmount()
   expect(n.fechar).toHaveBeenCalled()
 })
+
+// Igor, 27/12/2026: já tinha conta no GitHub e o site ao lado abriu "criar conta", em branco.
+test('quem já tem a conta: o site abre em entrar, nunca em criar conta (também no navegador do computador)', async () => {
+  const { n } = falso()
+  render(<NavegadorEmbutido navegador={n} conta="github" jaTem />)
+  expect(n.abrir).toHaveBeenCalledWith('github', expect.anything(), true)
+  await userEvent.click(screen.getByRole('button', { name: /Abrir no meu navegador/ }))
+  expect(n.fora).toHaveBeenCalledWith('github', true)
+})
+
+test('disse que já tem conta com "criar conta" aberto: troca para entrar; em outra página, não mexe', () => {
+  const { n, pagina } = falso()
+  const r = render(<NavegadorEmbutido navegador={n} conta="github" />)
+  act(() => pagina({ conta: 'github', url: 'https://github.com/signup', pronta: false }))
+  r.rerender(<NavegadorEmbutido navegador={n} conta="github" jaTem />)
+  expect(n.abrir).toHaveBeenCalledTimes(2)
+  expect(n.abrir).toHaveBeenLastCalledWith('github', expect.anything(), true)
+  r.unmount()
+  const b = falso()
+  const s = render(<NavegadorEmbutido navegador={b.n} conta="github" />)
+  act(() => b.pagina({ url: 'https://github.com/login/device', pronta: false }))
+  s.rerender(<NavegadorEmbutido navegador={b.n} conta="github" jaTem />)
+  expect(b.n.abrir).toHaveBeenCalledTimes(1)
+})

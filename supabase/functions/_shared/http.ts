@@ -13,7 +13,7 @@ import { atualizarStatusDaNuvem, obrasDoPortal, publicarStatusObras } from './st
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
 import { assinarPush, avisarCelular, enviarAviso, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
-import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, publicarPrototipoDaObra, podarObrasDoCelular, tarefaDaNuvem, guardarNoArDaNuvem, pedidoParaANuvem, andamentoDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
+import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, publicarPrototipoDaObra, podarObrasDoCelular, tarefaDaNuvem, desistirDaNuvem, esperandoPublicar, guardarNoArDaNuvem, pedidoParaANuvem, andamentoDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
 import { gerarLink } from './links.ts'
 import { type Deps, ErroRegra } from './tipos.ts'
@@ -597,6 +597,12 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         const corpo = b as Record<string, unknown>
         return json(await publicarPelaNuvem(ctx.deps, ctx.nuvem, ctx.githubApp, lic, corpo.obra_id, (oc) => pedidoParaANuvem(ctx.deps, ctx.celular!, lic, oc, { acao: corpo.acao, nome: corpo.nome })))
       }
+      case '/nuvem/publicar/desistir': {
+        const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
+        const oc = await obraCelularDe(ctx.nuvem, lic, (b as Record<string, unknown>).obra_id)
+        if (!ctx.celular || !oc) return json({ tirado: false })
+        return json(await desistirDaNuvem(ctx.celular, lic, oc))
+      }
       case '/nuvem/publicar/andamento': {
         const lic = await licencaDoComputador(ctx.deps, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo })
         const oc = await obraCelularDe(ctx.nuvem, lic, (b as Record<string, unknown>).obra_id)
@@ -642,7 +648,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
         const lic = await ctx.deps.store.licencaPorId(o.licenca_id)
         const cli = lic ? await ctx.deps.store.clientePorId((lic as { cliente_id: string }).cliente_id) : null
-        return json(await tarefaDaNuvem(ctx.celular, o.licenca_id, o.obra_celular, cli?.email_compra ?? null))
+        return json(await tarefaDaNuvem(ctx.celular, o.licenca_id, o.obra_celular, cli?.email_compra ?? null, ctx.deps.agora()))
       }
       // Luiz, 11/12/2026 20h08: o "Colocar no ar" na nuvem — o andamento no momento da obra e o registro da obra (Regra B).
       case '/nuvem/maquina/noar': {
@@ -677,7 +683,10 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
         if (!ctx.vez) throw vezIndisponivel()
         const agora = ctx.deps.agora()
-        if (rota.endsWith('/pegar')) return json(await pegarVez(ctx.vez, o.licenca_id, o.obra_id, 'nuvem', agora))
+        if (rota.endsWith('/pegar')) {
+          const p = await pegarVez(ctx.vez, o.licenca_id, o.obra_id, 'nuvem', agora)
+          return json(!p.pega && (await esperandoPublicar(ctx.celular, o.licenca_id, o.obra_celular, agora)) ? { ...p, esperando_publicar: true } : p)
+        }
         if (rota.endsWith('/bater')) return json(await baterVez(ctx.vez, o.licenca_id, o.obra_id, 'nuvem', agora))
         return json(await soltarVez(ctx.vez, o.licenca_id, o.obra_id, 'nuvem'))
       }

@@ -515,3 +515,31 @@ test('ligou com outra conta do GitHub: diz qual entrou e qual é a certa, e não
   await userEvent.click(screen.getByRole('button', { name: 'Seguir com esta conta mesmo' }))
   await waitFor(() => expect(onContinuar).toHaveBeenCalledTimes(1))
 })
+
+// Igor, 27/12/2026 19h23: ligando o GitHub de novo, o site ao lado ficou em "criar conta", em branco, e a tela mandava escrever o código.
+test('ligar de novo: abre em entrar; caiu em "criar conta", a tela explica e volta à página do código', async () => {
+  let ouvinte: ((p: PaginaNavegador) => void) | null = null
+  const n = { abrir: vi.fn(async () => {}), posicionar: vi.fn(async () => {}), mostrar: vi.fn(async () => {}), voltar: vi.fn(async () => {}), recarregar: vi.fn(async () => {}), fora: vi.fn(async () => {}), fechar: vi.fn(async () => {}), aoMudarPagina: vi.fn((f: typeof ouvinte) => { ouvinte = f; return () => { ouvinte = null } }) }
+  const f = { ...criarLigarContasFixture(['supabase', 'hosp']), abrirCodigo: vi.fn(async () => {}), siteFora: vi.fn(async () => {}) }
+  render(<TemaProvider><Contas contas={criarContasFixture()} ligar={f} navegador={n} apenas={['github']} jaExistem direto onContinuar={() => {}} sondagemMs={20} /></TemaProvider>)
+  expect(await screen.findByText('4F2A-9C1B')).toBeInTheDocument()
+  expect(n.abrir).toHaveBeenCalledWith('github', expect.anything(), true)
+  act(() => ouvinte?.({ url: 'https://github.com/signup', pronta: false }))
+  expect(screen.getByRole('note')).toHaveTextContent(/criar conta, mas você já tem a sua/)
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir a página do código' }))
+  expect(f.abrirCodigo).toHaveBeenCalledWith('github', expect.anything())
+  // O botão de cima leva à página do código, não à de criar conta.
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir no meu navegador' }))
+  expect(f.siteFora).toHaveBeenCalledWith('github')
+  expect(n.fora).not.toHaveBeenCalled()
+  // O endereço certo está sempre à vista; em branco, vira o botão da vez.
+  act(() => ouvinte?.({ url: 'https://github.com/login/device', pronta: false }))
+  await userEvent.click(screen.getByRole('button', { name: 'Prefere o seu navegador? Abrir github.com/login/device' }))
+  expect(f.siteFora).toHaveBeenCalledTimes(2)
+  act(() => ouvinte?.({ url: 'https://github.com/login/device', pronta: false, vazia: true }))
+  expect(screen.getByRole('note')).toHaveTextContent(/O site não apareceu aqui ao lado/)
+  await userEvent.click(screen.getByRole('button', { name: 'Abrir github.com/login/device' }))
+  expect(f.siteFora).toHaveBeenCalledTimes(3)
+  act(() => ouvinte?.({ url: 'https://github.com/login/device', pronta: false, vazia: false }))
+  expect(screen.queryByText(/O site não apareceu aqui ao lado/)).toBeNull()
+})

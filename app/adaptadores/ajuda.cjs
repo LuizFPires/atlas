@@ -437,4 +437,4 @@ function criarCasos({ cofre, hashComputador, api = process.env.ATLAS_API_URL, bu
   }
 }
 
-module.exports = { estadoDaObra, GUIA_DA_TELA, criarAjuda, criarCasos, normalizarResposta, montarPedidoAjuda, tirarSegredos, tipoDaImagem, PAGINAS_OFICIAIS, HOSTS_PAGINAS, RECADO_SEM_HUMANO }
+module.exports = { presaEm, SAIDA_DA_PRESA, estadoDaObra, GUIA_DA_TELA, criarAjuda, criarCasos, normalizarResposta, montarPedidoAjuda, tirarSegredos, tipoDaImagem, PAGINAS_OFICIAIS, HOSTS_PAGINAS, RECADO_SEM_HUMANO }

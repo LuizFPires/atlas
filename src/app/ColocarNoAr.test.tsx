@@ -88,7 +88,7 @@ test('erro sem conserto conhecido: só "Tentar de novo" em destaque e a Ajuda ab
   await screen.findByText(/PAROU NO PASSO/)
   expect(destaques()).toEqual(['Tentar de novo →'])
   expect(screen.getByRole('button', { name: 'Não deu? Fale com o Claude' })).toBeInTheDocument()
-  expect(ajuda).toHaveBeenCalledWith({ onde: 'colocar no ar', erro: 'teste-timeout' })
+  await waitFor(() => expect(ajuda).toHaveBeenCalledWith({ onde: 'colocar no ar', erro: 'teste-timeout' }))
 })
 
 test('erro que o Atlas corrige: só "Corrigir e continuar", sem "Tentar de novo" (que repetiria o mesmo erro)', async () => {
@@ -504,7 +504,11 @@ test('conserto sozinho: a tela diz que deu problema, que o Atlas já está conse
 test('na nuvem por padrão: diz que pode fechar o Atlas e desligar o computador; sem nuvem, diz em uma linha por que vai pelo computador', async () => {
   const f = criarNoArFixture({ passoMs: 5 })
   const comNuvem = (nuvem: Partial<EstadoNoAr>): PonteNoAr => ({ ...f, async estado(p) { return { ...(await f.estado(p)), fase: 'rodando', ...nuvem } } })
-  const { unmount } = montar(comNuvem({ nuvem: true }))
+  const antes = montar(comNuvem({ nuvem: true }))
+  expect(await screen.findByText('Ainda não feche o Atlas. A nuvem do seu GitHub está ligando (até 5 minutos). Se ela não começar, este computador publica sozinho.')).toBeInTheDocument()
+  expect(screen.queryByText(/Pode fechar o Atlas/)).toBeNull()
+  antes.unmount()
+  const { unmount } = montar(comNuvem({ nuvem: true, nuvemComecou: true }))
   expect(await screen.findByText('COLOCANDO NO AR · NA NUVEM DO SEU GITHUB')).toBeInTheDocument()
   expect(screen.getByText('Pode fechar o Atlas e até desligar o computador. A nuvem do seu GitHub termina sozinha e o aviso chega no celular.')).toBeInTheDocument()
   unmount()

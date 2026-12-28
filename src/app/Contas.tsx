@@ -105,12 +105,13 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
   const comNav = !!navegador
   const [ligadas, setLigadas] = useState<Partial<Record<IdConta, boolean>>>({})
   const [urlSite, setUrlSite] = useState('')
+  const [siteVazio, setSiteVazio] = useState(false)
   const raiz = useRef<HTMLDivElement>(null)
   const [noResend, setNoResend] = useState(false)
   const [resendNoSite, setResendNoSite] = useState(false)
   const [ligEstado, setLigEstado] = useState<'pendente' | 'esperando' | 'erro'>('pendente')
   const areaResend = useRef<HTMLDivElement>(null)
-  useEffect(() => (ligar ? navegador?.aoMudarPagina((p) => { if (!p.conta && !p.guia) setUrlSite(p.url) }) : undefined), [navegador, ligar])
+  useEffect(() => (ligar ? navegador?.aoMudarPagina((p) => { if (!p.conta && !p.guia) { setUrlSite(p.url); setSiteVazio(p.vazia === true) } }) : undefined), [navegador, ligar])
   // Ao abrir: as contas já ligadas contam como prontas, e a tela começa na primeira que falta.
   useEffect(() => {
     if (!ligar) return
@@ -243,6 +244,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                 o resto da altura e o botão sempre embaixo, sem rolar. */}
             <div className="at-claude__col at-contas__col">
               <span className="at-claude__rotulo">{onVoltar ? 'LIGAR AS CONTAS DA OBRA' : 'LIGAR AS CONTAS'}</span>
+              <div data-agente="" />
               {porQue && <p className="at-contas__porque" role="note">{porQue}</p>}
               <ol className={`at-contas__trilha at-contas__trilha--faixa${totalContas === 1 ? ' at-contas__trilha--unica' : ''}`} aria-label="As contas">
                 {LISTA.map((x, i) => (
@@ -278,7 +280,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                       : <CartaoPasso passo={p} n={passo + 1} total={passos.length} />)}
                     {mostrarLigar && <LigarAqui key={c.id} ponte={ligar!} conta={c.id as ContaLigavel | 'fly' | 'asaas' | 'stripe'} nome={nomeDe(c)} usuario={c.id === 'github' ? contaCerta : null} comecar={direto}
                       onde={() => { const r = (raiz.current?.querySelector('.at-nav__area') ?? raiz.current?.querySelector('.at-guia__site, .at-contas__previa'))?.getBoundingClientRect(); return { x: r?.left ?? 0, y: r?.top ?? 0, width: r?.width ?? 1, height: r?.height ?? 1 } }}
-                      urlSite={urlSite} onLigado={() => aoLigar(c.id)} onEstado={setLigEstado} sondagemMs={Math.min(sondagemMs, 3000)} />}
+                      urlSite={urlSite} siteVazio={siteVazio} onLigado={() => aoLigar(c.id)} onEstado={setLigEstado} sondagemMs={Math.min(sondagemMs, 3000)} />}
                     {detectada === c.id && <p className="at-contas__detectada" role="status"><Icone nome="check" tamanho={16} /> O Atlas viu sozinho: a sua conta do {c.nome} está pronta.</p>}
                     {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}
                   </>
@@ -337,7 +339,7 @@ export function Contas({ contas, onContinuar, sondagemMs = 5000, onPedirAjuda, n
                   <div ref={areaResend} className="at-nav__area at-contas__vazio" aria-label="Site do Resend"><span>O site do Resend abre aqui quando você tocar em <b>Criar e ligar o Resend</b>.</span></div>
                 </div></div>
               : navegador && !c.opcional
-                ? <div className={`at-contas__site${alvoSite ? ' at-contas__site--aceso' : ''}`}><NavegadorEmbutido navegador={navegador} conta={c.id} onPronta={prontaNoSite} /></div>
+                ? <div className={`at-contas__site${alvoSite ? ' at-contas__site--aceso' : ''}`}><NavegadorEmbutido navegador={navegador} conta={c.id} jaTem={!!feitas[c.id]} onPronta={prontaNoSite} onFora={ligar && mostrarLigar && ligEstado === 'esperando' && (c.id === 'github' || c.id === 'hosp') ? () => void ligar.siteFora(c.id as 'github' | 'hosp') : undefined} /></div>
                 : c.opcional
                   ? <div className="at-contas__depois" role="note"><span className="at-contas__depois-ic" aria-hidden="true"><Icone nome="moeda" tamanho={40} /></span><b>Cobrar dos clientes fica para quando você quiser vender.</b><span>Nesse dia, o site do Stripe ou do Asaas abre aqui ao lado e o Atlas ensina clique por clique, como fez com as outras contas. O dinheiro cai sempre na sua conta.</span></div>
                   : p && <PreviaSite site={p.site} />}

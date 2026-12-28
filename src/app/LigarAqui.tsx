@@ -15,7 +15,7 @@ import './ligar-contas.css'
  * liga o Supabase… fica menos confuso"). Mesmo caminho da tela "Ligar as contas" (PonteLigarContas): GitHub e Vercel por código,
  * Supabase pela chave. O site usado é o mesmo aberto ao lado.
  */
-export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstado, sondagemMs = 3000, usuario = null, comecar = false }: {
+export function LigarAqui({ ponte, conta, nome, onde, urlSite, siteVazio = false, onLigado, onEstado, sondagemMs = 3000, usuario = null, comecar = false }: {
   ponte: PonteLigarContas
   /** 'fly' (29/11/2026): cartão e chave, no mesmo site ao lado. */
   conta: ContaLigavel | 'fly' | Gateway
@@ -23,6 +23,8 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
   nome: string
   onde: () => Retangulo
   urlSite: string
+  /** O site ao lado abriu em branco. */
+  siteVazio?: boolean
   onLigado: (usuario: string | null) => void
   /** Para a tela saber onde está a ação (o botão aqui ou o site ao lado) e acender a borda certa. */
   onEstado?: (e: 'pendente' | 'esperando' | 'erro') => void
@@ -88,6 +90,16 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
     const t = setTimeout(() => { void ligarRef.current() }, 0) // depois de a área do site existir na tela
     return () => clearTimeout(t)
   }, [comecar])
+
+  const pagina = paginaDoCodigo(conta, urlSite)
+  const abrirCodigo = () => { if (conta === 'github' || conta === 'hosp') void ponte.abrirCodigo?.(conta, onde()).catch(() => {}) }
+
+  // O endereço certo à vista (Luiz, 27/12/2026: "como o Igor saberia que tinha que acessar esse site?"), com o código copiado de novo.
+  const enderecoCodigo = conta === 'hosp' ? 'vercel.com/device' : 'github.com/login/device'
+  const abrirFora = () => {
+    if (codigo) void navigator.clipboard?.writeText(codigo).then(() => setCopiado(true), () => {})
+    void ponte.siteFora(conta).catch(() => {})
+  }
 
   const enviarChave = async () => {
     setAviso(''); setTestando(true)
@@ -241,9 +253,19 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
         </>
       ) : codigo ? (
         <>
-          {paginaDoCodigo(conta, urlSite) === 'codigo' ? (
+          {siteVazio ? (
+            <>
+              <span role="note">O site não apareceu aqui ao lado. Abra no seu navegador, entre com a sua conta e cole o código abaixo.</span>
+              <Botao onClick={abrirFora}>{`Abrir ${enderecoCodigo}`}</Botao>
+            </>
+          ) : ponte.abrirCodigo && (pagina === 'criar' || pagina === 'outra') ? (
+            <>
+              <span role="note">{pagina === 'criar' ? 'O site ao lado abriu a página de criar conta, mas você já tem a sua.' : 'O site ao lado saiu da página do código.'}</span>
+              <Botao onClick={abrirCodigo}>Abrir a página do código</Botao>
+            </>
+          ) : pagina === 'codigo' || pagina === 'criar' || pagina === 'outra' ? (
             <span>{copiado ? <>Já copiamos o código. No site ao lado, toque no <b>campo aceso</b>, cole (<b>{palavras().sistema === 'o Mac' ? '⌘ + V' : 'Ctrl + V'}</b>) e toque em <b>Continue</b>.</> : <>No site ao lado, escreva este código no <b>campo aceso</b> e toque em <b>Continue</b>.</>}</span>
-          ) : paginaDoCodigo(conta, urlSite) === 'github-entrar' ? (
+          ) : pagina === 'github-entrar' ? (
             usuario ? <span role="note">Primeiro, no site ao lado, entre com a conta <b>{usuario}</b> e a senha dela. Esqueceu a senha? Toque em <b>Forgot password?</b> no site. Depois aparece o campo do código abaixo.</span>
             : <span role="note">Primeiro, entre no <b>GitHub</b> no site ao lado, com o seu e-mail e senha do GitHub. Depois o site mostra o campo do código abaixo.</span>
           ) : (
@@ -251,7 +273,7 @@ export function LigarAqui({ ponte, conta, nome, onde, urlSite, onLigado, onEstad
           )}
           <div className="at-ligar__codigo"><span>{codigo}</span>{copiado && <em>✓ COPIADO</em>}</div>
           <span className="at-ligar__espera" role="status"><b>Esperando você confirmar no site… o Atlas percebe sozinho.</b><ValidadeCodigo desde={desde} cadaS={Math.max(1, Math.round(sondagemMs / 1000))} /></span>
-          <PlanoB desde={desde} onAbrir={() => void ponte.siteFora(conta)} />
+          {!siteVazio && <button type="button" className="at-ativ__link" data-codigo-fora onClick={abrirFora}>{`Prefere o seu navegador? Abrir ${enderecoCodigo}`}</button>}
         </>
       ) : <span className="at-ligar__espera" role="status"><Esperando rotulo="Preparando o código" agora="Pedindo o código à conta" costume={[2, 15]} /></span>}
       {aviso && <p className="at-ativ__erro" role="alert">{aviso}</p>}

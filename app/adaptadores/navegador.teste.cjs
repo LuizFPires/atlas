@@ -234,3 +234,37 @@ test('abrirEndereco com observador: recebe o endereço e o texto a cada página 
   await new Promise((r) => setTimeout(r, 0))
   assert.equal(vistos.length, 2, 'outra página aberta: ninguém mais olha')
 })
+
+test('quem já tem a conta abre em entrar, nunca em criar conta (Igor, 27/12/2026)', async () => {
+  const { criarNavegador, SITES_ENTRAR, urlPermitida } = require('./navegador.cjs')
+  for (const s of Object.values(SITES_ENTRAR)) assert.equal(urlPermitida(s), true)
+  const abertos = []; const fora = []
+  const nav = criarNavegador({ criarView: () => ({ on() {}, setBounds() {}, setVisible() {}, loadURL: (u) => abertos.push(u) }), avisar() {}, abrirFora: (u) => fora.push(u), logadoNoGithub: async () => false })
+  const b = { x: 0, y: 0, width: 10, height: 10 }
+  await nav.abrir('github', b, true); await nav.abrir('supabase', b, true); await nav.abrir('github', b)
+  assert.deepEqual(abertos, ['https://github.com/login', 'https://supabase.com/dashboard/sign-in', 'https://github.com/signup'])
+  nav.abrirNoComputador('github', true); nav.abrirNoComputador('github')
+  assert.deepEqual(fora, ['https://github.com/login', 'https://github.com/signup'])
+})
+
+test('página em branco: o Atlas percebe sozinho, avisa, e desavisa se ela aparecer depois', async () => {
+  const relogio = []; const avisos = []; const ev = {}; let texto = ''; let atual = ''
+  const nav = criarNavegador({
+    criarView: () => ({ on: (n, f) => { ev[n] = f }, setBounds() {}, setVisible() {}, loadURL: (u) => { atual = u; ev['did-navigate']({}, u) }, url: () => atual, lerTexto: async () => texto, destruir() {} }),
+    avisar: (d) => avisos.push(d), abrirFora() {}, logadoNoGithub: async () => false, depois: (f) => { relogio.push(f) },
+  })
+  const u = 'https://github.com/login/device'
+  await nav.abrirEndereco(u, { x: 0, y: 0, width: 10, height: 10 })
+  await relogio.shift()()
+  assert.deepEqual(avisos.at(-1), { url: u, pronta: false, vazia: true })
+  texto = 'Device Activation'
+  await relogio.shift()()
+  assert.deepEqual(avisos.at(-1), { url: u, pronta: false, vazia: false })
+  assert.equal(relogio.length, 0, 'apareceu: para de conferir')
+  // A página não carregou (sem rede, recusada): avisa na hora. Troca de página no meio (-3) não é falha.
+  const antes = avisos.length
+  ev['did-fail-load']({}, -3, '', u, true)
+  assert.equal(avisos.length, antes)
+  ev['did-fail-load']({}, -105, '', u, true)
+  assert.equal(avisos.at(-1).vazia, true)
+})

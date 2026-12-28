@@ -187,7 +187,13 @@ async function rodar(d) {
     return r.json()
   }
   const post = (rota) => postCom(rota, {})
-  const vez = await post('/nuvem/maquina/vez/pegar')
+  let vez = await post('/nuvem/maquina/vez/pegar')
+  // Igor, 27/12/2026: o dono pediu "Colocar no ar" e o computador ainda terminava um passo. Espera a vez (até 4 minutos) em vez de
+  // ir embora; depois disso o computador publica (ele desiste da nuvem em 5).
+  for (let esperou = 0; !vez.pega && vez.esperando_publicar === true && esperou < 4 * 60_000; esperou += 20_000) {
+    await d.esperar(20_000)
+    vez = await post('/nuvem/maquina/vez/pegar')
+  }
   if (!vez.pega) { d.log('O computador do dono está com a obra. A nuvem não precisa trabalhar agora.'); return { motivo: 'computador' } }
 
   let fim = { motivo: 'erro' }
