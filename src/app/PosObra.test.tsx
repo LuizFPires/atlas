@@ -797,7 +797,7 @@ test('Construir sem ver as telas: o pedido reaparece na hora em "Com o Atlas", n
   render(<TemaProvider><PosObra obra={obra} posobra={p} licenca={criarLicencaFixture()} arquivos={criarArquivosFixture()} /></TemaProvider>)
   const lado = await screen.findByRole('region', { name: 'Com o Atlas' })
   await userEvent.click(await screen.findByRole('button', { name: new RegExp(it.titulo) }))
-  await userEvent.click(await screen.findByRole('button', { name: 'Construir' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Construir sem esperar o desenho' }))
   // O cartão do desenho dá lugar ao da fila: espera os dois textos juntos (o elemento achado no meio da troca sai da tela).
   await waitFor(() => { expect(within(lado).getByText(/Trocar a cor do botão/)).toBeInTheDocument(); expect(within(lado).getByText(/na fila/i)).toBeInTheDocument() })
 })
@@ -848,4 +848,23 @@ test('desenho pronto: "Construir" e "Ver e aprovar tela por tela" ficam na mesma
   expect(screen.getByText('Você quer o botão verde.').compareDocumentPosition(construir) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   const passos = within(screen.getByRole('list', { name: 'O que o Atlas vai fazer' })).getAllByRole('listitem')
   expect(passos.map((x) => x.textContent)).toEqual(['Trocar a cor', 'Conferir no celular e no computador do cli'])
+})
+
+// Luiz (28/12/2026 15h48): "o botão de construir no computador não dá nenhuma ação imediata. Cliquei umas 2 vezes."
+test('Construir responde no mesmo instante: o botão muda e trava enquanto o pedido vai para a obra', async () => {
+  const p = criarPosObraFixture()
+  const it = await p.adicionarPedido!('obra', { tipo: 'mudar', texto: 'Trocar a cor do botão', prints: [] })
+  const lista = p.listaPedidos!; const ver = p.verPedido!
+  p.listaPedidos = async (x) => (await lista(x)).map((i) => ({ ...i, estado: 'desenhando' as const }))
+  p.verPedido = async (x, id) => ({ ...(await ver(x, id)), estado: 'desenhando' as const, previa: null })
+  let soltar = () => {}
+  let vezes = 0
+  p.construirSemVer = () => { vezes++; return new Promise((r) => { soltar = () => r({ construindo: true }) }) }
+  render(<TemaProvider><PosObra obra={obra} posobra={p} licenca={criarLicencaFixture()} arquivos={criarArquivosFixture()} /></TemaProvider>)
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(it.titulo) }))
+  await userEvent.dblClick(await screen.findByRole('button', { name: /^Construir/ }))
+  expect(screen.getByRole('button', { name: 'Mandando para a obra…' })).toBeDisabled()
+  expect(vezes).toBe(1)
+  soltar()
+  expect(await screen.findByText(/Combinado: o Atlas vai construir/)).toBeInTheDocument()
 })

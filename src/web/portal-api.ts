@@ -125,6 +125,8 @@ export function configPortal(): ConfigPortal | null {
 export const CHAVE_SESSAO = 'atlas.portal.sessao'
 const MSG_OFF = 'O portal ainda não está aberto por aqui. Volte daqui a pouco.'
 const MSG_REDE = 'Sem conexão com o servidor. Veja a sua internet e tente de novo.'
+const MSG_PEDIDO_NAO_FOI = 'A internet do celular caiu e o pedido não foi. Quando ela voltar, toque de novo.'
+const ESPERAS_REDE_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000]
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function lerSessao(): string {
@@ -159,9 +161,10 @@ function gravarSaida(motivo: string | null) {
   try { if (motivo) localStorage.setItem(CHAVE_SAIDA, JSON.stringify({ quando: new Date().toISOString(), motivo: motivo.slice(0, 120) })); else localStorage.removeItem(CHAVE_SAIDA) } catch { /* sem armazenamento */ }
 }
 
-export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typeof fetch = fetch, opcoes: { lembrar?: boolean; agora?: () => number } = {}): PortalApi {
+export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typeof fetch = fetch, opcoes: { lembrar?: boolean; agora?: () => number; esperar?: (ms: number) => Promise<void> } = {}): PortalApi {
   const lembrar = opcoes.lembrar === true
   const agora = opcoes.agora ?? (() => Date.now())
+  const esperar = opcoes.esperar ?? ((ms: number) => new Promise<void>((r) => { setTimeout(r, ms) }))
   let longa = lembrar ? lerLonga() : null
   let token = longa ? longa.acesso : lerSessao()
   const guardar = (acesso: string, renovar?: unknown, expiraEm?: unknown) => {
@@ -195,12 +198,12 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     return { r, d: (await r.json().catch(() => ({}))) as Record<string, unknown> }
   }
   /** POST autenticado. 401 = sessão vencida: derruba a sessão local para a tela voltar ao login. */
-  const servidor = async <T extends object>(rota: string, corpo: object = {}): Promise<Resp<T>> => {
+  const servidor = async <T extends object>(rota: string, corpo: object = {}, limiteMs = 0): Promise<Resp<T>> => {
     if (!cfg || (!token && !longa)) return { ok: false, mensagem: MSG_OFF }
     if (longa && agora() > longa.venceEm - MARGEM_MS) await renovar()
     if (!token) return { ok: false, mensagem: 'Entre de novo na sua conta.' }
     try {
-      const chamar = () => f(`${cfg.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(corpo) })
+      const chamar = () => f(`${cfg.api}${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(corpo), ...(limiteMs ? { signal: AbortSignal.timeout(limiteMs) } : {}) })
       let r = await chamar()
       if (r.status === 401 && longa && await renovar()) r = await chamar() // acesso vencido: renova uma vez e tenta de novo
       const c = (await r.json().catch(() => ({}))) as Record<string, unknown> & { mensagem?: string }
@@ -208,6 +211,18 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
       if (!r.ok) return { ok: false, mensagem: c.mensagem ?? semMensagem(r.status) }
       return { ok: true, ...(c as T) }
     } catch { return { ok: false, mensagem: MSG_REDE } }
+  }
+  /** Luiz (28/12/2026 15h46): a internet do celular oscilou bem no toque em "Construir" e o pedido se perdeu. Sem resposta da rede, tenta de
+   *  novo sozinho por cerca de 1 minuto, com a mesma chave: se o pedido já tinha chegado, o servidor não cria outro. */
+  const mandarPedido = async (tipo: string, obra_id: string | null, dados: object): Promise<Resp<{ id: string; obra_id: string }>> => {
+    const chave = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+    const corpo = { tipo, ...(obra_id ? { obra_id } : {}), dados, chave }
+    for (const ms of [...ESPERAS_REDE_MS, 0]) {
+      const r = await servidor<{ id: string; obra_id: string }>('/portal/celular/pedido', corpo, 20_000)
+      if (r.ok || r.mensagem !== MSG_REDE) return r
+      if (ms) await esperar(ms)
+    }
+    return { ok: false, mensagem: MSG_PEDIDO_NAO_FOI }
   }
   return {
     logado: () => token !== '' || longa !== null,
@@ -278,7 +293,7 @@ export function criarPortalApi(cfg: ConfigPortal | null = configPortal(), f: typ
     sair() { if (lembrar) gravarSaida(null); guardar('') },
     ultimaSaida: () => (lembrar ? lerSaida() : null),
     celular: (assistindo) => servidor<Record<string, unknown>>('/portal/celular', assistindo ? { assistindo } : {}),
-    pedirCelular: (tipo, obra_id, dados) => servidor<{ id: string; obra_id: string }>('/portal/celular/pedido', { tipo, ...(obra_id ? { obra_id } : {}), dados }),
+    pedirCelular: mandarPedido,
     nuvemCelular: (acao) => servidor<{ ok: true }>('/portal/celular/nuvem', acao),
     fotoCelular: (imagem) => servidor<{ id: string }>('/portal/celular/referencia', { imagem }),
     arquivoCelular: (arquivo) => servidor<{ id: string }>('/portal/celular/referencia', { arquivo }),

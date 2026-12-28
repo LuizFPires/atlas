@@ -956,6 +956,25 @@ describe('tudo pelo celular', () => {
     expect(await screen.findByText('Indo para a obra')).toBeInTheDocument()
   })
 
+  // Luiz (28/12/2026 15h46): tocou em "Construir" com o Atlas ainda desenhando, a internet do celular oscilou e só apareceu um erro.
+  test('ainda desenhando: o botão diz que pula o desenho; com a internet oscilando, a tela avisa que o pedido vai sozinho', async () => {
+    const item = { id: 'l-000000000b', titulo: 'Conversa do FIO', texto: 'x', estado: 'desenhando' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0 }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista: [item], semVer: true } }) } })
+    const original = api.pedir
+    api.pedir = async (...a) => { await new Promise((r) => setTimeout(r, 4_600)); return original(...a) }
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Conversa do FIO/ }))
+    expect(screen.getByText(/O Atlas pula o desenho e já constrói/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Construir sem esperar o desenho' }))
+    expect(screen.getByRole('button', { name: 'Mandando para a obra…' })).toBeDisabled() // responde na hora
+    expect(await screen.findByText(/Seu pedido está guardado aqui e vai sozinho/, {}, { timeout: 4_500 })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/Seu pedido está guardado aqui e vai sozinho/)).toBeNull(), { timeout: 3_000 })
+    expect(api.pedidos.at(-1)).toMatchObject({ dados: { etapa: 'lista_construir' } })
+  }, 15_000)
+
   test('pedido só por dentro: sem telas para ver, aprova direto pelo celular', async () => {
     const item = { id: 'l-000000000c', titulo: 'FIO volta a entender', texto: 'x', estado: 'pronto' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0, semTela: true }
       const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista: [item], semVer: true } }) } })

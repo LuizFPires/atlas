@@ -1100,9 +1100,10 @@ interface PropsApp { api: ApiCelular; intervalo?: number; faceId?: FaceId; recar
 /** O app do dono, com o agente de sucesso olhando por cima de qualquer tela (Luiz, 27/12/2026). */
 export function AppCelular(props: PropsApp) {
   const [t, setT] = useState<TelaDoCelular | null>(null)
-  return <><TelasDoApp {...props} aoMudar={setT} />{t && <AgenteCelular t={t} api={props.api} />}</>
+  const [demora, setDemora] = useState(false)
+  return <>{demora && <p className="cel-rede" role="status">A internet do celular oscilou. Seu pedido está guardado aqui e vai sozinho assim que ela voltar.</p>}<TelasDoApp {...props} aoMudar={setT} aoDemorar={setDemora} />{t && <AgenteCelular t={t} api={props.api} />}</>
 }
-function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RECARREGAR, perfis, aoMudar }: PropsApp & { aoMudar: (t: TelaDoCelular | null) => void }) {
+function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RECARREGAR, perfis, aoMudar, aoDemorar }: PropsApp & { aoMudar: (t: TelaDoCelular | null) => void; /** Um pedido está demorando a sair (internet do celular). */ aoDemorar?: (d: boolean) => void }) {
   // Luiz (09/12/2026, 22h27): o iPhone volta o app de onde parou, sem recarregar, e ele ficava na versão velha.
   // Voltando depois de 30 min fora, recarrega (a página nunca é guardada pelo service worker: vem a versão publicada).
   useEffect(() => {
@@ -1191,7 +1192,10 @@ function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RE
   }, [logado, comoCliente, api, atualizar, intervalo])
 
   const pedir = async (tipo: Parameters<ApiCelular['pedir']>[0], id: string | null, dados: object = {}) => {
-    const r = await api.pedir(tipo, id, dados)
+    // Passou de 4 segundos: o Atlas está tentando de novo sozinho, e a pessoa precisa saber.
+    const aviso = setTimeout(() => aoDemorar?.(true), 4_000)
+    let r: Awaited<ReturnType<ApiCelular['pedir']>>
+    try { r = await api.pedir(tipo, id, dados) } finally { clearTimeout(aviso); aoDemorar?.(false) }
     await atualizar()
     return r
   }
