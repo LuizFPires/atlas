@@ -95,7 +95,7 @@ function montarPedidoPosObra(p) {
 const CONTAS_NOVAS = ['fly']
 const contasNovasDe = (v) => [...new Set((Array.isArray(v) ? v : []).filter((x) => CONTAS_NOVAS.includes(x)))]
 // Tarefa FIXA do robô no milestone (o texto do cliente nunca entra no PLAN): onde mora e o tamanho que cabe no grátis do Fly.io.
-const TAREFA_ROBO = '- [ ] Robô: a parte que trabalha sozinha (horário, fila, lembrete) fica na pasta robo/, com Dockerfile e fly.toml (app = "<nome-da-obra>-robo", primary_region = "gru", 1 máquina shared-cpu-1x de 256 MB); o Atlas põe no ar pelo "Colocar no ar", no Fly.io do cliente'
+const TAREFA_ROBO = '- [ ] Robô: a parte que trabalha sozinha (horário, fila, lembrete) fica na pasta robo/, com Dockerfile e fly.toml (app = "<nome-da-obra>-robo", primary_region = "gru", 1 máquina shared-cpu-1x de 256 MB); se ele chama uma função do servidor, a senha entre os dois se chama ROTINA_TOKEN (o Atlas cria e grava nos dois lados); o Atlas põe no ar pelo "Colocar no ar", no Fly.io do cliente'
 
 // Avisos no celular (29/11/2026): grátis, sem conta nova; a linha segue o contrato da skill (o painel Avisos do Atlas lê as tabelas).
 const TAREFA_AVISOS = '- [ ] Avisos: seguir à risca o contrato da skill notificacoes (tabelas avisos_*, "Quero receber" depois da ação, "Não quero mais receber" nos ajustes, função avisos-enviar com horário calmo); o Atlas liga as chaves e o relógio no "Colocar no ar"'
