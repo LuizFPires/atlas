@@ -847,8 +847,8 @@ handle('atlas:posobra:implementarAprovados', async (pasta) => { await garantirOb
 // Pedido que ficou na fila (Atlas reaberto, Claude sem cota): o Atlas volta a desenhar ao abrir e a cada 5 minutos.
 const desenharListas = async () => { try { for (const o of await obras.listar()) { const pasta = String(o.pasta || o); if ((await posobra.listaPedidos(pasta).catch(() => [])).some((x) => x.estado === 'fila')) { await garantirObra(pasta).catch(() => {}); posobra.desenharLista(pasta).catch(() => {}) } } } catch { /* sem obras */ } }
 app.whenReady().then(() => { setTimeout(desenharListas, 20_000); setInterval(desenharListas, 5 * 60_000).unref?.() })
-// Ao abrir: obra que ficou no meio de um "Publicar agora" (o Atlas fechou) volta ao ponto de antes.
-app.whenReady().then(async () => { try { for (const o of await obras.listar()) await posobra.recuperar(o.pasta || o).catch(() => {}) } catch { /* sem obras */ } })
+// Ao abrir: obra que ficou no meio de um "Publicar agora" (o Atlas fechou) volta ao ponto de antes, e a publicação cortada continua.
+app.whenReady().then(async () => { try { for (const o of await obras.listar()) { const p = String(o.pasta || o); await posobra.recuperar(p).catch(() => {}); await noAr.retomar(p).catch(() => {}) } } catch { /* sem obras */ } })
 // FIO do Luiz (09/12/2026): obra que já está no ar não fica esperando "entrega em produção travada" (fechada também ao abrir).
 app.whenReady().then(async () => { try { for (const o of await obras.listar()) { const p = String(o.pasta || o); try { if (noAr.estado(p).fase === 'noar') await ocorrencias.fecharDaPublicacao(p) } catch { /* obra sem livro */ } } } catch { /* sem obras */ } })
 app.whenReady().then(async () => { try { await testarIdeia.retomarTodos((await obras.listar()).map((o) => o.pasta || o)) } catch { /* sem obras */ } })
@@ -871,6 +871,9 @@ const agenteSucesso = require('./adaptadores/agente-sucesso.cjs').criarAgenteSuc
   contas: () => contasCli.situacao(), noAr: (pasta) => noAr.estado(pasta), diario,
 })
 handle('atlas:sucesso:investigar', (pedido) => agenteSucesso.investigar(pedido))
+handle('atlas:sucesso:resumo', () => agenteSucesso.resumo())
+handle('atlas:sucesso:nivel', (n) => agenteSucesso.mudarNivel(String(n)))
+handle('atlas:sucesso:longe', async (titulo, texto) => { await avisoCelular.avisar(String(titulo || '').slice(0, 60), String(texto || '').slice(0, 180)) })
 handle('atlas:ajuda:pagina', (id) => ajuda.abrirPagina(String(id)))
 handle('atlas:ajuda:print', (pasta) => ajuda.tirarPrint(pasta ? String(pasta) : undefined))
 handle('atlas:ajuda:anexar', (pasta) => ajuda.anexarImagem(pasta ? String(pasta) : undefined))
@@ -1189,7 +1192,15 @@ handle('atlas:atualizacao:pronta', () => (atualizaAqui ? (atualizador.pronta()?.
 handle('atlas:atualizacao:situacao', () => (atualizaAqui ? atualizador.ultima() : null))
 handle('atlas:atualizacao:andamento', () => (atualizaAqui ? atualizador.andamento() : null))
 handle('atlas:atualizacao:procurar', async () => { if (!atualizaAqui) return { estado: 'atual', versaoAtual: app.getVersion() }; const r = await atualizador.verificarEBaixar(); return atualizador.ultima() ?? { ...r, versaoAtual: app.getVersion() } })
-handle('atlas:atualizacao:instalar', () => atualizaAqui && atualizador.instalarAgora(() => setTimeout(() => app.quit(), 300)))
+// Luiz (27/12/2026 21h27): atualizar no meio cortou uma publicação. Publicando, espera e atualiza sozinho quando terminar.
+let atualizarDepois = null
+const instalarVersao = () => atualizador.instalarAgora(() => setTimeout(() => app.quit(), 300))
+handle('atlas:atualizacao:instalar', () => {
+  if (!atualizaAqui) return false
+  if (!noAr.publicando()) return instalarVersao()
+  atualizarDepois ??= setInterval(() => { if (!noAr.publicando()) { clearInterval(atualizarDepois); atualizarDepois = null; instalarVersao() } }, 10_000)
+  throw new Error('publicando-agora')
+})
 
 app.on('before-quit', () => { contasCli.encerrar(); construcao.encerrar(); painel.encerrar(); kit.descartarTudo() })
 // M96: fechar o Atlas ou o computador indo dormir: guarda o estado das obras no GitHub, para a nuvem continuar do ponto certo.

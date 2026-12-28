@@ -1037,6 +1037,15 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.posobra.executados).toHaveLength(0)
   })
 
+  test('olhar (agente de sucesso no celular): investiga sem segurar os outros pedidos e responde pelo notebook', async () => {
+    const t = await completo()
+    const investigar = vi.fn(async () => ({ titulo: 'O GitHub saiu', texto: 'Nada se perdeu.', passos: [], acao: 'cel-contas' as const }))
+    const fila = [[ped(1, 'olhar', { sinal: 'parado', tela: 'contas', texto: 'Ligue o GitHub', detalhe: '' }, '_notebook')]]
+    const ex = criarExecutorRemoto({ ...t.pontes, sucesso: { investigar } }, { ...t.canal, sinal: async () => fila.shift() ?? [] }, t.memoria)
+    await ex.batida(); await ex.ocioso()
+    await vi.waitFor(() => expect(t.notebooks.at(-1)).toMatchObject({ olha: true, percebeu: { aviso: { acao: 'cel-contas' } } }))
+    expect(investigar).toHaveBeenCalledWith(expect.objectContaining({ sinal: 'parado', tela: 'celular:contas' }))
+  })
   test('construir pelo celular ajusta a tampa quando a pessoa pede; "Tentar de novo" religa a linha', async () => {
     const t = await completo()
     t.memoria.gravar({ c1: { pasta: t.pasta, nome: 'Barbearia' } })

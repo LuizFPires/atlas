@@ -43,7 +43,7 @@ type Props = { ponte?: PonteAtualizacao; intervaloMs?: number }
  */
 export function NovaVersao({ ponte, intervaloMs = 10_000 }: Props) {
   const [versao, setVersao] = useState<string | null>(null)
-  const [estado, setEstado] = useState<'parado' | 'instalando' | 'falhou'>('parado')
+  const [estado, setEstado] = useState<'parado' | 'instalando' | 'falhou' | 'publicando'>('parado')
   const [situacao, setSituacao] = useState<SituacaoAtualizacao | null>(null)
   const [procurando, setProcurando] = useState(false)
   const [respondeu, setRespondeu] = useState<string | null>(null)
@@ -126,7 +126,7 @@ export function NovaVersao({ ponte, intervaloMs = 10_000 }: Props) {
   const atualizar = async () => {
     setEstado('instalando')
     let ok: boolean
-    try { ok = await ponte.instalar() } catch { ok = false }
+    try { ok = await ponte.instalar() } catch (e) { if (e instanceof Error && e.message === 'publicando-agora') { setEstado('publicando'); return } ok = false }
     if (!ok) setEstado('falhou')
   }
 
@@ -136,17 +136,19 @@ export function NovaVersao({ ponte, intervaloMs = 10_000 }: Props) {
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></svg>
       </span>
       <span className="at-novaversao__texto">
-        <strong>{estado === 'instalando' ? 'Atualizando o Atlas…' : 'Nova versão do Atlas pronta'}</strong>
+        <strong>{estado === 'instalando' ? 'Atualizando o Atlas…' : estado === 'publicando' ? 'O Atlas atualiza quando terminar de publicar' : 'Nova versão do Atlas pronta'}</strong>
         {estado === 'instalando' && <Barra />}
         <span>
           {estado === 'falhou'
             ? 'Não deu para atualizar agora. Ela instala sozinha quando você fechar o Atlas.'
+            : estado === 'publicando'
+              ? 'Ele está publicando um sistema agora e não pode fechar no meio. Você não precisa fazer nada.'
             : estado === 'instalando'
               ? `O Atlas fecha e volta sozinho em uns ${SEGUNDOS_INSTALACAO} segundos, já na versão ${versao}. Suas obras continuam onde estavam.`
               : `Versão ${versao}. Leva uns ${SEGUNDOS_INSTALACAO} segundos: o Atlas fecha e abre de novo já atualizado.`}
         </span>
       </span>
-      <button type="button" className="at-novaversao__botao" onClick={() => { void atualizar() }} disabled={estado === 'instalando'}>
+      <button type="button" className="at-novaversao__botao" onClick={() => { void atualizar() }} disabled={estado === 'instalando' || estado === 'publicando'}>
         {estado === 'instalando' ? 'Atualizando…' : 'Atualizar agora'}
       </button>
     </div>

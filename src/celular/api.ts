@@ -7,6 +7,7 @@ import { criarPrototipoFixture, montarNavegavel } from '../app/ponte-prototipo'
 import { ESTILOS_EXEMPLO } from '../app/ponte-estilo'
 import { criarTestarFixture, type PonteTestar } from '../app/ponte-testar'
 import type { EstadoRevisao } from '../app/ponte-revisao'
+import { lerPercebeu } from '../app/sucesso/ponte-sucesso'
 import { ID_NOTEBOOK, type JeitosDaObra, type MomentoCelular, type NotebookCelular, type TipoPedido, type VisorTelas } from '../app/celular-remoto'
 import { lerChavePublica } from '../app/cifra-celular'
 import type { ResultadoChave, ServicoFora } from '../app/ponte-posobra'
@@ -565,6 +566,8 @@ export function lerNotebook(x: unknown): NotebookCelular | null {
     ...(o.noarPergunta === true ? { noarPergunta: true as const } : {}),
     ...(o.supabase && typeof o.supabase === 'object' && typeof (o.supabase as { url?: unknown }).url === 'string' && /^https:\/\/supabase\.com\/dashboard\/cli\/login\?[A-Za-z0-9_=&%.-]{20,600}$/.test((o.supabase as { url: string }).url) ? { supabase: { url: (o.supabase as { url: string }).url } } : {}),
     tampa: typeof o.tampa === 'boolean' ? o.tampa : null,
+    ...(o.olha === true ? { olha: true as const } : {}),
+    ...(lerPercebeu(o.percebeu) ? { percebeu: lerPercebeu(o.percebeu)! } : {}),
     ...(o.tampaPeloCelular === true ? { tampaPeloCelular: true } : {}),
     versao: typeof o.versao === 'string' && /^\d+\.\d+\.\d+$/.test(o.versao) ? o.versao : null,
     versaoNova: typeof o.versaoNova === 'string' && /^\d+\.\d+\.\d+$/.test(o.versaoNova) ? o.versaoNova : null,

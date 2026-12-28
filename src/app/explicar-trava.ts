@@ -168,6 +168,8 @@ const EXPLICACOES: Record<string, Explicacao> = {
   'ajuste-vazio': { houve: 'Faltou dizer o que você quer mudar.', fazer: 'Fale, escreva ou mande um print com a mudança e toque em Criar de novo.' },
   'nuvem-desligada': { houve: 'A nuvem do seu GitHub não está ligada nesta obra.', fazer: 'O Atlas segue pelo computador. Para usar a nuvem, ligue em Conta.' },
   'nuvem-parou': { houve: 'A nuvem do seu GitHub parou antes de colocar no ar.', fazer: 'Toque em Tentar de novo: desta vez o Atlas publica pelo computador.' },
+  'publicando-agora': { houve: 'O Atlas está publicando um sistema agora e não pode fechar no meio.', fazer: 'Não precisa fazer nada: ele se atualiza sozinho assim que a publicação terminar.' },
+  'atlas-fechou': { houve: 'O Atlas fechou no meio da publicação, e ela parou.', fazer: 'Toque em Tentar de novo: ele publica desde o começo. Nada se perdeu.' },
   'nuvem-nao-comecou': { houve: 'A nuvem do seu GitHub não começou a colocar no ar em 15 minutos.', fazer: 'Toque em Tentar de novo: desta vez o Atlas publica pelo computador.' },
   'perguntas-invalidas': { houve: 'O Claude não conseguiu montar as perguntas das regras desta vez.', fazer: 'Pode seguir sem elas: quando a construção precisar saber uma regra, ela pergunta. Ou toque em “Tentar de novo”.' },
   'so-no-teste-gratis': { houve: 'Esta parte é só do teste grátis do Atlas.', fazer: 'Siga pelo caminho de sempre: ligue as contas e comece a obra.' },

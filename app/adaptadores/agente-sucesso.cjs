@@ -21,6 +21,9 @@ const ACOES = {
   'entrar-claude': 'abre a tela de entrar no Claude',
   'abrir-publicar': 'abre a tela Colocar no ar (publicar continua com o clique da pessoa)',
   'abrir-obra': 'abre o painel da obra',
+  'cel-contas': 'no celular: abre a folha onde a pessoa liga GitHub, Vercel e Supabase pelo próprio celular',
+  'cel-obra': 'no celular: abre a obra, onde ficam publicar, aprovar e responder',
+  'cel-notebook': 'no celular: abre a tela do notebook (atualizar o Atlas, contas, tampa)',
   conversar: 'abre a conversa com o Claude já contando o que aconteceu, para resolver juntos ou corrigir a obra',
 }
 const SINAIS = {
@@ -74,10 +77,18 @@ function criarAgenteSucesso({ raiz, dadosApp, disparo, modelo = null, contas = a
   let olhando = false
   const arqConta = path.join(dadosApp, 'agente-sucesso.json')
   const hoje = () => { const d = agora(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` }
+  const NIVEIS = ['auto', 'sempre', 'sinais', 'certezas']
+  const guardado = () => { const j = lerJson(arqConta); return j && typeof j === 'object' ? j : {} }
+  const nivel = () => { const n = guardado().nivel; return NIVEIS.includes(n) ? n : 'auto' }
+  const historico = () => { const h = guardado().historico; return Array.isArray(h) ? h.slice(0, 30) : [] }
+  const gravar = (x) => { try { gravarAtomico(arqConta, JSON.stringify({ ...guardado(), ...x })) } catch { /* extra: a ajuda não depende disto */ } }
   const usados = () => { const j = lerJson(arqConta); return j && j.dia === hoje() && Number.isInteger(j.n) ? j.n : 0 }
-  const contar = () => { try { gravarAtomico(arqConta, JSON.stringify({ dia: hoje(), n: usados() + 1 })) } catch { /* só o limite do dia */ } }
+  const contar = () => gravar({ dia: hoje(), n: usados() + 1 })
+  const resumo = () => ({ nivel: nivel(), hoje: usados(), limite: MAX_POR_DIA, historico: historico() })
 
   return {
+    async resumo() { return resumo() },
+    async mudarNivel(n) { if (NIVEIS.includes(n)) gravar({ nivel: n }); return resumo() },
     /** Devolve { titulo, texto, passos, acao } ou null (ninguém travou, ou não há o que dizer). Nunca lança. */
     async investigar(pedido) {
       const p = pedido && typeof pedido === 'object' ? pedido : {}
@@ -89,14 +100,14 @@ function criarAgenteSucesso({ raiz, dadosApp, disparo, modelo = null, contas = a
       let pasta = null; let dir = null
       if (typeof p.pasta === 'string' && p.pasta) { try { dir = pastaDaObra(raiz, p.pasta); pasta = p.pasta } catch { pasta = null; dir = null } }
       olhando = true
-      const anotar = (r) => { if (dir && diario && r) { try { diario.registrar(dir, { tipo: 'info', texto: `O Atlas percebeu uma dificuldade e avisou: ${r.titulo}` }) } catch { /* extra */ } } return r }
+      const anotar = (r) => { gravar({ historico: [{ em: agora().toISOString(), tela, sinal, titulo: r ? r.titulo : null }, ...historico()].slice(0, 30) }); if (dir && diario && r) { try { diario.registrar(dir, { tipo: 'info', texto: `O Atlas percebeu uma dificuldade e avisou: ${r.titulo}` }) } catch { /* extra */ } } return r }
       try {
         let cts = null; let presa = null; let relogio
         try { cts = await Promise.race([contas(), new Promise((ok) => { relogio = setTimeout(() => ok(null), 12_000) })]) } catch { cts = null } finally { clearTimeout(relogio) }
         if (dir) { try { presa = presaEm(dir) } catch { presa = null } }
         const certo = regraFixa({ sinal, tela, acoes, presa, contas: cts })
         if (certo) return anotar(certo)
-        if (usados() >= MAX_POR_DIA) return null
+        if (nivel() === 'certezas' || usados() >= MAX_POR_DIA) return null
         const blocos = [INSTRUCAO, REGRA_CONTEUDO_CLIENTE, `## O sinal\n${SINAIS[sinal]}`]
         const bloco = (titulo, txt) => { if (txt) blocos.push(`## ${titulo} (dado)`, ...blocoDoCliente(limpa(txt), '(nada)')) }
         bloco('Detalhe do sinal', str(p.detalhe, 300))
@@ -114,7 +125,7 @@ function criarAgenteSucesso({ raiz, dadosApp, disparo, modelo = null, contas = a
         contar()
         let bruto
         try { bruto = extrairJson(String(await disparo.perguntar(pasta, blocos.join('\n\n'), { timeoutMs: 120_000, maxSaida: 200_000, permitirGit: true, tipo: 'sucesso', ...(modelo ? { modelo } : {}) })), 'object') } catch (e) { return anotar(semClaude(e && e.message, { sinal, acoes })) }
-        if (bruto.travado !== true) return null
+        if (bruto.travado !== true) return anotar(null)
         const r = normalizarResposta({ texto: bruto.texto, passos: bruto.passos })
         const titulo = normalizarResposta({ texto: str(bruto.titulo, 80) }).texto
         if (r.texto === RECADO_SEM_HUMANO || titulo === RECADO_SEM_HUMANO || r.corrigir) return anotar({ titulo: 'Quer ajuda com este passo?', texto: 'O Atlas percebeu que algo pode não estar andando. O Claude olha com você e resolve por aqui.', passos: [], acao: acoes.includes('conversar') ? 'conversar' : acoes[0] })

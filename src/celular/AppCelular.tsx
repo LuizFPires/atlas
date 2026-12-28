@@ -2,6 +2,7 @@
 // O celular é o controle remoto do notebook do cliente: daqui saem os pedidos (ideia, visual, ajustes, nome, construir, pausar)
 // e aqui chegam o estado do notebook, o progresso, as telas e o status das obras. Quem desenha e constrói é sempre o Claude
 // do cliente, no notebook dele. As telas recebidas são NÃO confiáveis: só aparecem num iframe com sandbox vazio.
+import { AgenteCelular, type TelaDoCelular } from './AgenteCelular'
 import { SucessoCelular } from './SucessoCelular'
 import type { Faltou } from '../app/ponte-ideia'
 import { linhaDecisao, nomeDoAssunto, recomendadaDe, respondida, respostaDe, type Resposta } from '../app/decisoes'
@@ -1095,7 +1096,13 @@ const CHAVE_IDIOMA = 'atlas_celular_idioma'
 
 const RECARREGAR = () => window.location.reload()
 
-export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarregar = RECARREGAR, perfis }: { api: ApiCelular; intervalo?: number; faceId?: FaceId; recarregar?: () => void; perfis?: PontePerfis }) {
+interface PropsApp { api: ApiCelular; intervalo?: number; faceId?: FaceId; recarregar?: () => void; perfis?: PontePerfis }
+/** O app do dono, com o agente de sucesso olhando por cima de qualquer tela (Luiz, 27/12/2026). */
+export function AppCelular(props: PropsApp) {
+  const [t, setT] = useState<TelaDoCelular | null>(null)
+  return <><TelasDoApp {...props} aoMudar={setT} />{t && <AgenteCelular t={t} api={props.api} />}</>
+}
+function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RECARREGAR, perfis, aoMudar }: PropsApp & { aoMudar: (t: TelaDoCelular | null) => void }) {
   // Luiz (09/12/2026, 22h27): o iPhone volta o app de onde parou, sem recarregar, e ele ficava na versão velha.
   // Voltando depois de 30 min fora, recarrega (a página nunca é guardada pelo service worker: vem a versão publicada).
   useEffect(() => {
@@ -1283,6 +1290,17 @@ export function AppCelular({ api, intervalo = 4000, faceId = semFaceId, recarreg
       </div>
     </div>
   ) : null
+  // Agente de sucesso: que tela é esta e o que dá para fazer daqui. Na conversa com o Claude, ele não interrompe.
+  useEffect(() => {
+    if (!logado || !comoCliente) { aoMudar(null); return }
+    aoMudar({
+      tela: contasAbertas ? 'contas' : tela === 'faceid-ligar' ? 'entrar' : tela, papel: contasAbertas || tela === 'notebook' ? 'passo' : 'livre', obraId, estado, pausado: folha === 'ajuda',
+      abrirContas: () => { setFolha(null); setTela('obras'); setObraId(null); setContasAbertas(true) },
+      abrirObra: (id) => { setFolha(null); setContasAbertas(false); setObraId(id); setTela(estado?.projetos.some((p) => p.obra_id === id && p.fase !== 'construindo') ? 'projeto' : 'obra') },
+      abrirNotebook: () => { setFolha(null); setContasAbertas(false); setTela('notebook') },
+      conversar: (obra, mensagem) => { const id = obra ?? obraClaude; if (id) { setClaudeObra(id); void api.pedir('ajuda', id, { mensagem }).then(atualizar, () => {}) } setFolha('ajuda') },
+    })
+  }, [aoMudar, api, atualizar, comoCliente, contasAbertas, estado, folha, logado, obraClaude, obraId, tela])
   const menu = <>{barraMenu}{folhaMenu}</>
   function sairDoApp() { api.sair(); faceId.desligar(); setQuais(null); setPerfil(null); setTela('entrar') }
   let chipCliente: ReactNode = null
