@@ -6,7 +6,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { criarNoAr, PASSOS, ondeRobo, appDoRobo } = require('./no-ar.cjs')
+const { criarNoAr, PASSOS, ondeRobo, appDoRobo, senhasInternas, roboDePe } = require('./no-ar.cjs')
 
 function obra({ robo = 'robo/fly.toml', toml = 'app = "agenda-ze-robo"\nprimary_region = "gru"\n', supabase = true } = {}) {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'noar-robo-'))
@@ -79,7 +79,7 @@ test('com robô e o Fly.io ligado: cria o app, grava o banco pela entrada (nunca
   assert.equal(e.fase, 'noar', JSON.stringify(e.erro))
   assert.equal(e.passos.find((p) => p.id === 'robo').estado, 'feito')
   const cmds = chamadas.fly.map((c) => c.args.slice(0, 2).join(' '))
-  assert.deepEqual(cmds, ['apps create', 'secrets import', 'deploy --remote-only'])
+  assert.deepEqual(cmds, ['apps create', 'secrets import', 'deploy --remote-only', 'machine list', 'machine list', 'machine list'])
   assert.deepEqual(chamadas.fly[0].args, ['apps', 'create', 'agenda-ze-robo', '--org', 'personal'])
   assert.ok(chamadas.fly.every((c) => c.cwd === path.join(cwd, 'robo')))
   const seg = chamadas.fly[1]
@@ -147,4 +147,78 @@ test('reabrir o app com a obra no ar: o robô aparece feito só se a obra tem ro
   await n2.iniciar('agenda', 'agenda-ze')
   await n2._esperar('agenda')
   assert.equal(criarNoAr({ raiz: c.raiz, ...deps().d }).estado('agenda').passos.find((p) => p.id === 'robo').estado, 'feito')
+})
+
+// Luiz (28/12/2026 12h56, FIO): "não mandou o boletim às 10h". O robô (o relógio) precisa da ROTINA_TOKEN para chamar as funções; o Atlas
+// publicava sem ela, o robô desligava sozinho e a tela dizia "ligado". Em 3 dias, nenhum boletim, lista ou lembrete saiu.
+function comRotina(cwd) {
+  const por = (p, t) => { fs.mkdirSync(path.dirname(path.join(cwd, p)), { recursive: true }); fs.writeFileSync(path.join(cwd, p), t) }
+  por('robo/src/index.ts', "const t = process.env.ROTINA_TOKEN; const u = process.env.SUPABASE_URL; const c = process.env.ANTHROPIC_API_KEY; const s = process.env.CRON_SECRET")
+  por('robo/node_modules/x/i.js', 'process.env.ROBO_TOKEN')
+  por('supabase/functions/boletim/index.ts', "Deno.env.get('ROTINA_TOKEN'); Deno.env.get('ANTHROPIC_API_KEY'); Deno.env.get('AVISOS_CRON_TOKEN'); Deno.env.get('ROBO_TOKEN')")
+}
+const maquina = (state, events = []) => JSON.stringify([{ id: 'm1', state, events }])
+
+test('senha interna: só a que os dois lados usam; chave de serviço do cliente e a dos avisos nunca', () => {
+  const { cwd } = obra(); comRotina(cwd)
+  assert.deepEqual(senhasInternas(cwd), ['ROTINA_TOKEN'])
+  assert.deepEqual(senhasInternas(obra({ robo: null }).cwd), [])
+})
+
+test('o robô e as funções recebem a MESMA senha, criada pelo Atlas; ela não fica em argumento, registro nem na tela', async () => {
+  const { raiz, cwd } = obra(); comRotina(cwd)
+  const ordem = []; const gravados = []
+  const { d, chamadas } = deps()
+  const api = d.apiSupabase; const fly = d.fly
+  d.apiSupabase = async (m, c, corpo, tk) => { if (m === 'POST' && c.endsWith('/secrets') && corpo.some((x) => x.name === 'ROTINA_TOKEN')) { ordem.push('servidor'); gravados.push(...corpo) } return api(m, c, corpo, tk) }
+  d.fly = async (a, o) => { ordem.push(a[0]); const r = await fly(a, o); return a[0] === 'machine' ? { codigo: 0, saida: maquina('started') } : r }
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('agenda', 'agenda-ze'); await n._esperar('agenda')
+  const e = n.estado('agenda')
+  assert.equal(e.fase, 'noar', JSON.stringify(e.erro))
+  assert.equal(e.passos.find((p) => p.id === 'robo').estado, 'feito')
+  assert.deepEqual(ordem, ['apps', 'secrets', 'deploy', 'servidor', 'machine'], 'o servidor só muda depois que o robô novo montou')
+  assert.deepEqual(gravados.map((x) => x.name), ['ROTINA_TOKEN'], 'a chave da Anthropic do cliente não é tocada')
+  const senha = gravados[0].value
+  assert.match(senha, /^[A-Za-z0-9_-]{43}$/)
+  assert.ok(chamadas.fly.find((c) => c.args[0] === 'secrets').entrada.includes(`\nROTINA_TOKEN=${senha}\n`))
+  assert.ok(!JSON.stringify(chamadas.fly.map((c) => c.args)).includes(senha))
+  assert.ok(!JSON.stringify(e).includes(senha))
+  assert.ok(!fs.readFileSync(path.join(cwd, '.atlas', 'no-ar.json'), 'utf8').includes(senha))
+})
+
+test('o robô não montou: a senha do servidor não muda, e o que está no ar continua funcionando', async () => {
+  const { raiz, cwd } = obra(); comRotina(cwd)
+  let mudou = false
+  const { d } = deps({ fly: async (a) => (a[0] === 'deploy' ? { codigo: 1, saida: 'unauthorized' } : { codigo: 0, saida: '' }) })
+  const api = d.apiSupabase
+  d.apiSupabase = async (m, c, corpo, tk) => { if (m === 'POST' && c.endsWith('/secrets') && corpo.some((x) => x.name === 'ROTINA_TOKEN')) mudou = true; return api(m, c, corpo, tk) }
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('agenda', 'agenda-ze'); await n._esperar('agenda')
+  assert.equal(n.estado('agenda').erro.motivo, 'fly-deploy')
+  assert.equal(mudou, false)
+})
+
+test('o robô desligou sozinho depois de publicado: a tela mostra atenção e diz o que não vai acontecer', async () => {
+  const { raiz, cwd } = obra(); comRotina(cwd)
+  const caiu = maquina('stopped', [{ type: 'exit', request: { exit_event: { exit_code: 1, requested_stop: false } } }])
+  const { d } = deps()
+  const fly = d.fly
+  d.fly = async (a, o) => (a[0] === 'machine' ? { codigo: 0, saida: caiu } : fly(a, o))
+  const n = criarNoAr({ raiz, ...d })
+  await n.iniciar('agenda', 'agenda-ze'); await n._esperar('agenda')
+  const e = n.estado('agenda')
+  assert.equal(e.fase, 'noar')
+  assert.equal(e.passos.find((p) => p.id === 'robo').estado, 'atencao')
+  assert.ok(e.avisos.some((x) => /não ficou ligado/.test(x)))
+})
+
+test('robô de pé: ligado; caindo e religando; troca de versão normal; resposta estranha não assusta', () => {
+  const sair = (exit_code, requested_stop) => ({ type: 'exit', request: { exit_event: { exit_code, requested_stop } } })
+  assert.equal(roboDePe(maquina('started')), true)
+  assert.equal(roboDePe(maquina('started', [{ type: 'start' }, sair(1, false)])), false)
+  assert.equal(roboDePe(maquina('started', [{ type: 'start' }, sair(143, true)])), true)
+  assert.equal(roboDePe(maquina('stopped')), false)
+  assert.equal(roboDePe('Update available\n' + maquina('started')), true)
+  assert.equal(roboDePe(''), null); assert.equal(roboDePe('[]'), null)
 })

@@ -1,4 +1,7 @@
 {
+"O robô do sistema foi publicado, mas não ficou ligado. O que ele faz sozinho (horários, lembretes, mensagens) não vai acontecer. Conte isso na Ajuda do Atlas, que ele conserta.": "The system's robot was published, but it did not stay on. What it does by itself (schedules, reminders, messages) will not happen. Tell Atlas Help about it and it will fix it.",
+"Combinando a senha do robô com o servidor": "Matching the robot's password with the server",
+"Vendo se o robô ficou ligado": "Checking that the robot stayed on",
   "Olhando a tela com você": "Looking at the screen with you",
   "Ligar pelo celular": "Connect from your phone",
   "Ver o seu notebook": "See your laptop",

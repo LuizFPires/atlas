@@ -32,6 +32,40 @@ function ondeRobo(cwd) {
   for (const p of PASTAS_ROBO) { const dir = p === '.' ? cwd : path.join(cwd, p); if (fs.existsSync(path.join(dir, 'fly.toml'))) return dir }
   return null
 }
+/** A senha interna entre o robô e as funções do servidor (28/12/2026, FIO: o robô subiu sem a ROTINA_TOKEN, desligou sozinho e nenhum
+ *  boletim saiu). Só os nomes desta família, e só quando os DOIS lados usam: chave de serviço do cliente (Anthropic, Z-API…) nunca entra
+ *  aqui, porque o Atlas cria uma nova e gravaria por cima. Os avisos no celular têm a deles. */
+const RE_SENHA_INTERNA = /\b(?!AVISOS_)(?:[A-Z0-9]+_)*(?:ROTINAS?|ROBO|CRON|RELOGIO|AGENDADOR|INTERN[AO])(?:_[A-Z0-9]+)*_(?:TOKEN|SEGREDO|SECRET|SENHA|CHAVE|KEY)\b/g
+function senhasInternas(cwd) {
+  const nomes = (dir) => {
+    const achados = new Set()
+    const andar = (d, nivel) => {
+      let itens = []
+      try { itens = fs.readdirSync(d, { withFileTypes: true }) } catch { return }
+      for (const i of itens) {
+        const p = path.join(d, i.name)
+        if (i.isDirectory()) { if (nivel < 6 && !/^(node_modules|dist|\.git)$/.test(i.name)) andar(p, nivel + 1) }
+        else if (i.isFile() && /\.[cm]?[jt]s$/.test(i.name) && !/\.(test|teste|spec)\./.test(i.name)) {
+          try { if (fs.statSync(p).size < 1_000_000) for (const n of fs.readFileSync(p, 'utf8').match(RE_SENHA_INTERNA) || []) achados.add(n) } catch { /* arquivo ilegível: fica de fora */ }
+        }
+      }
+    }
+    andar(dir, 0)
+    return achados
+  }
+  const robo = ondeRobo(cwd)
+  if (!robo) return []
+  const funcoes = nomes(path.join(cwd, 'supabase', 'functions'))
+  return [...nomes(robo)].filter((n) => funcoes.has(n)).sort().slice(0, 5)
+}
+/** O robô ficou de pé? true = ligado; false = parou ou caiu sozinho; null = o Fly.io não disse (não assusta à toa). */
+function roboDePe(saida) {
+  let l = null
+  try { const t = String(saida || ''); l = JSON.parse(t.slice(t.indexOf('['))) } catch { return null }
+  if (!Array.isArray(l) || !l.length) return null
+  const caiu = (m) => (Array.isArray(m.events) ? m.events : []).slice(0, 3).some((v) => { const x = v && v.type === 'exit' && v.request && v.request.exit_event; return Boolean(x) && x.requested_stop !== true && Number(x.exit_code) > 0 })
+  return l.some((m) => m && m.state === 'started' && !caiu(m))
+}
 /** O nome do app no fly.toml (só nome válido no Fly.io); null = sem nome ou estranho. */
 function appDoRobo(toml) {
   const m = /^\s*app\s*=\s*["']([^"']*)["']/m.exec(String(toml || ''))
@@ -789,9 +823,11 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
     sub(e, 'Ligando o robô à sua conta do Fly.io', { pct: 5 })
     await fly(['apps', 'create', app, '--org', 'personal'], { cwd: dir, timeoutMs: 60_000 }) // já existe = segue (é dele)
     const reg = lerRegistro(pasta)
+    // Nova a cada publicação e gravada nos dois lados: não precisa ficar guardada em lugar nenhum.
+    const internas = banco && reg.ref ? senhasInternas(cwdDe(pasta)).map((name) => ({ name, value: crypto.randomBytes(32).toString('base64url') })) : []
     if (banco && reg.ref) {
       const { secreta } = await chaveSecretaDoBanco(reg.ref)
-      const linhas = [`SUPABASE_URL=${banco.url}`, ...(secreta ? [`SUPABASE_SERVICE_ROLE_KEY=${secreta}`] : [])]
+      const linhas = [`SUPABASE_URL=${banco.url}`, ...(secreta ? [`SUPABASE_SERVICE_ROLE_KEY=${secreta}`] : []), ...internas.map((x) => `${x.name}=${x.value}`)]
       sub(e, 'Gravando o endereço do banco no robô', { pct: 15 })
       const r = await fly(['secrets', 'import', '--stage', '--app', app], { cwd: dir, entrada: `${linhas.join('\n')}\n`, timeoutMs: 60_000 })
       if (r.codigo !== 0) throw Object.assign(new Error('fly-deploy'), { passo: 'robo', detalhe: resumoDoErro(String(r.saida || '')) })
@@ -803,8 +839,29 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
       throw Object.assign(new Error(RE_BUILD_FLY.test(saida) ? 'fly-build' : 'fly-deploy'), { passo: 'robo', detalhe: resumoDoErro(saida) })
     }
     gravarRegistro(pasta, { ...lerRegistro(pasta), robo: { app } })
+    if (internas.length) {
+      // Depois do robô: se ele não montar, o que está no ar continua com a senha de antes dos dois lados.
+      sub(e, 'Combinando a senha do robô com o servidor', { pct: 90 })
+      for (let i = 0; ; i++) {
+        try { await apiSupabase('POST', `/v1/projects/${reg.ref}/secrets`, internas, await cofre.ler(CHAVE_SUPABASE)); break } catch {
+          if (i >= 2) throw Object.assign(new Error('supabase-conexao'), { passo: 'robo' })
+          await esperar(esperaBancoMs)
+        }
+      }
+    }
+    // "Publicado" não é "ligado": o robô pode desligar sozinho logo depois (foi o que calou o boletim do FIO).
+    sub(e, 'Vendo se o robô ficou ligado', { pct: 95 })
+    let dePe = null
+    for (let i = 0; i < 3 && dePe !== true; i++) {
+      await esperar(esperaBancoMs)
+      try { const m = await fly(['machine', 'list', '--app', app, '--json'], { cwd: dir, timeoutMs: 60_000 }); dePe = m.codigo === 0 ? roboDePe(m.saida) : null } catch { dePe = null }
+    }
+    if (dePe === false) {
+      e.avisos.push('O robô do sistema foi publicado, mas não ficou ligado. O que ele faz sozinho (horários, lembretes, mensagens) não vai acontecer. Conte isso na Ajuda do Atlas, que ele conserta.')
+      return 'atencao'
+    }
     contar(e, 'O robô está ligado no Fly.io.')
-    return true
+    return 'feito'
   }
 
   async function passoGithub(pasta) {
@@ -1045,7 +1102,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
       gravarRegistro(pasta, { ...lerRegistro(pasta), nome: e.nome })
       marca('publicar', 'feito')
       marca('robo', 'agora')
-      marca('robo', (await passoRobo(pasta, e, banco)) ? 'feito' : 'pulado')
+      marca('robo', (await passoRobo(pasta, e, banco)) || 'pulado')
       marca('github', 'agora')
       sub(e, 'Ligando a publicação ao seu repositório', { costume: [5, 30] })
       const ligado = await passoGithub(pasta)
@@ -1455,4 +1512,4 @@ function textoDaParada(erro) {
   return `${base}: ${det.length > cabe ? `${det.slice(0, cabe - 1)}…` : det}.${conserto}${fim}`.replace(/\.\.(?= O sistema)/, '.')
 }
 
-module.exports = { textoDaParada, jeitoDoLogin, emailsDeCodigo, ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA, ITENS_DA_VISTORIA }
+module.exports = { senhasInternas, roboDePe, textoDaParada, jeitoDoLogin, emailsDeCodigo, ondeRobo, appDoRobo, criarNoAr, nomeValido, nomeDaObra, candidatos, variaveisSupabase, chavePublica, chaveSecreta, usaLogin, RE_BLOQUEADO, laudoDoTexto, chaveSenha, PASSOS, PEDIDO_VISTORIA, ITENS_DA_VISTORIA }
