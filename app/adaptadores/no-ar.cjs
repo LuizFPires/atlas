@@ -121,7 +121,8 @@ function laudoDoTexto(texto) {
   const laudo = ['aprovado', 'aprovado-com-ressalvas', 'reprovado'].includes(j.laudo) ? j.laudo : 'reprovado'
   const achados = (Array.isArray(j.bloqueia) ? j.bloqueia : []).slice(0, 6).map((s) => umaLinha(s, 240)).filter(Boolean)
   if (laudo === 'reprovado' && achados.length === 0) achados.push('A vistoria não aprovou, mas não disse o motivo. O Atlas vai conferir de novo.')
-  return { laudo, achados: laudo === 'reprovado' ? achados : [] }
+  const titulo = laudo === 'reprovado' && typeof j.titulo === 'string' ? umaLinha(j.titulo, 60) : ''
+  return { laudo, achados: laudo === 'reprovado' ? achados : [], ...(titulo ? { titulo } : {}) }
 }
 
 // Os pontos que a vistoria lê. UM LUGAR SÓ (05/12/2026): o agente vistoriador do kit traz estas mesmas frases (kit-estrutura.test.ts
@@ -140,7 +141,7 @@ const PEDIDO_VISTORIA = [
   'O Atlas já conferiu por máquina se há chave secreta nos arquivos e vai conferir as trancas das tabelas no banco de verdade. Você olha o sistema INTEIRO atrás do que só lendo se descobre. Aponte só o que impede abrir ao público:',
   ...ITENS_DA_VISTORIA.map((t, i) => `${i + 1}. ${t}`),
   'Explique cada problema em uma frase em português simples, para quem não programa (ex.: "Um funcionário conseguia ver o ponto de outro funcionário."), e diga o arquivo.',
-  'Responda SOMENTE com JSON: {"laudo":"aprovado|aprovado-com-ressalvas|reprovado","bloqueia":["frase simples"]}',
+  'Responda SOMENTE com JSON: {"laudo":"aprovado|aprovado-com-ressalvas|reprovado","titulo":"se reprovou, o conserto em até 45 letras, sem ponto final (ex.: Corrigir a página de privacidade)","bloqueia":["frase simples"]}',
 ].join('\n')
 
 /**
@@ -153,7 +154,7 @@ const PEDIDO_VISTORIA = [
  *  sondar(url) -> {status, cabecalhos, corpo}                         (só https://<nome>.vercel.app)
  *  lerDeFora(ref, chave pública, tabela) -> {status, linhas}          (tentativa de leitura SEM login, só <ref>.supabase.co/rest/v1)
  *  perguntar(pasta, pedido) -> texto                                  (disparo só leitor)
- *  corrigir(pasta, achados[]) -> void                                 (posobra pela linha da obra)
+ *  corrigir(pasta, achados[], titulo?) -> void                                 (posobra pela linha da obra)
  *  linhaRodando(pasta) -> boolean                                     (a correção ainda está na linha?)
  *  esperar(ms), agora(), gerarSenha()
  */
@@ -1057,16 +1058,17 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
     // mesmo princípio do conserto sozinho — o que a linha corrige não espera o clique em "Corrigir e continuar". Uma vez por
     // tentativa de publicar: a linha corrige, o Atlas espera e confere tudo de novo. Reprovou de novo (ou o conserto não pôde
     // começar): para e mostra os pontos, como sempre. Nada é publicado enquanto houver ponto aberto.
-    const pontos = async (passo, achados) => {
+    const pontos = async (passo, achados, titulo = '') => {
       marca(passo, 'atencao')
       // Só as escolhidas (Luiz, 26/12/2026): o conserto entraria na main, com as que ele deixou de fora. Para e ele decide.
       if (e.fora) { marca(passo, 'erro'); e.fase = 'erro'; e.erro = { passo, motivo: 'escolha-reprovada', detalhe: achados.join('; ').slice(0, 600) }; return }
       e.achados = achados
+      e.tituloAchados = titulo
       e.fase = 'vistoria'
       if (!corrigirSozinho || autoTentou.has(pasta)) return
       autoTentou.add(pasta)
       try { if (antesDeCorrigir) await antesDeCorrigir(pasta) } catch { /* segue */ }
-      try { await corrigir(pasta, achados) } catch (x) { e.conserto = String((x && x.message) || 'falhou').slice(0, 60); return }
+      try { await corrigir(pasta, achados, titulo) } catch (x) { e.conserto = String((x && x.message) || 'falhou').slice(0, 60); return }
       e.fase = 'corrigindo'
       e.sozinho = true
       e.achados = []
@@ -1092,7 +1094,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
         if (chaves.length) return pontos('vistoria', chaves)
         sub(e, 'Conferindo segurança, privacidade e acessos', { costume: [60, 180] })
         const laudo = laudoDoTexto(await vistoriaEsperandoCota(pasta, e))
-        if (laudo.laudo === 'reprovado') return pontos('vistoria', laudo.achados)
+        if (laudo.laudo === 'reprovado') return pontos('vistoria', laudo.achados, laudo.titulo)
       }
       if (!pularVistoria) contar(e, 'Vistoria aprovada.')
       marca('vistoria', 'feito')
@@ -1488,7 +1490,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
       const doBanco = e && e.fase === 'erro' && e.erro && CORRIGIVEIS[e.erro.motivo] ? [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || '', e)] : null
       if (e && e.fora) throw new Error('escolha-de-novo')
       if (!e || (!doBanco && (e.fase !== 'vistoria' || e.achados.length === 0))) throw new Error('nada-para-corrigir')
-      await corrigir(pasta, doBanco || e.achados)
+      await corrigir(pasta, doBanco || e.achados, doBanco ? '' : e.tituloAchados || '')
       e.fase = 'corrigindo'
       e.achados = []
       // Quando a linha terminar a correção, recomeça sozinho pela vistoria (confere de novo antes de abrir as portas).

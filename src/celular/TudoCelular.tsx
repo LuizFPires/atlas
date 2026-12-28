@@ -443,7 +443,7 @@ export function CartaoNoAr({ noar, ligado, pedir, onContas }: { noar: NoArCelula
 // ── Pedir mudança depois de pronta ──
 const STATUS_MUDANCA: Record<MudancaCelular['pedidos'][number]['status'], string> = { 'no-ar': 'No ar', 'para-conferir': 'Pronta para conferir', 'em-andamento': 'Fazendo', cancelada: 'Cancelada', descartada: 'Descartada' }
 type PedidoMud = MudancaCelular['pedidos'][number]
-const ORIGEM_MUDANCA: Record<NonNullable<PedidoMud['origem']>, string> = { pedido: 'Pedido', ajuda: 'Pela Ajuda', print: 'Pelo print' }
+const ORIGEM_MUDANCA: Record<NonNullable<PedidoMud['origem']>, string> = { pedido: 'Pedido', ajuda: 'Pela Ajuda', print: 'Pelo print', vistoria: 'Achado pelo Atlas' }
 const tituloDaMudanca = (p: PedidoMud) => p.titulo || p.nome
 /** "hoje, 19h40" · "ontem, 16h10" · "02/12, 11h42" (horário de Brasília). */
 function quandoPronta(iso: string | undefined, agora = new Date()): string {
@@ -822,6 +822,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
                   <span className="cel-mud__item-txt"><b>{tituloDaMudanca(p)}</b><span className="cel-mud__meta">{etiqueta(p)}</span></span>
                   {p.podeCancelar && !cancelando.includes(p.id) && <button type="button" className="cel-mud__mini" disabled={indo} onClick={() => void fazer('mudanca', { etapa: 'cancelar', id: p.id }, 'Pedido de cancelar enviado.').then((ok) => { if (ok) setCancelando((x) => [...x, p.id]) })}>Cancelar</button>}
                 </div>
+                {p.origem === 'vistoria' && <small>{noar?.fase === 'corrigindo' ? 'O Atlas achou isto antes de publicar. Quando a correção terminar, ele publica sozinho.' : 'O Atlas achou isto antes de publicar.'}</small>}
                 {cancelando.includes(p.id) && <small className="cel-mud__travou" role="status">{ligado ? 'Cancelando… some daqui em alguns segundos.' : 'Cancelamento pedido. Acontece quando o notebook ligar.'}</small>}
                 {p.fila === 'agora' && typeof p.pct === 'number'
                   ? <><div className={`cel-mud__barra${paradaPorVoce || p.andamento === 'publicando' ? ' cel-mud__barra--parada' : ''}`} aria-hidden="true"><div style={{ width: `${p.pct}%` }} /></div><small>{p.andamento === 'publicando' ? `Pausado enquanto publica · ${p.pct}%` : paradaPorVoce ? `Parada · ${p.pct}% · espera você na aba Obra` : `${p.etapa === 'testando' ? 'Testando agora' : 'Construindo agora'} · ${p.pct}%${p.terminaEm ? ` · termina por volta das ${quandoPronta(p.terminaEm).split(', ')[1]}` : ''}`}</small></>
@@ -851,7 +852,12 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
                 </li>
               )
             })}</ul>
-            {publicando ? (
+            {noar?.fase === 'corrigindo' ? (
+              <div role="status" aria-label="Esperando uma correção" className="cel-mud__publicando">
+                <strong>Esperando uma correção</strong>
+                <span>O Atlas achou um ponto para corrigir antes de publicar e já está cuidando dele. Quando terminar, ele publica sozinho. Você não precisa tocar de novo.</span>
+              </div>
+            ) : publicando ? (
               <div role="status" aria-label="Publicando agora" className="cel-mud__publicando">
                 <strong>Publicando agora</strong>
                 {passoPub >= 0 && <>
@@ -900,7 +906,8 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
             <b id={idTit} className="cel-mud__titulo">{tituloDaMudanca(sel)}</b>
             <span className="cel-mud__meta">{etiqueta(sel)}{sel.status === 'para-conferir' && <small className="cel-mud__ok">● Pronta{sel.prontoEm ? ` ${quandoPronta(sel.prontoEm)}` : ''}</small>}</span>
             {sel.status === 'para-conferir' && <p className={`cel-mud__prova cel-mud__prova--${sel.prova ?? 'sem-prova'}`}>{sel.respostaTeste ? sel.respostaTeste : situacaoDoTeste(sel) === 'nao-deu' ? resultadoDoTeste(sel) : situacaoDoTeste(sel) === 'erro' ? 'O Atlas abriu o sistema e a tela mostrou erro. Toque em “Não ficou assim”: o Atlas conserta.' : ROTULO_SITUACAO[situacaoDoTeste(sel)]}</p>}
-            {sel.texto && <><span className="cel-rotulo">Você pediu</span><p className="cel-mud__pedido">“{sel.texto}”</p></>}
+            {sel.texto && sel.origem !== 'vistoria' && <><span className="cel-rotulo">Você pediu</span><p className="cel-mud__pedido">“{sel.texto}”</p></>}
+            {sel.origem === 'vistoria' && <p className="cel-sub">O Atlas achou isto antes de publicar.</p>}
             {(sel.combinado?.length ?? 0) > 1 && <>
               <span className="cel-rotulo">O que o Atlas combinou fazer</span>
               <ul className="cel-mud__fez">{sel.combinado!.slice(1).map((c) => <li key={c}>{c}</li>)}</ul>

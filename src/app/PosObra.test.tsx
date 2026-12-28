@@ -868,3 +868,26 @@ test('Construir responde no mesmo instante: o botão muda e trava enquanto o ped
   soltar()
   expect(await screen.findByText(/Combinado: o Atlas vai construir/)).toBeInTheDocument()
 })
+
+// Luiz (28/12/2026 19h38, FIO): publicação parada esperando a correção da vistoria. No computador, o cartão ainda oferecia "Publicar".
+test('a vistoria achou algo: o cartão de publicar espera a correção, sem botão, e o pedido diz que foi o Atlas que achou', async () => {
+  const posobra = semLista(criarPosObraFixture())
+  posobra.historico = async () => [
+    { id: 'p1', nome: 'Filtros', titulo: 'Filtros', data: 'hoje', status: 'para-conferir', prova: 'vista', podeDescartar: true },
+    { id: 'p2', nome: 'x', titulo: 'Corrigir a página de privacidade', data: 'hoje', origem: 'vistoria', status: 'em-andamento', fila: 'agora', pct: 31, podeCancelar: true },
+  ]
+  montar({ fechado: true, posobra, onColocarNoAr: async () => {}, publicacao: async () => 'corrigindo' })
+  const espera = await screen.findByRole('status', { name: 'Esperando uma correção' })
+  expect(espera).toHaveTextContent('ele publica sozinho')
+  expect(screen.queryByRole('button', { name: /^Publicar/ })).toBeNull()
+  const fazendo = screen.getByRole('article', { name: 'Corrigir a página de privacidade' })
+  expect(within(fazendo).getByText('Achado pelo Atlas')).toBeInTheDocument()
+  expect(within(fazendo).getByText('O Atlas achou isto antes de publicar. Quando a correção terminar, ele publica sozinho.')).toBeInTheDocument()
+})
+test('publicando de verdade: o cartão mostra que está publicando, sem botão', async () => {
+  const posobra = semLista(criarPosObraFixture())
+  posobra.historico = async () => [{ id: 'p1', nome: 'Filtros', titulo: 'Filtros', data: 'hoje', status: 'para-conferir', prova: 'vista', podeDescartar: true }]
+  montar({ fechado: true, posobra, onColocarNoAr: async () => {}, publicacao: async () => 'rodando' })
+  expect(await screen.findByRole('status', { name: 'Publicando agora' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Publicar/ })).toBeNull()
+})

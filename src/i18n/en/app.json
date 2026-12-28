@@ -1,4 +1,13 @@
 {
+"Achado pelo Atlas": "Found by Atlas",
+"O Atlas achou isto antes de publicar.": "Atlas found this before publishing.",
+"O Atlas achou isto antes de publicar. Quando a correção terminar, ele publica sozinho.": "Atlas found this before publishing. When the fix is done, it publishes on its own.",
+"Esperando uma correção": "Waiting for a fix",
+"Esperando uma correção.": "Waiting for a fix.",
+"O Atlas achou um ponto para corrigir antes de publicar e já está cuidando dele. Quando terminar, ele publica sozinho. Você não precisa tocar de novo.": "Atlas found something to fix before publishing and is already on it. When it finishes, it publishes on its own. You don't need to tap again.",
+"Publicando agora.": "Publishing now.",
+"O QUE O ATLAS ACHOU": "WHAT ATLAS FOUND",
+"O Atlas achou isto antes de publicar. Vou:": "Atlas found this before publishing. I will:",
 "Mandando para a obra…": "Sending to the project…",
 "Construir sem esperar o desenho": "Build without waiting for the design",
 "O Atlas pula o desenho e já constrói. O sistema no ar só muda quando você publicar. Quer ver antes? Espere: o pedido vai sozinho para Aprovar.": "Atlas skips the design and builds right away. The live system only changes when you publish. Want to see it first? Just wait: the request goes to Approve on its own.",
