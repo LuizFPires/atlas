@@ -55,3 +55,12 @@ test('limite do dia, sinal desconhecido e pasta estranha', async () => {
   assert.equal(await montar().a.investigar({ ...P, sinal: 'x' }), null)
   const f = montar(); await f.a.investigar({ ...P, pasta: '../fora' }); assert.equal(f.pedidos[0].pasta, null)
 })
+
+test('o que o Atlas conferiu fica guardado, e "só o que ele tem certeza" não gasta o Claude', async () => {
+  const m = montar(); await m.a.investigar(P)
+  const r = await m.a.resumo()
+  assert.equal(r.nivel, 'auto'); assert.equal(r.hoje, 1); assert.equal(r.historico.length, 1); assert.equal(r.historico[0].titulo, null)
+  await m.a.mudarNivel('certezas'); await m.a.investigar(P)
+  assert.equal(m.pedidos.length, 1); assert.equal((await m.a.resumo()).nivel, 'certezas')
+  assert.equal((await m.a.mudarNivel('qualquer')).nivel, 'certezas')
+})

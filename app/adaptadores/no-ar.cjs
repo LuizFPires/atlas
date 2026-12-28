@@ -457,6 +457,17 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
   const novoEstado = (nome) => ({ fase: 'rodando', nome, passos: Object.fromEntries(PASSOS.map((p) => [p, 'falta'])), achados: [], endereco: null, erro: null, avisos: [], acesso: null, email: null, esperandoCota: false, sub: null, duracoes: {}, diario: [], inicioPasso: null })
   const publico = (e) => e && ({ ...(e.nuvem ? { nuvem: true } : {}), ...(e.nuvem && e.nuvemComecou ? { nuvemComecou: true } : {}), ...(e.porQueNoComputador ? { porQueNoComputador: e.porQueNoComputador } : {}), ...(e.sozinho ? { sozinho: true } : {}), ...(e.conserto ? { conserto: e.conserto } : {}), fase: e.fase, nome: e.nome, passos: PASSOS.map((id) => ({ id, estado: e.passos[id] })), achados: [...e.achados], endereco: e.endereco, erro: e.erro, avisos: [...e.avisos], acesso: e.acesso ? { ...e.acesso } : null, email: e.email ? { ...e.email } : null, esperandoCota: e.esperandoCota === true, sub: e.sub ? { ...e.sub } : null, duracoes: { ...(e.duracoes || {}) }, diario: (e.diario || []).map((l) => ({ ...l })) })
 
+  // Publicação em andamento marcada no disco (Luiz, 27/12/2026): se o Atlas fechar no meio, ela não morre calada.
+  const RETOMA_ATE_MS = 2 * 60 * 60_000
+  const arqMarca = (pasta) => path.join(cwdDe(pasta), '.atlas', 'publicando.json')
+  const lerMarca = (pasta) => { try { const m = JSON.parse(fs.readFileSync(arqMarca(pasta), 'utf8')); return m && typeof m.nome === 'string' && Number.isFinite(Date.parse(m.em)) ? m : null } catch { return null } }
+  const apagarMarca = (pasta) => { try { fs.rmSync(arqMarca(pasta), { force: true }) } catch { /* some na próxima */ } }
+  /** Roda com a marca no disco. Terminou (certo ou errado), a marca sai: a tela já diz como acabou. */
+  const comMarca = async (pasta, e, promessa) => {
+    try { pastaAtlas(raiz, String(pasta)); gravarAtomico(arqMarca(pasta), JSON.stringify({ nome: e.nome, em: agora().toISOString(), commit: (await versaoDoGitHub(cwdDe(pasta))) || (await versaoAtual(cwdDe(pasta))), ...(e.nuvem ? { nuvem: true } : {}), ...(e.fora ? { escolhidas: true } : {}) })) } catch { /* sem a marca, só não retoma */ }
+    try { return await promessa() } finally { apagarMarca(pasta) }
+  }
+
   /** Tira da nuvem o pedido que ela ainda não pegou. true = saiu: só este computador publica. Na dúvida (ela pegou, sem rede), false. */
   async function retirarDaNuvem(pasta) {
     try { const r = await nuvem.desistir(pasta); return !!r && r.tirado === true } catch { return false }
@@ -1149,7 +1160,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
       let porQue = null
       // A nuvem parou ou não começou da última vez: esta tentativa vai pelo computador (como a tela promete).
       if (nuvem && atual && atual.nuvem && atual.fase === 'erro') porQue = 'nuvem-recusou'
-      else if (nuvem && !fora) {
+      else if (nuvem && !fora && !(opcoes && opcoes.noComputador)) {
         let pode = null
         try { pode = await nuvem.pode(pasta) } catch { pode = null }
         if (pode && pode.ok) {
@@ -1162,7 +1173,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
             jobs.set(pasta, e)
             autoTentou.delete(pasta)
             if (aoComecar) { try { Promise.resolve(aoComecar(pasta, nome)).catch(() => {}) } catch { /* registro é extra */ } }
-            e.promessa = acompanharNuvem(pasta, e)
+            e.promessa = comMarca(pasta, e, () => acompanharNuvem(pasta, e))
             return publico(e)
           } catch { porQue = 'nuvem-recusou' }
         } else if (pode && typeof pode.motivo === 'string') porQue = pode.motivo
@@ -1176,13 +1187,35 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
       autoTentou.delete(pasta) // tentativa nova do cliente: o conserto sozinho vale de novo, uma vez
       // Matheus (11/12/2026): o começo da publicação fica registrado fora do computador (main.cjs → diário da obra → servidor).
       if (aoComecar) { try { Promise.resolve(aoComecar(pasta, nome)).catch(() => {}) } catch { /* registro é extra */ } }
-      e.promessa = rodar(pasta, e)
+      e.promessa = comMarca(pasta, e, () => rodar(pasta, e))
       return publico(e)
+    },
+    /** Alguma publicação andando NESTE computador (o Atlas não pode fechar para se atualizar agora). */
+    publicando() { return [...jobs.values()].some((e) => !e.nuvem && (e.fase === 'rodando' || e.fase === 'corrigindo')) },
+    /** Ao abrir o Atlas: a publicação que ele cortou no meio continua. Só com o clique de há pouco, e só da versão que ele mandou. */
+    async retomar(pasta) {
+      pasta = String(pasta)
+      const m = lerMarca(pasta)
+      if (!m || jobs.has(pasta)) return null
+      if (agora().getTime() - Date.parse(m.em) > RETOMA_ATE_MS) { apagarMarca(pasta); return null }
+      if (m.nuvem && nuvem) {
+        const e = novoEstado(m.nome); e.nuvem = true
+        jobs.set(pasta, e)
+        e.promessa = comMarca(pasta, e, () => acompanharNuvem(pasta, e))
+        return 'acompanha'
+      }
+      if (m.escolhidas) return null // a lista das escolhidas se desfez: ele escolhe de novo
+      const v = m.commit ? (await versaoDoGitHub(cwdDe(pasta))) || (await versaoAtual(cwdDe(pasta))) : null
+      if (m.commit && v && v !== m.commit) return null
+      await this.iniciar(pasta, m.nome, { noComputador: true })
+      return 'recomecou'
     },
     estado(pasta) {
       pasta = String(pasta)
       const e = jobs.get(pasta)
       if (e) return publico(e)
+      const cortada = lerMarca(pasta)
+      if (cortada) return { fase: 'erro', nome: cortada.nome, passos: PASSOS.map((id) => ({ id, estado: id === 'vistoria' ? 'erro' : 'falta' })), achados: [], endereco: null, erro: { passo: 'vistoria', motivo: 'atlas-fechou' }, avisos: [] }
       const reg = lerRegistro(pasta)
       if (reg.endereco && reg.quebrado) return { fase: 'erro', nome: reg.nome || null, passos: PASSOS.map((id) => ({ id, estado: id === 'teste' ? 'erro' : 'feito' })), achados: [], endereco: null, erro: { passo: 'teste', motivo: 'site-fora' }, avisos: [] }
       if (reg.endereco && !reg.testado) void conferirLegado(pasta, reg)

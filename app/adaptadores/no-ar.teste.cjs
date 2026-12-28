@@ -1870,3 +1870,37 @@ test('a nuvem pegou o pedido na última hora: o computador não publica junto; s
   assert.deepEqual(vistos, [false, false, true])
   assert.deepEqual(chamadas.vercel, [])
 })
+
+// Luiz, 27/12/2026 21h27 (FIO): o Atlas se atualizou no meio da publicação e ela morreu calada, com o celular mostrando "Publicando agora".
+const marcaDe = (raiz) => { fs.mkdirSync(path.join(raiz, 'ponto', '.atlas'), { recursive: true }); return path.join(raiz, 'ponto', '.atlas', 'publicando.json') }
+test('o Atlas fechou no meio da publicação: ao abrir, ela recomeça sozinha; terminada, a marca some', async () => {
+  const { raiz } = obra(); const { d, chamadas } = deps()
+  const trava = criarNoAr({ raiz, ...d, perguntar: () => new Promise(() => {}) })
+  await trava.iniciar('ponto', 'ponto')
+  assert.equal(trava.publicando(), true)
+  for (let i = 0; i < 50 && !fs.existsSync(marcaDe(raiz)); i++) await new Promise((r) => setTimeout(r, 5))
+  assert.ok(fs.existsSync(marcaDe(raiz)))
+  const n = criarNoAr({ raiz, ...d }) // o Atlas reabriu
+  assert.deepEqual(n.estado('ponto').erro, { passo: 'vistoria', motivo: 'atlas-fechou' })
+  assert.equal(await n.retomar('ponto'), 'recomecou')
+  await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar'); assert.equal(n.publicando(), false)
+  assert.ok(!fs.existsSync(marcaDe(raiz)))
+  assert.ok(chamadas.vercel.some((v) => v.args[0] === 'deploy'))
+  assert.equal(await n.retomar('ponto'), null)
+})
+test('só as escolhidas, ou parada há muito tempo: não publica sem o clique; a tela diz o que houve', async () => {
+  const { raiz } = obra(); const { d, chamadas } = deps(); const n = criarNoAr({ raiz, ...d })
+  fs.writeFileSync(marcaDe(raiz), JSON.stringify({ nome: 'ponto', em: d.agora ? d.agora().toISOString() : new Date().toISOString(), escolhidas: true }))
+  assert.equal(await n.retomar('ponto'), null); assert.equal(n.estado('ponto').erro.motivo, 'atlas-fechou')
+  fs.writeFileSync(marcaDe(raiz), JSON.stringify({ nome: 'ponto', em: '2020-01-01T00:00:00Z' }))
+  assert.equal(await n.retomar('ponto'), null)
+  assert.deepEqual(chamadas.vercel, [])
+})
+test('estava na nuvem: ao abrir, o computador volta a acompanhar, sem publicar junto', async () => {
+  const { raiz } = obra(); const { d, chamadas } = deps()
+  const n = criarNoAr({ raiz, ...d, nuvem: { pode: async () => ({ ok: true }), iniciar: async () => { throw new Error('não pede de novo') }, andamento: async () => ({ est: { fase: 'noar', passos: [], achados: [], endereco: 'https://ponto.vercel.app', erro: null } }) } })
+  fs.writeFileSync(marcaDe(raiz), JSON.stringify({ nome: 'ponto', em: d.agora ? d.agora().toISOString() : new Date().toISOString(), nuvem: true }))
+  assert.equal(await n.retomar('ponto'), 'acompanha'); await n._esperar('ponto')
+  assert.equal(n.estado('ponto').fase, 'noar'); assert.deepEqual(chamadas.vercel, [])
+})

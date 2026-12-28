@@ -7,6 +7,8 @@ import { AINDA_NAO_DEU, NAO_DEU, PEDIR_TELA, TRAVOU, doAtlas, ehPaginaId, normal
 import './ajuda.css'
 import { Trabalhando } from '../ui/Trabalhando'
 import { guiaDaAjuda } from './guia-da-ajuda'
+import { OQueConferiu } from './sucesso/OQueConferiu'
+import type { NivelEscolhido, PonteSucesso } from './sucesso/ponte-sucesso'
 import type { Guia } from './guias-site'
 
 const RECADO_IMAGEM = 'Não consegui usar essa imagem. Mande um print em PNG, JPG ou WebP de até 20 MB, ou conte com palavras.'
@@ -38,6 +40,9 @@ interface Props {
   /** Luiz (25/12/2026 07h22): a conversa anterior desta obra volta quando a Ajuda reabre (nada é mandado de novo). */
   historico?: Mensagem[]
   onConversa?: (m: Mensagem[]) => void
+  /** Agente de sucesso: o que ele conferiu e quanto olha. */
+  sucesso?: PonteSucesso
+  onNivel?: (n: NivelEscolhido) => void
 }
 
 /** Pedidos prontos (Luiz, 09/12/2026, opção A): mostram o que o Claude sabe fazer, e um toque já manda. */
@@ -66,7 +71,7 @@ function QuadroPrint({ print }: { print: PrintAjuda }) {
  * F17: a Ajuda do Atlas (prototipo/F17Ajuda), painel lateral de 520 px. Todo o suporte é o próprio Atlas.
  * A conversa vai pela porta `PonteAjuda` (o Claude por baixo); o que o cliente falou, escreveu ou mostrou é DADO.
  */
-export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto, onLigarConta, abrirGuia, escondida = false, historico: conversaAnterior, onConversa }: Props) {
+export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto, onLigarConta, abrirGuia, escondida = false, historico: conversaAnterior, onConversa, sucesso, onNivel }: Props) {
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
@@ -327,6 +332,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
           <div className="at-ajuda-p__pedidos" role="group" aria-label="Peça qualquer coisa">
             <span className="at-ajuda-p__rot">Peça qualquer coisa</span>
             {(contexto.pasta || contexto.obra ? PEDIDOS_OBRA : PEDIDOS_GERAIS).map((p) => <button key={p} type="button" onClick={() => void enviar(p)}>{p}</button>)}
+            {sucesso?.resumo && <OQueConferiu ponte={sucesso} onNivel={onNivel} />}
           </div>
         )}
         {prints.length > 0 && (

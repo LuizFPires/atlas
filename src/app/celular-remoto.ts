@@ -20,6 +20,8 @@ import type { ModoObra, PonteConstrucao, PonteModoObra } from './ponte-construca
 import { situacaoDaObra, type LinhaAtividade, type LinhaDiario, type PontePainel, type RodadaConsumo } from './ponte-painel'
 import { momentoDaObra, type MomentoObra } from './momento-obra'
 import type { VivaObra } from '../celular/ObraViva'
+import { acaoNoCelular, lerLonge, type AcaoSucesso, type PercebeuCelular, type PonteSucesso } from './sucesso/ponte-sucesso'
+import type { TipoSinal } from './sucesso/sinais'
 import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
 import { textoDaEscolha } from './mudancas-prontas'
@@ -54,7 +56,7 @@ export interface TravaEnvio { obra_id: string; obra_nome: string; tipo: 'parada'
 const SEM_CAUSA_AJUDA = 'A Ajuda do Atlas não achou a causa só conversando. Repita o passo do cliente no sistema de verdade, descubra a causa e corrija.'
 const TIPOS_TRAVA: Array<TravaEnvio['tipo']> = ['parada', 'defeito', 'pedido', 'retomada', 'entrega']
 export const TIPOS_PEDIDO_REMOTO = ['obra_nova', 'ajuste', 'aprovar_telas', 'nome', 'construir', 'pausar', 'continuar', 'foto_ajuda', 'testar', 'entrevistar', 'aprovar_etapa', 'decidir', 'ajuda',
-  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes', 'jeito', 'tampa'] as const
+  'ligar_conta', 'chave_conta', 'ocorrencia', 'trava', 'publicar', 'mudanca', 'teste_pausa', 'repetir', 'modo', 'atualizar', 'app_pronto', 'revisao_geral', 'decisoes', 'jeito', 'tampa', 'olhar'] as const
 export type TipoPedido = (typeof TIPOS_PEDIDO_REMOTO)[number]
 export type FaseProjeto = 'na_fila' | 'perguntas' | 'visual_no_computador' | 'desenhando' | 'telas_prontas' | 'ajustando' | 'pensando_nomes' | 'nomes_prontos' | 'pronto_para_construir' | 'construindo' | 'erro' | 'jeitos'
 
@@ -142,6 +144,10 @@ export interface NotebookCelular {
   /** Versão do Atlas neste notebook e a versão nova já baixada (pronta para instalar), se houver. */
   versao?: string | null
   versaoNova?: string | null
+  /** Agente de sucesso: a resposta à última olhada, ou o que o computador percebeu com a pessoa longe. */
+  percebeu?: PercebeuCelular
+  /** Este notebook sabe olhar a tela do celular. Atlas antigo: não manda. */
+  olha?: true
   /** Contas novas que uma obra pediu e ainda não estão ligadas (Fly.io, 29/11/2026). Atlas antigo: não manda. */
   pedidas?: ContaPedida[]
   /** Luiz (10/12/2026): qual obra pediu cada conta ("Cobrança do FIO"). */
@@ -282,6 +288,8 @@ export interface PontesRemoto {
   licenca?: PonteLicenca
   cota?: PonteCota
   tampa?: PonteTampa
+  /** Agente de sucesso (27/12/2026): a tela do celular também é olhada pelo Claude daqui. */
+  sucesso?: Pick<PonteSucesso, 'investigar'>
   /** M82: montar o app pronto (que é do cliente) como obra nova. */
   appsProntos?: { montar(segmento: string, nome: string): Promise<{ pasta: string; nome: string }> }
   /** Atualização do Atlas (a mesma do aviso "Versão nova" do computador). */
@@ -291,7 +299,7 @@ export interface PontesRemoto {
 }
 
 const OCUPADO: Record<TipoPedido, string> = {
-  obra_nova: 'Desenhando as telas', decisoes: 'Guardando as suas decisões', jeito: 'Guardando o visual e desenhando as telas', tampa: 'Ajustando a tampa', ajuste: 'Ajustando as telas', aprovar_telas: 'Pensando nos nomes', nome: 'Guardando o nome',
+  obra_nova: 'Desenhando as telas', decisoes: 'Guardando as suas decisões', jeito: 'Guardando o visual e desenhando as telas', tampa: 'Ajustando a tampa', olhar: 'Olhando a tela com você', ajuste: 'Ajustando as telas', aprovar_telas: 'Pensando nos nomes', nome: 'Guardando o nome',
   construir: 'Preparando a obra', pausar: 'Pausando a obra', continuar: 'Continuando a obra', foto_ajuda: 'Levando a foto para a Ajuda',
   testar: 'Começando o teste da ideia', entrevistar: 'Entrevistando um agente',
   aprovar_etapa: 'Seguindo para a próxima etapa', decidir: 'Seguindo com a sua escolha', ajuda: 'A Ajuda do Atlas está respondendo',
@@ -1000,6 +1008,17 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         if (!r?.ok) throw new ErroLeigo('O Windows não deixou o Atlas mudar isso. Deixe a tampa aberta enquanto houver obra.')
         return 'Pronto. Na tomada, o notebook continua a obra com a tampa fechada.'
       }
+      // Agente de sucesso no celular: a investigação anda por fora, para não segurar os outros pedidos.
+      case 'olhar': {
+        if (!p.sucesso) return
+        const o = ped.obra_id === ID_NOTEBOOK ? null : await ligadaOuPasta(ped.obra_id).catch(() => null)
+        const pedido = { sinal: String(ped.dados.sinal ?? '') as TipoSinal, tela: `celular:${String(ped.dados.tela ?? '')}`.slice(0, 40), detalhe: String(ped.dados.detalhe ?? ''), texto: String(ped.dados.texto ?? ''), ...(o ? { pasta: o.pasta } : {}), acoes: ['cel-contas', 'cel-obra', 'cel-notebook', 'conversar'] as AcaoSucesso[] }
+        void p.sucesso.investigar(pedido).catch(() => null).then((a) => {
+          percebeu = { pedido: ped.id, em: new Date().toISOString(), ...(o ? { obra: ped.obra_id } : {}), ...(a ? { aviso: { ...a, acao: acaoNoCelular(a.acao) } } : { nada: true as const }) }
+          return publicarNotebook(true)
+        }).catch(() => {})
+        return
+      }
       case 'atualizar': {
         if (!p.atualizacao) throw new ErroLeigo(ATUALIZE)
         if (!(await p.atualizacao.pronta().catch(() => null))) throw new ErroLeigo('A versão nova ainda está chegando no notebook. Tente de novo em alguns minutos.')
@@ -1011,7 +1030,8 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         }
         memoria.religar?.(andando)
         await canal.responder(ped.id, 'feito', 'O Atlas do notebook está se atualizando. Ele volta em uns 2 minutos e as obras continuam sozinhas.').catch(() => {})
-        if (!(await p.atualizacao.instalar())) { memoria.religar?.([]); throw new ErroLeigo('O notebook não conseguiu instalar agora. Tente de novo daqui a pouco.') }
+        const publicandoAgora = () => { memoria.religar?.([]); throw new ErroLeigo('O notebook está publicando agora. Ele se atualiza sozinho assim que terminar.') }
+        if (!(await p.atualizacao.instalar().catch((e: unknown) => (e instanceof Error && e.message.includes('publicando-agora') ? publicandoAgora() : Promise.reject(e))))) { memoria.religar?.([]); throw new ErroLeigo('O notebook não conseguiu instalar agora. Tente de novo daqui a pouco.') }
         return
       }
       case 'repetir': {
@@ -1221,6 +1241,13 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   }
   let ultimoNotebook = { chave: '', em: 0 }
   let contasCache: { em: number; s: SituacaoContas | null } = { em: 0, s: null }
+  // Agente de sucesso: a última resposta ao celular, ou o que o computador percebeu com a pessoa longe dele. Vale 30 minutos.
+  let percebeu: PercebeuCelular | null = null
+  function paraOCelular(): PercebeuCelular | null {
+    const l = lerLonge()
+    if (l && (!percebeu || l.em > percebeu.em)) { const pasta = l.obra; const id = pasta ? Object.entries(memoria.ler()).find(([, o]) => o.pasta === pasta)?.[0] : undefined; percebeu = { em: l.em, ...(l.aviso ? { aviso: { ...l.aviso, acao: acaoNoCelular(l.aviso.acao) } } : { nada: true as const }), ...(id ? { obra: id } : {}) } }
+    return percebeu && Date.now() - Date.parse(percebeu.em) < 30 * 60_000 ? percebeu : null
+  }
   async function publicarNotebook(forcar = false) {
     if (!canal.notebook) return
     if (p.contas && (forcar || Date.now() - contasCache.em > 5 * 60_000)) contasCache = { em: Date.now(), s: await p.contas.situacao().catch(() => contasCache.s) }
@@ -1238,7 +1265,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const semChave = !!(p.contas?.supabaseEndereco && p.contas?.supabaseCodigo)
     const cfgNuvem = p.nuvem?.liberarNoAr ? await p.nuvem.config().catch(() => null) : null
     const noarPergunta = !!(cfgNuvem && cfgNuvem.ligada && !cfgNuvem.noarPerguntado)
-    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, ...(tampa !== null ? { tampaPeloCelular: true } : {}), versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(p.contas?.chaveGithub ? { githubChave: true } : {}), ...(ch?.fixa ? { fechaduraFixa: true } : {}), ...(noarPergunta ? { noarPergunta: true as const } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}) }
+    const n: NotebookCelular = { contas: contasCache.s ? { ...contasCache.s, ...(pag ? { pagamento: { ligado: pag.ligado, usuario: null, gateway: pag.gateway, teste: pag.teste } } : {}) } : contasCache.s, login: login ? { conta: login.conta, codigo: login.codigo } : null, loginErro, chave: ch?.publica ?? null, tampa, ...(tampa !== null ? { tampaPeloCelular: true } : {}), ...(p.sucesso ? { olha: true as const } : {}), versao, versaoNova, pedidas, ...(Object.keys(pedidasPor).length ? { pedidasPor } : {}), ...(semChave ? { entrarSupabase: true } : {}), ...(p.contas?.chaveVercel ? { vercelChave: true } : {}), ...(p.contas?.chaveGithub ? { githubChave: true } : {}), ...(ch?.fixa ? { fechaduraFixa: true } : {}), ...(noarPergunta ? { noarPergunta: true as const } : {}), ...(supabaseEntrada ? { supabase: { url: supabaseEntrada.url } } : {}), ...(paraOCelular() ? { percebeu: paraOCelular()! } : {}) }
     const k = JSON.stringify(n)
     if (!forcar && k === ultimoNotebook.chave && Date.now() - ultimoNotebook.em < 5 * 60_000) return
     await canal.notebook(n)

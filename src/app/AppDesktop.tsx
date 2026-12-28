@@ -110,7 +110,7 @@ import { configCompra, iniciarCompra, type ResultadoCompra } from '../web/compra
 import { criarRevisaoFixture, type PonteRevisao } from './ponte-revisao'
 import { criarPonteFixture, ponteDoAmbiente, type EstadoPreparo, type PonteDesktop } from './ponte'
 import { AgenteSucesso } from './sucesso/AgenteSucesso'
-import type { AcaoSucesso } from './sucesso/ponte-sucesso'
+import { guardarLonge, type AcaoSucesso, type NivelEscolhido } from './sucesso/ponte-sucesso'
 import { telaInicial, TELA_ATIVACAO, TELA_CELULAR, TELA_CLAUDE, TELA_CONTAS, TELA_NUVEM, TELA_RETOMAR } from './tela'
 import { OndeTrabalha } from './Nuvem'
 import { criarMelhoriaFixture, type PonteMelhoria } from './ponte-melhoria'
@@ -202,6 +202,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   // A Ajuda do Atlas: o Claude por baixo, atrás de uma porta. Sem adaptador real, não finge que entendeu.
   const ponteAjuda = useMemo<PonteAjuda>(() => ajuda ?? (modoFixture() ? criarAjudaFixture() : (ponte.ajuda ?? ajudaIndisponivel)), [ajuda, ponte])
   // Casos que o Atlas não resolveu vão ao painel do administrador (ocorrencias_admin, M7); sem adaptador real, não finge que anotou.
+  const [nivelDoAgente, setNivelDoAgente] = useState<NivelEscolhido>('auto')
+  useEffect(() => { void ponte.sucesso?.resumo?.().then((r) => setNivelDoAgente(r.nivel), () => {}) }, [ponte])
   const ponteCasos = useMemo<PonteCasosAdmin>(() => casos ?? (modoFixture() ? criarCasosFixture() : (ponte.casos ?? casosIndisponivel)), [casos, ponte])
   // "Chamar o Claude" do menu com a Ajuda já aberta: liga/desliga o microfone dela, sem recriar o painel (recriar cancelava a
   // gravação e recomeçava: a fala nunca era escrita; Luiz, 24/11/2026).
@@ -580,7 +582,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
       setFotoCelular(foto)
       setPainelAjuda((a) => a ?? { contexto: { origem: 'menu', ...(pasta ? { pasta } : {}) }, n: Date.now() })
     }
-    const ex = criarExecutorRemoto({ ideia: ponteIdeia, melhoria: ponteMelhoria, obras: ponteObras, prototipo: pontePrototipo, estilo: ponteEstilo, batismo: ponteBatismo, construcao: pontesModo.construcao, modos: pontesModo.modos, painel: pontePainel, arquivos: ponteArquivos, aoFotoAjuda, testar: ponteTestar, ajuda: ponteAjuda, contas: ponteLigar ?? undefined, nuvem: ponteNuvem, ocorrencias: ponteOcorrencias, travas: ponteTravas, noAr: ponteNoAr, posobra: pontePosObra, licenca: ponteLicenca, cota: ponteCota, tampa: ponte.tampa, atualizacao: ponte.atualizacao, appsProntos: ponte.appsProntos, chave: () => chaveDoCofre(ponte.cofre) }, canal, criarMemoriaRemotoLocal())
+    const ex = criarExecutorRemoto({ ideia: ponteIdeia, melhoria: ponteMelhoria, obras: ponteObras, prototipo: pontePrototipo, estilo: ponteEstilo, batismo: ponteBatismo, construcao: pontesModo.construcao, modos: pontesModo.modos, painel: pontePainel, arquivos: ponteArquivos, aoFotoAjuda, testar: ponteTestar, ajuda: ponteAjuda, contas: ponteLigar ?? undefined, nuvem: ponteNuvem, ocorrencias: ponteOcorrencias, travas: ponteTravas, noAr: ponteNoAr, posobra: pontePosObra, licenca: ponteLicenca, cota: ponteCota, tampa: ponte.tampa, sucesso: ponte.sucesso, atualizacao: ponte.atualizacao, appsProntos: ponte.appsProntos, chave: () => chaveDoCofre(ponte.cofre) }, canal, criarMemoriaRemotoLocal())
     return ligarCelularRemoto(ex)
   }, [remotoLigado, ponte, ponteIdeia, ponteObras, pontePrototipo, ponteEstilo, ponteBatismo, pontesModo, pontePainel, ponteArquivos, ponteAjuda, ponteTestar, ponteLigar, ponteOcorrencias, ponteTravas, ponteNoAr, pontePosObra, ponteLicenca, ponteCota, ponteMelhoria, ponteNuvem])
 
@@ -630,7 +632,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     if (o.etapa === 'telas' && pontePrototipo.adotarImportado) { setAbrindoObra(o.nome); void pontePrototipo.adotarImportado(o.pasta).catch(() => {}).finally(() => { setAbrindoObra(null); setFluxo('telas') }); return }
     setFluxo(o.etapa)
   }
-  const painelDeAjuda = painelAjuda ? <Ajuda key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} propor={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (texto) => { setObraAtual({ nome: painelAjuda.contexto.obra ?? obraAtual?.nome ?? '', pasta: painelAjuda.contexto.pasta! }); setMelhoriaInicial(texto); setPropostaJa(true); setAtivo('posobra') } : undefined} onDeuCerto={painelAjuda.contexto.pasta ? () => voltarAObraDepoisDeResolver(pontePainel, painelAjuda.contexto.pasta!) : undefined} onLigarConta={ponteLigar && painelAjuda.contexto.pasta ? (conta) => {
+  const painelDeAjuda = painelAjuda ? <Ajuda sucesso={ponte.sucesso} onNivel={setNivelDoAgente} key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} propor={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (texto) => { setObraAtual({ nome: painelAjuda.contexto.obra ?? obraAtual?.nome ?? '', pasta: painelAjuda.contexto.pasta! }); setMelhoriaInicial(texto); setPropostaJa(true); setAtivo('posobra') } : undefined} onDeuCerto={painelAjuda.contexto.pasta ? () => voltarAObraDepoisDeResolver(pontePainel, painelAjuda.contexto.pasta!) : undefined} onLigarConta={ponteLigar && painelAjuda.contexto.pasta ? (conta) => {
     const { obra, pasta } = painelAjuda.contexto
     setPainelAjuda(null); setFotoCelular(null); setGuiaAjuda(null)
     if (!(tela === TELA_RETOMAR && paradaF12)) { setObraAtual({ nome: obra ?? obraAtual?.nome ?? '', pasta: pasta! }); setFluxo('lista'); setAtivo('obra') }
@@ -651,7 +653,8 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     ...(obraAtual && telaDoAgente !== 'obra' ? { 'abrir-obra': () => irParaObra('lista') } : {}),
   }
   const agente = ponte.sucesso && !modoFixture() ? <AgenteSucesso ponte={ponte.sucesso} tela={telaDoAgente} papel={papelDaTela} pasta={pastaDoAgente?.pasta} acoes={acoesDoAgente} pausado={!!painelAjuda || !!emailCompra}
-    nivel={planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max') ? 'sempre' : 'sinais'}
+    nivel={nivelDoAgente === 'sempre' || (nivelDoAgente === 'auto' && planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max')) ? 'sempre' : 'sinais'}
+    onLonge={(a) => { guardarLonge({ em: new Date().toISOString(), aviso: a, ...(pastaDoAgente ? { obra: pastaDoAgente.pasta } : {}) }); void ponte.sucesso?.avisarCelular?.(a.titulo, a.texto).catch(() => {}) }}
     onConversar={(a) => abrirAjuda({ origem: 'menu', ...(pastaDoAgente ? { obra: pastaDoAgente.nome, pasta: pastaDoAgente.pasta } : {}), pedido: `O Atlas percebeu: ${a.titulo}. ${a.texto} Me ajude a resolver.` })} /> : null
   const com = (n0: ReactNode) => { const n = guiaAjuda ? <GuiaSite guia={guiaAjuda} navegador={modoFixture() ? undefined : ponte.navegador} onFim={() => setGuiaAjuda(null)} onVoltar={() => setGuiaAjuda(null)} /> : n0; return <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoTrocarClaude.Provider value={trocarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{agente}{compra}{painelDeAjuda ? null : <StatusVoz />}{perguntaCidade}</ContextoLicenca.Provider></ContextoPlano.Provider></ContextoTrocarClaude.Provider></ContextoConectarClaude.Provider></ProvedorIdioma> }
   // Cortesia/teste vencido: nada funciona, nenhum menu, nenhuma Ajuda. Só o aviso e a compra (que fecha sozinha ao pagar).

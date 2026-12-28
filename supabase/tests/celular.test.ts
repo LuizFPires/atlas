@@ -407,6 +407,7 @@ describe('tudo pelo celular (contas, ocorrência, trava, publicar, mudança, tes
       ['modo', { modo: 'passo' }, { modo: 'passo' }],
       ['atualizar', { x: 1 }, {}],
       ['tampa', { x: 1 }, {}],
+      ['olhar', { sinal: 'parado', tela: 'contas', texto: 'Ligue o GitHub', y: 1 }, { sinal: 'parado', tela: 'contas', texto: 'Ligue o GitHub', detalhe: '' }],
       ['app_pronto', { segmento: 'academia', nome: ' Corpo em Dia ', extra: 1 }, { segmento: 'academia', nome: 'Corpo em Dia' }],
     ]
     for (const [tipo, dados] of pedidos) expect((await cel('/portal/celular/pedido', { tipo, obra_id: 'ponto', dados })).status, tipo).toBe(200)
