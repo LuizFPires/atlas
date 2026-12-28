@@ -10553,9 +10553,11 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		].includes(j.laudo) ? j.laudo : "reprovado";
 		const achados = (Array.isArray(j.bloqueia) ? j.bloqueia : []).slice(0, 6).map((s) => umaLinha(s, 240)).filter(Boolean);
 		if (laudo === "reprovado" && achados.length === 0) achados.push("A vistoria não aprovou, mas não disse o motivo. O Atlas vai conferir de novo.");
+		const titulo = laudo === "reprovado" && typeof j.titulo === "string" ? umaLinha(j.titulo, 60) : "";
 		return {
 			laudo,
-			achados: laudo === "reprovado" ? achados : []
+			achados: laudo === "reprovado" ? achados : [],
+			...titulo ? { titulo } : {}
 		};
 	}
 	const ITENS_DA_VISTORIA = [
@@ -10572,7 +10574,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		"O Atlas já conferiu por máquina se há chave secreta nos arquivos e vai conferir as trancas das tabelas no banco de verdade. Você olha o sistema INTEIRO atrás do que só lendo se descobre. Aponte só o que impede abrir ao público:",
 		...ITENS_DA_VISTORIA.map((t, i) => `${i + 1}. ${t}`),
 		"Explique cada problema em uma frase em português simples, para quem não programa (ex.: \"Um funcionário conseguia ver o ponto de outro funcionário.\"), e diga o arquivo.",
-		"Responda SOMENTE com JSON: {\"laudo\":\"aprovado|aprovado-com-ressalvas|reprovado\",\"bloqueia\":[\"frase simples\"]}"
+		"Responda SOMENTE com JSON: {\"laudo\":\"aprovado|aprovado-com-ressalvas|reprovado\",\"titulo\":\"se reprovou, o conserto em até 45 letras, sem ponto final (ex.: Corrigir a página de privacidade)\",\"bloqueia\":[\"frase simples\"]}"
 	].join("\n");
 	/**
 	* deps:
@@ -10584,7 +10586,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	*  sondar(url) -> {status, cabecalhos, corpo}                         (só https://<nome>.vercel.app)
 	*  lerDeFora(ref, chave pública, tabela) -> {status, linhas}          (tentativa de leitura SEM login, só <ref>.supabase.co/rest/v1)
 	*  perguntar(pasta, pedido) -> texto                                  (disparo só leitor)
-	*  corrigir(pasta, achados[]) -> void                                 (posobra pela linha da obra)
+	*  corrigir(pasta, achados[], titulo?) -> void                                 (posobra pela linha da obra)
 	*  linhaRodando(pasta) -> boolean                                     (a correção ainda está na linha?)
 	*  esperar(ms), agora(), gerarSenha()
 	*/
@@ -12100,7 +12102,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				}
 				e.passos[p] = s;
 			};
-			const pontos = async (passo, achados) => {
+			const pontos = async (passo, achados, titulo = "") => {
 				marca(passo, "atencao");
 				if (e.fora) {
 					marca(passo, "erro");
@@ -12113,6 +12115,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					return;
 				}
 				e.achados = achados;
+				e.tituloAchados = titulo;
 				e.fase = "vistoria";
 				if (!corrigirSozinho || autoTentou.has(pasta)) return;
 				autoTentou.add(pasta);
@@ -12120,7 +12123,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					if (antesDeCorrigir) await antesDeCorrigir(pasta);
 				} catch {}
 				try {
-					await corrigir(pasta, achados);
+					await corrigir(pasta, achados, titulo);
 				} catch (x) {
 					e.conserto = String(x && x.message || "falhou").slice(0, 60);
 					return;
@@ -12146,7 +12149,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					if (chaves.length) return pontos("vistoria", chaves);
 					sub(e, "Conferindo segurança, privacidade e acessos", { costume: [60, 180] });
 					const laudo = laudoDoTexto(await vistoriaEsperandoCota(pasta, e));
-					if (laudo.laudo === "reprovado") return pontos("vistoria", laudo.achados);
+					if (laudo.laudo === "reprovado") return pontos("vistoria", laudo.achados, laudo.titulo);
 				}
 				if (!pularVistoria) contar(e, "Vistoria aprovada.");
 				marca("vistoria", "feito");
@@ -12760,7 +12763,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				const doBanco = e && e.fase === "erro" && e.erro && CORRIGIVEIS[e.erro.motivo] ? [CORRIGIVEIS[e.erro.motivo](e.erro.detalhe || "", e)] : null;
 				if (e && e.fora) throw new Error("escolha-de-novo");
 				if (!e || !doBanco && (e.fase !== "vistoria" || e.achados.length === 0)) throw new Error("nada-para-corrigir");
-				await corrigir(pasta, doBanco || e.achados);
+				await corrigir(pasta, doBanco || e.achados, doBanco ? "" : e.tituloAchados || "");
 				e.fase = "corrigindo";
 				e.achados = [];
 				e.promessa = (async () => {

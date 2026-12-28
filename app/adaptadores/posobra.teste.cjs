@@ -1183,3 +1183,22 @@ test('mudança que o Atlas antigo deu como pronta sem construir: volta sozinha p
   fs.writeFileSync(path.join(raiz, 'obra', '.atlas', 'pausa-publicar.json'), JSON.stringify({ branch: 'feat/m3', religar: true }))
   assert.equal((await p.historico('obra')).find((x) => x.id === 'p002').status, 'para-conferir')
 })
+
+// Luiz (28/12/2026 19h38, FIO, prints): "Engraçado que não foi eu que fez esse pedido. Sabe me dizer de onde veio?"
+test('o que a vistoria achou diz que veio do Atlas e tem título que se entende, também nos já gravados', async () => {
+  const m = montar()
+  const texto = 'Antes de abrir ao público, falta corrigir: A página de privacidade diz que os dados não são repassados a terceiros, mas são.'
+  await m.p.executar('obra', { tipo: 'quebrou', texto, prints: [] }, { ...PLANO, titulo: 'Corrigir a página de privacidade' })
+  let [h] = await m.p.historico('obra')
+  assert.equal(h.origem, 'vistoria')
+  assert.equal(h.titulo, 'Corrigir a página de privacidade')
+  // Gravado por uma versão antiga: dizia "pedido" e não tinha título.
+  const arq = path.join(m.raiz, 'obra', 'posobra', 'historico.json')
+  const hist = JSON.parse(fs.readFileSync(arq, 'utf8'))
+  hist.pedidos[0].origem = 'pedido'
+  delete hist.pedidos[0].titulo
+  fs.writeFileSync(arq, JSON.stringify(hist))
+  ;[h] = await m.p.historico('obra')
+  assert.equal(h.origem, 'vistoria')
+  assert.match(h.titulo, /^A página de privacidade diz que/)
+})

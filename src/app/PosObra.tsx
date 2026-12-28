@@ -53,6 +53,8 @@ interface Props {
   /** Veio de um botão "pedir mudança": já abre o formulário. */
   abrirPedido?: boolean
   onPedidoAberto?: () => void
+  /** Como está a publicação desta obra agora (null = não está publicando). */
+  publicacao?: () => Promise<'rodando' | 'corrigindo' | null>
 }
 
 const ROTULO_STATUS: Record<StatusPedido, string> = { 'no-ar': 'No ar', 'para-conferir': 'Para conferir', 'em-andamento': 'Em andamento', cancelada: 'Cancelada', descartada: 'Descartada' }
@@ -86,7 +88,7 @@ function horaGuardado(iso: string): string {
   return hoje ? fmt({ hour: '2-digit', minute: '2-digit' }) : fmt({ day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
-export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000, comecarJa = false, estadoObra, esperas, abrirPedido = false, onPedidoAberto }: Props) {
+export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politica = politicaIndisponivel, onAjuda, onVerTeste, onColocarNoAr, textoInicial, contaLigada, onLigarConta, nuvemTentarMs = 30_000, comecarJa = false, estadoObra, esperas, abrirPedido = false, onPedidoAberto, publicacao: lerPublicacao }: Props) {
   // Contas novas que esta mudança pede e ainda não estão ligadas (o aviso some quando liga).
   const [faltaConta, setFaltaConta] = useState<ContaNova[]>([])
   const [avisoHist, setAvisoHist] = useState('')
@@ -204,6 +206,16 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
   useEffect(() => { lerEsperas.current = esperas?.ler })
   const olharEsperas = useCallback(async () => { const l = await lerEsperas.current?.().catch(() => null); if (l && vivo.current) setPedeVoce(l) }, [])
   useEffect(() => { const t0 = setTimeout(() => void olharEsperas(), 0); const t = setInterval(() => void olharEsperas(), 10_000); return () => { clearTimeout(t0); clearInterval(t) } }, [olharEsperas, obra.pasta])
+  // Luiz (28/12/2026 19h38): publicação parada esperando a correção da vistoria. O cartão não oferece "Publicar" de novo.
+  const [publicacao, setPublicacao] = useState<'rodando' | 'corrigindo' | null>(null)
+  const lerPub = useRef(lerPublicacao)
+  useEffect(() => { lerPub.current = lerPublicacao })
+  useEffect(() => {
+    const ler = () => { lerPub.current?.().then((f) => { if (vivo.current) setPublicacao(f) }, () => {}) }
+    const t0 = setTimeout(ler, 0)
+    const t = setInterval(ler, 10_000)
+    return () => { clearTimeout(t0); clearInterval(t) }
+  }, [obra.pasta])
   // Luiz (24/12/2026): com pedido andando, a % e a previsão do cartão Em andamento se atualizam sozinhas.
   const temAndando = historico.some((h) => h.status === 'em-andamento' || h.prova === 'conferindo')
   const [parada, setParada] = useState<ParadaExplicada | null>(null)
@@ -430,7 +442,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
               {h.status === 'em-andamento' && h.andamento && <p className={`at-pos__prova at-pos__prova--${h.andamento === 'demorando' || h.andamento === 'teste' ? 'vista' : 'sem-prova'}`}>{TEXTO_ANDAMENTO[h.andamento]}</p>}
               {aberto === h.id && (
                 <div className="at-pos__hist-todo">
-                  {h.texto && <><span className="at-pos__plano-rot">O QUE VOCÊ PEDIU</span><p>{textoDaObra(h.texto, 4000)}</p></>}
+                  {h.texto && <><span className="at-pos__plano-rot">{h.origem === 'vistoria' ? 'O QUE O ATLAS ACHOU' : 'O QUE VOCÊ PEDIU'}</span><p>{textoDaObra(h.texto, 4000)}</p></>}
                   {h.combinado && h.combinado.length > 0 && <><span className="at-pos__plano-rot">O QUE O ATLAS COMBINOU</span><p>{textoDaObra(h.combinado[0], 400)}</p><ol>{h.combinado.slice(1).map((c, i) => <li key={i}>{textoDaObra(c, 400)}</li>)}</ol></>}
                 </div>
               )}
@@ -641,7 +653,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
               </div>
             </article>
           ))}
-          <CartaoPublicar prontas={prontas} ocupado={abrindo} acoes={(h) => <>
+          <CartaoPublicar publicacao={publicacao} prontas={prontas} ocupado={abrindo} acoes={(h) => <>
             {naoFicouDe?.id !== h.id && confirmar !== h.id && (
               <div className="at-qm__acoes">
                 {posobra.naoFicou && <button type="button" className="at-qm__sec" disabled={controlando || ajustandoMudanca} onClick={() => { setNaoFicouDe(h); setNaoFicouTxt(''); setConfirmar(null); setRecadoHist(''); setAvisoHist('') }}>Não ficou assim</button>}
@@ -659,7 +671,7 @@ export function PosObra({ obra, posobra, arquivos, licenca, onAcompanhar, politi
         <section className="at-qm__lado" aria-label="Com o Atlas">
           <div className="at-qm__tit"><h2>Com o Atlas</h2><span>{comAtlas === 0 ? 'nada sendo feito agora' : `${parada && daVez.length ? 'parado' : 'trabalhando'} em ${comAtlas === 1 ? '1 pedido' : `${comAtlas} pedidos`}`}</span></div>
           {(!parada?.voce || pedeVoce.length > 0) && daVez.map((h) => h.andamento === 'teste' ? fichaHist(h) : (
-            <CartaoFazendo key={h.id} h={h} parada={parada} sinal={sinal} agora={agora}>
+            <CartaoFazendo key={h.id} h={h} publicaDepois={publicacao === 'corrigindo'} parada={parada} sinal={sinal} agora={agora}>
               {h.podeCancelar && !!posobra.cancelar && confirmar !== h.id && <button type="button" className="at-pos__cancelar" disabled={controlando} onClick={() => { setConfirmar(h.id); setRecadoHist(''); setAvisoHist('') }} aria-label={`Cancelar ${textoDaObra(h.nome, 60)}`}>Cancelar</button>}
               {extrasHist(h, 'Cancelar')}
             </CartaoFazendo>

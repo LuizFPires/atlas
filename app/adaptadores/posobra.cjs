@@ -106,7 +106,7 @@ function tituloDoPedido(texto, max = 48) {
   let t = String(texto || '')
   const m = /precisa mudar na obra:\s*([\s\S]+)/.exec(t)
   if (m) t = m[1]
-  else t = t.replace(/^Pedido feito na Ajuda do Atlas\.\s*/, '')
+  else t = t.replace(/^Pedido feito na Ajuda do Atlas\.\s*/, '').replace(RE_ANTES_DE_ABRIR, '')
   t = umaLinha(t.split('\n')[0], 400)
   const frase = /^(.{12,}?)[.!?](\s|$)/.exec(t)
   if (frase) t = frase[1]
@@ -115,9 +115,11 @@ function tituloDoPedido(texto, max = 48) {
   const i = corte.lastIndexOf(' ')
   return `${corte.slice(0, i > 20 ? i : max).replace(/[\s,;:–—-]+$/, '')}…`
 }
-/** De onde o pedido veio: 'ajuda' (correção pela Ajuda), 'print' (só imagem) ou 'pedido'. */
+/** De onde o pedido veio: 'vistoria' (o Atlas achou antes de publicar; Luiz, 28/12/2026: "não foi eu que fez esse pedido"),
+ *  'ajuda' (correção pela Ajuda), 'print' (só imagem) ou 'pedido'. O texto vale mais que o gravado: os antigos diziam 'pedido'. */
 function origemDoPedido(h, texto) {
-  if (h && ['ajuda', 'print', 'pedido'].includes(h.origem)) return h.origem
+  if (RE_ANTES_DE_ABRIR.test(String(texto || ''))) return 'vistoria'
+  if (h && ['ajuda', 'print', 'pedido', 'vistoria'].includes(h.origem)) return h.origem
   if ((h && h.correcao === true) || /^Pedido feito na Ajuda do Atlas\./.test(String(texto || ''))) return 'ajuda'
   if (!String(texto || '').trim() && h && /print/i.test(String(h.nome || ''))) return 'print'
   return 'pedido'
@@ -1089,7 +1091,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         data: `${dataCurta(f.criadoEm || agora().toISOString())} · na fila`, status: 'em-andamento', fila: 'fila', podeCancelar: true, podeDescartar: false,
         ...(f.pedido && typeof f.pedido.texto === 'string' ? { texto: umaLinha(f.pedido.texto, 600) } : {}),
         titulo: umaLinha(f.plano && f.plano.titulo, 60) || tituloDoPedido(f.pedido && f.pedido.texto) || 'Mudança',
-        origem: f.correcao ? 'ajuda' : 'pedido', minutos: Number(f.plano && f.plano.minutos) || 20,
+        origem: origemDoPedido({ correcao: f.correcao }, f.pedido && f.pedido.texto), minutos: Number(f.plano && f.plano.minutos) || 20,
       }))
       const daVez = saida.find((x) => x.fila === 'agora')
       let comeca = daVez && daVez.terminaEm ? Date.parse(daVez.terminaEm) : NaN

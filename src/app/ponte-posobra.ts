@@ -82,7 +82,7 @@ export interface PedidoAnterior {
   combinado?: string[]
   /** Tela de Mudanças (03/12/2026): título curto (do plano ou tirado do texto), de onde veio, quanto já foi feito (só a que está sendo feita) e quando ficou pronta (ISO). */
   titulo?: string
-  origem?: 'pedido' | 'ajuda' | 'print'
+  origem?: 'pedido' | 'ajuda' | 'print' | 'vistoria'
   pct?: number
   prontoEm?: string
   /** Hora prevista de término da que está sendo feita (ISO) e se há print de como ficou. */

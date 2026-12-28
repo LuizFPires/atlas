@@ -1904,3 +1904,21 @@ test('estava na nuvem: ao abrir, o computador volta a acompanhar, sem publicar j
   assert.equal(await n.retomar('ponto'), 'acompanha'); await n._esperar('ponto')
   assert.equal(n.estado('ponto').fase, 'noar'); assert.deepEqual(chamadas.vercel, [])
 })
+
+// Luiz (28/12/2026 19h38, FIO): o conserto da vistoria aparecia como "Antes de abrir ao público, falta corrigir: A…".
+test('vistoria: o nome curto do que ela achou vai junto com o conserto, sozinho ou pelo botão', async () => {
+  const REPROVADO = '{"laudo":"reprovado","titulo":"Corrigir a página de privacidade","bloqueia":["A página de privacidade diz que nada vai a terceiros."]}'
+  assert.equal(laudoDoTexto(REPROVADO).titulo, 'Corrigir a página de privacidade')
+  assert.equal('titulo' in laudoDoTexto('{"laudo":"reprovado","titulo":7,"bloqueia":["x"]}'), false)
+  for (const sozinho of [true, false]) {
+    const { raiz } = obra()
+    const foi = []
+    let rodando = 2
+    const { d } = deps({ perguntar: async () => (foi.length ? APROVADO : REPROVADO), corrigir: async (p, a, titulo) => { foi.push(titulo) }, linhaRodando: () => rodando-- > 0 })
+    const n = criarNoAr({ raiz, ...d, corrigirSozinho: sozinho })
+    await n.iniciar('ponto', 'ponto')
+    await n._esperar('ponto')
+    if (!sozinho) { await n.corrigir('ponto'); await n._esperar('ponto') }
+    assert.deepEqual(foi, ['Corrigir a página de privacidade'])
+  }
+})

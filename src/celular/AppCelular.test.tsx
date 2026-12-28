@@ -505,6 +505,12 @@ test('lerMomento guarda "corrigir" só como sim ou não', () => {
   expect(r[1].ajuda).toEqual([{ de: 'atlas', texto: 'oi' }, { de: 'atlas', texto: 'ok', corrigir: true }])
 })
 
+test('lerMomento deixa passar a origem "vistoria" e descarta a desconhecida', () => {
+  const ped = (origem: string) => ({ id: 'p1', nome: 'x', status: 'em-andamento', fila: 'agora', podeCancelar: true, podeDescartar: false, origem })
+  const r = lerMomento({ obra_id: 'o1', nivel: 'trabalhando', titulo: 'x', acoes: [], ajuda: [], mudanca: { plano: null, pedidos: [ped('vistoria'), ped('outra')] } })!
+  expect(r[1].mudanca!.pedidos.map((p) => p.origem)).toEqual(['vistoria', undefined])
+})
+
 test('lerMomento descarta o que não confere (link que não é https, ação desconhecida)', () => {
   const r = lerMomento({ obra_id: 'o1', nivel: 'defeito', titulo: 'Parou', acoes: ['tentar', 'apagar_tudo'], ajuda: [{ de: 'atlas', texto: 'oi', pagina: 'javascript:alert(1)' }, { de: 'hacker', texto: 'x' }] })!
   expect(r[1].acoes).toEqual(['tentar'])
@@ -779,6 +785,29 @@ describe('tudo pelo celular', () => {
     expect(within(mud).getByText('Pausado enquanto publica · 23%')).toBeInTheDocument()
     expect(within(mud).getByText(/Continua sozinho quando a publicação terminar/)).toBeInTheDocument()
     expect(within(mud).queryByText(/da fila/)).toBeNull()
+  })
+
+  // Luiz (28/12/2026 19h38, prints): a aba dizia "Publicando agora · 5 minutos" com a publicação parada, e o achado da vistoria parecia pedido dele.
+  test('a vistoria achou algo: Publicar diz que espera a correção, e o pedido em obra diz que foi o Atlas que achou', async () => {
+    const noar = { ...noarParado, fase: 'corrigindo' as const, nome: 'orcamentos', passos: [{ titulo: 'Vistoria final', estado: 'atencao' as const }] }
+    const pedidos = [
+      { id: 'p1', nome: 'Filtros', status: 'para-conferir' as const, fila: null, podeCancelar: false, podeDescartar: true, prova: 'vista' as const },
+      { id: 'p2', nome: 'x', titulo: 'Corrigir a página de privacidade', origem: 'vistoria' as const, status: 'em-andamento' as const, fila: 'agora' as const, podeCancelar: true, podeDescartar: false, pct: 31 },
+    ]
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar, mudanca: { plano: null, pedidos } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    const mud = screen.getByRole('region', { name: 'Mudanças' })
+    await irEtapa('Publicar')
+    expect(within(mud).getByRole('status', { name: 'Esperando uma correção' })).toHaveTextContent('ele publica sozinho')
+    expect(within(mud).queryByText('Publicando agora')).toBeNull()
+    expect(within(mud).queryByText(/uns 5 minutos/)).toBeNull()
+    await irEtapa('Em obra')
+    expect(within(mud).getByText('Corrigir a página de privacidade')).toBeInTheDocument()
+    expect(within(mud).getByText('Achado pelo Atlas')).toBeInTheDocument()
+    expect(within(mud).getByText('O Atlas achou isto antes de publicar. Quando a correção terminar, ele publica sozinho.')).toBeInTheDocument()
   })
 
   // Luiz (27/12/2026 18h52, print): a fila vinha de cabeça para baixo e o "No ar" diminuía a cada pedido novo.

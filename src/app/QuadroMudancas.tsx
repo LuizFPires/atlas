@@ -28,9 +28,11 @@ interface PropsProntas {
   aviso?: string
   /** Os botões da mudança ("Não ficou assim", "Tirar esta mudança") e as perguntas deles. */
   acoes: (h: PedidoAnterior) => ReactNode
+  /** Publicação em andamento: 'corrigindo' = parada, esperando o Atlas corrigir o que a vistoria achou (Luiz, 28/12/2026). */
+  publicacao?: 'rodando' | 'corrigindo' | null
 }
 /** Um cartão só: as mudanças prontas estão DENTRO dele, e o próximo passo é um botão. */
-export function CartaoPublicar({ prontas, ocupado, onTestar, onOlhar, onPublicar, aviso, acoes }: PropsProntas) {
+export function CartaoPublicar({ prontas, ocupado, onTestar, onOlhar, onPublicar, aviso, acoes, publicacao = null }: PropsProntas) {
   const [aberta, setAberta] = useState<string | null>(null)
   // Luiz (26/12/2026 11h24): "Seria importante poder publicar uma a uma." As que passaram no teste já vêm marcadas.
   const [escolha, setEscolha] = useState<Record<string, boolean>>({})
@@ -66,7 +68,7 @@ export function CartaoPublicar({ prontas, ocupado, onTestar, onOlhar, onPublicar
           return (
             <li key={g.id} className={`at-qm__item at-qm__item--${g.situacao}`}>
               <div className="at-qm__linha">
-                {n > 1 && <input type="checkbox" className="at-qm__marca" checked={marcada(g)} disabled={ocupado !== null || testando > 0} aria-label={`Publicar: ${nome}`} onChange={(e) => { const v = e.target.checked; setEscolha((x) => ({ ...x, [g.id]: v })) }} />}
+                {n > 1 && <input type="checkbox" className="at-qm__marca" checked={marcada(g)} disabled={ocupado !== null || testando > 0 || publicacao !== null} aria-label={`Publicar: ${nome}`} onChange={(e) => { const v = e.target.checked; setEscolha((x) => ({ ...x, [g.id]: v })) }} />}
                 {boa ? <Icone nome="check" tamanho={20} /> : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5" strokeWidth="2" /><path d="M12 7v6M12 16.8h.01" /></svg>}
                 <span className="at-qm__nome">{nome}</span>
                 <span className="at-qm__sit">{ROTULO_SITUACAO[g.situacao]}</span>
@@ -85,7 +87,11 @@ export function CartaoPublicar({ prontas, ocupado, onTestar, onOlhar, onPublicar
           )
         })}
       </ul>
-      {testando > 0 || ocupado === 'testar' ? (
+      {publicacao === 'corrigindo' ? (
+        <div className="at-qm__passo" role="status" aria-label="Esperando uma correção"><p><b>Esperando uma correção.</b> O Atlas achou um ponto para corrigir antes de publicar e já está cuidando dele. Quando terminar, ele publica sozinho. Você não precisa tocar de novo.</p></div>
+      ) : publicacao === 'rodando' ? (
+        <div className="at-qm__passo" role="status" aria-label="Publicando agora"><p><b>Publicando agora.</b> Costuma levar uns 5 minutos. Você não precisa tocar de novo.</p></div>
+      ) : testando > 0 || ocupado === 'testar' ? (
         <div className="at-qm__passo" role="status"><p><b>O Atlas está testando{testando > 1 ? ` ${testando} mudanças, uma por vez` : ''}.</b> Leva alguns minutos cada. Pode sair desta tela: o resultado aparece aqui, embaixo do nome da mudança.</p></div>
       ) : (
         <div className="at-qm__passo">
@@ -104,7 +110,7 @@ export function CartaoPublicar({ prontas, ocupado, onTestar, onOlhar, onPublicar
 }
 
 /** O pedido que o Atlas está fazendo: %, etapa, último sinal, quanto falta. Parado: por que parou e o que acontece agora. */
-export function CartaoFazendo({ h, parada: paradaDaObra, sinal, agora, onVerObra, children }: { h: PedidoAnterior; parada: ParadaExplicada | null; sinal?: string | null; agora: number; onVerObra?: () => void; children?: ReactNode }) {
+export function CartaoFazendo({ h, publicaDepois = false, parada: paradaDaObra, sinal, agora, onVerObra, children }: { h: PedidoAnterior; publicaDepois?: boolean; parada: ParadaExplicada | null; sinal?: string | null; agora: number; onVerObra?: () => void; children?: ReactNode }) {
   // Publicando: a obra está parada de propósito e volta sozinha; não é uma parada para explicar.
   const publicando = h.andamento === 'publicando'
   const parada = publicando ? null : paradaDaObra
@@ -117,6 +123,7 @@ export function CartaoFazendo({ h, parada: paradaDaObra, sinal, agora, onVerObra
   return (
     <article className={`at-qm__cartao${parada ? ' at-qm__cartao--parado' : ''}`} aria-label={nome}>
       <div className="at-qm__fazendo-topo"><h3>{nome}</h3><span className="at-qm__pct">{pct}%</span></div>
+      {h.origem === 'vistoria' && <p><b>Achado pelo Atlas</b><br /><span>{publicaDepois ? 'O Atlas achou isto antes de publicar. Quando a correção terminar, ele publica sozinho.' : 'O Atlas achou isto antes de publicar.'}</span></p>}
       <div className="at-qm__barra" role="progressbar" aria-label={`Quanto já andou: ${nome}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
       {parada ? <>
         <div className="at-qm__porque"><p><b>Por que parou:</b> {parada.porque}</p><p><b>O que acontece agora:</b> {parada.agora}</p></div>
