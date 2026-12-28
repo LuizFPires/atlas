@@ -6,6 +6,7 @@
 //  - Colocar no ar / publicar a versão nova / corrigir a vistoria;
 //  - Pedir mudança depois de pronta (o Atlas explica antes, você dá o OK) e publicar ou descartar o que ficou pronto.
 // Nada aqui faz o trabalho: o celular deixa o pedido e o notebook faz, com o Claude do cliente.
+import { semOsQueJaEntraram } from './pedidos-esperando'
 import { fraseDoResultado, resumoRevisao, type EstadoRevisao, type ResultadoRevisao } from '../app/ponte-revisao'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Icone } from '../ui/Icone'
@@ -646,7 +647,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
   const botaoPublicar = <button type="button" className={publicarPrimeiro ? 'cel-botao' : 'cel-botao cel-botao--sec'} disabled={indo || marcadas.length === 0} onClick={() => void fazer('publicar', marcadas.length === grupos.length ? { acao: 'agora' } : { acao: 'escolhidas', ids: marcadas.flatMap((g) => g.itens.map((x) => x.id)) }, 'Pedido enviado: o Atlas publica as mudanças marcadas.').then((ok) => { if (ok) setMandouPublicar(true) })}>{grupos.length === 1 ? (publicarPrimeiro ? 'Publicar' : 'Publicar sem testar') : marcadas.length === 0 ? 'Marque o que publicar' : marcadas.length === grupos.length ? `Publicar as ${grupos.length}` : marcadas.length === 1 ? 'Publicar só a marcada' : `Publicar as ${marcadas.length} marcadas`}</button>
   const listaAtlas = (lista ?? []).filter((x) => x.estado === 'fila' || x.estado === 'desenhando')
   const listaVoce = (lista ?? []).filter((x) => !listaAtlas.includes(x))
-  const esperandoTudo: { id: string; texto?: string; arquivos?: string[]; criado_em: string }[] = [...(recem && !chegou ? [{ id: 'recem', texto: recem.texto, arquivos: recem.arquivos, criado_em: '' }] : []), ...esperando]
+  const esperandoTudo: { id: string; texto?: string; arquivos?: string[]; criado_em: string }[] = [...(recem && !chegou ? [{ id: 'recem', texto: recem.texto, arquivos: recem.arquivos, criado_em: '' }] : []), ...semOsQueJaEntraram(esperando, lista)]
   const esperaVoce = listaVoce.length + (pl ? 1 : 0) + (!pl && mudanca?.guardado ? 1 : 0)
   const numeros: Record<AbaPedidos, number> = {
     desenho: listaAtlas.length + esperandoTudo.length,
