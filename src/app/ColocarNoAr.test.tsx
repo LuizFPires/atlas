@@ -507,6 +507,10 @@ test('na nuvem por padrão: diz que pode fechar o Atlas e desligar o computador;
   const antes = montar(comNuvem({ nuvem: true }))
   expect(await screen.findByText('Ainda não feche o Atlas. A nuvem do seu GitHub está ligando (até 5 minutos). Se ela não começar, este computador publica sozinho.')).toBeInTheDocument()
   expect(screen.queryByText(/Pode fechar o Atlas/)).toBeNull()
+  // O agente de sucesso fala dentro da coluna, antes das etapas, sem cobrir nada (Luiz, 28/12/2026).
+  const vaga = document.querySelector('[data-agente]')
+  expect(vaga).not.toBeNull()
+  expect(vaga!.compareDocumentPosition(screen.getByText('Vistoria final')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   antes.unmount()
   const { unmount } = montar(comNuvem({ nuvem: true, nuvemComecou: true }))
   expect(await screen.findByText('COLOCANDO NO AR · NA NUVEM DO SEU GITHUB')).toBeInTheDocument()
