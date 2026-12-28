@@ -11098,6 +11098,39 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			duracoes: { ...e.duracoes || {} },
 			diario: (e.diario || []).map((l) => ({ ...l }))
 		};
+		const RETOMA_ATE_MS = 72e5;
+		const arqMarca = (pasta) => path.join(cwdDe(pasta), ".atlas", "publicando.json");
+		const lerMarca = (pasta) => {
+			try {
+				const m = JSON.parse(fs.readFileSync(arqMarca(pasta), "utf8"));
+				return m && typeof m.nome === "string" && Number.isFinite(Date.parse(m.em)) ? m : null;
+			} catch {
+				return null;
+			}
+		};
+		const apagarMarca = (pasta) => {
+			try {
+				fs.rmSync(arqMarca(pasta), { force: true });
+			} catch {}
+		};
+		/** Roda com a marca no disco. Terminou (certo ou errado), a marca sai: a tela já diz como acabou. */
+		const comMarca = async (pasta, e, promessa) => {
+			try {
+				pastaAtlas(raiz, String(pasta));
+				gravarAtomico(arqMarca(pasta), JSON.stringify({
+					nome: e.nome,
+					em: agora().toISOString(),
+					commit: await versaoDoGitHub(cwdDe(pasta)) || await versaoAtual(cwdDe(pasta)),
+					...e.nuvem ? { nuvem: true } : {},
+					...e.fora ? { escolhidas: true } : {}
+				}));
+			} catch {}
+			try {
+				return await promessa();
+			} finally {
+				apagarMarca(pasta);
+			}
+		};
 		/** Tira da nuvem o pedido que ela ainda não pegou. true = saiu: só este computador publica. Na dúvida (ela pegou, sem rede), false. */
 		async function retirarDaNuvem(pasta) {
 			try {
@@ -11110,6 +11143,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		/** O colocar no ar que está na nuvem: o computador só acompanha o andamento que ela conta (o mesmo do celular). */
 		async function acompanharNuvem(pasta, e) {
 			const inicio = agora().getTime();
+			let desistirEm = inicio + nuvemDesisteMs;
 			for (;;) {
 				let a = null;
 				try {
@@ -11153,7 +11187,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						motivo: "nuvem-parou"
 					};
 					return;
-				} else if (!e.nuvemComecou && nuvem.desistir && agora().getTime() - inicio > nuvemDesisteMs && await retirarDaNuvem(pasta)) {
+				} else if (!e.nuvemComecou && nuvem.desistir && agora().getTime() > desistirEm && (desistirEm = agora().getTime() + 6e4) && await retirarDaNuvem(pasta)) {
 					e.nuvem = false;
 					delete e.commitNuvem;
 					e.porQueNoComputador = "nuvem-nao-comecou";
@@ -12100,7 +12134,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				if (situacao === "ocupado" || situacao === "invalido") throw new Error("nome-ocupado");
 				let porQue = null;
 				if (nuvem && atual && atual.nuvem && atual.fase === "erro") porQue = "nuvem-recusou";
-				else if (nuvem && !fora) {
+				else if (nuvem && !fora && !(opcoes && opcoes.noComputador)) {
 					let pode = null;
 					try {
 						pode = await nuvem.pode(pasta);
@@ -12118,7 +12152,7 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						if (aoComecar) try {
 							Promise.resolve(aoComecar(pasta, nome)).catch(() => {});
 						} catch {}
-						e.promessa = acompanharNuvem(pasta, e);
+						e.promessa = comMarca(pasta, e, () => acompanharNuvem(pasta, e));
 						return publico(e);
 					} catch {
 						porQue = "nuvem-recusou";
@@ -12134,13 +12168,55 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				if (aoComecar) try {
 					Promise.resolve(aoComecar(pasta, nome)).catch(() => {});
 				} catch {}
-				e.promessa = rodar(pasta, e);
+				e.promessa = comMarca(pasta, e, () => rodar(pasta, e));
 				return publico(e);
+			},
+			/** Alguma publicação andando NESTE computador (o Atlas não pode fechar para se atualizar agora). */
+			publicando() {
+				return [...jobs.values()].some((e) => !e.nuvem && (e.fase === "rodando" || e.fase === "corrigindo"));
+			},
+			/** Ao abrir o Atlas: a publicação que ele cortou no meio continua. Só com o clique de há pouco, e só da versão que ele mandou. */
+			async retomar(pasta) {
+				pasta = String(pasta);
+				const m = lerMarca(pasta);
+				if (!m || jobs.has(pasta)) return null;
+				if (agora().getTime() - Date.parse(m.em) > RETOMA_ATE_MS) {
+					apagarMarca(pasta);
+					return null;
+				}
+				if (m.nuvem && nuvem) {
+					const e = novoEstado(m.nome);
+					e.nuvem = true;
+					jobs.set(pasta, e);
+					e.promessa = comMarca(pasta, e, () => acompanharNuvem(pasta, e));
+					return "acompanha";
+				}
+				if (m.escolhidas) return null;
+				const v = m.commit ? await versaoDoGitHub(cwdDe(pasta)) || await versaoAtual(cwdDe(pasta)) : null;
+				if (m.commit && v && v !== m.commit) return null;
+				await this.iniciar(pasta, m.nome, { noComputador: true });
+				return "recomecou";
 			},
 			estado(pasta) {
 				pasta = String(pasta);
 				const e = jobs.get(pasta);
 				if (e) return publico(e);
+				const cortada = lerMarca(pasta);
+				if (cortada) return {
+					fase: "erro",
+					nome: cortada.nome,
+					passos: PASSOS.map((id) => ({
+						id,
+						estado: id === "vistoria" ? "erro" : "falta"
+					})),
+					achados: [],
+					endereco: null,
+					erro: {
+						passo: "vistoria",
+						motivo: "atlas-fechou"
+					},
+					avisos: []
+				};
 				const reg = lerRegistro(pasta);
 				if (reg.endereco && reg.quebrado) return {
 					fase: "erro",
@@ -14173,6 +14249,14 @@ var init_explicar_trava = __esmMin((() => {
 		"nuvem-parou": {
 			houve: "A nuvem do seu GitHub parou antes de colocar no ar.",
 			fazer: "Toque em Tentar de novo: desta vez o Atlas publica pelo computador."
+		},
+		"publicando-agora": {
+			houve: "O Atlas está publicando um sistema agora e não pode fechar no meio.",
+			fazer: "Não precisa fazer nada: ele se atualiza sozinho assim que a publicação terminar."
+		},
+		"atlas-fechou": {
+			houve: "O Atlas fechou no meio da publicação, e ela parou.",
+			fazer: "Toque em Tentar de novo: ele publica desde o começo. Nada se perdeu."
 		},
 		"nuvem-nao-comecou": {
 			houve: "A nuvem do seu GitHub não começou a colocar no ar em 15 minutos.",

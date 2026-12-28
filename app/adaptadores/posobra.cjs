@@ -431,6 +431,9 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       && /public/i.test(`${o.motivo ?? ''} ${o.pessoa ?? ''}`) && o.bloqueia.some((b) => Number((/^\s*M(\d+)\b/i.exec(String(b)) || [])[1]) === Number(n))
       && !(pub && Date.parse(pub.quando) > Date.parse(o.criada_em)))
   }
+  /** Ainda há o que construir neste pedido? O fim de um turno do Claude não é o fim da mudança: em 28/12/2026 (FIO, p032) o turno acabou
+   *  depois de só planejar, e a mudança apareceu em "Publicar" com nada feito. Quem diz que ficou pronta são as tarefas do PLAN. */
+  const porConstruir = (pasta, plan, h) => !h.revisao && Number.isInteger(h.milestone) && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone) && !esperaPublicar(pasta, plan, h.milestone)
   /** O pedido em que a linha está (o primeiro, pela ordem dos milestones, com tarefa por fazer). */
   const idAtual = (pasta, lista, plan) => {
     const vivos = lista.filter((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone) && !esperaPublicar(pasta, plan, h.milestone))
@@ -606,8 +609,14 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     const lista = lerHistorico(pasta)
     const fim = construcao.linha.ultimoFim(pasta)
     let mudou = false
+    let plan = null
+    const falta = (h) => porConstruir(pasta, plan ?? (plan = lerPlan(pasta) || ''), h)
+    // Pausada para publicar, a pasta está na versão base e o PLAN dela pode ser o de antes: aí ninguém muda de lugar.
+    const planVale = !lerJson(arquivoPausa(pasta))
     for (const h of lista) {
-      if (h.status === 'em-andamento' && !construcao.linha.rodando(pasta) && fim && fim.estado === 'parou' && fim.motivo === 'concluiu' && String(fim.fimEm) >= String(h.criadoEm)) { h.status = 'para-conferir'; h.prontoEm = String(fim.fimEm); mudou = true }
+      // Dada como pronta por engano (Atlas de antes): volta para a obra, sozinha.
+      if (planVale && h.status === 'para-conferir' && /^- \[ \] Construir/im.test((blocoDoMilestone(plan ?? (plan = lerPlan(pasta) || ''), h.milestone) || {}).texto || '') && falta(h)) { h.status = 'em-andamento'; delete h.prontoEm; delete h.conferencia; delete h.testar; delete h.testarEm; mudou = true }
+      if (h.status === 'em-andamento' && planVale && !falta(h) && !construcao.linha.rodando(pasta) && fim && fim.estado === 'parou' && fim.motivo === 'concluiu' && String(fim.fimEm) >= String(h.criadoEm)) { h.status = 'para-conferir'; h.prontoEm = String(fim.fimEm); mudou = true }
       // Conferência automática: o turno extra do fiscal terminou (ou nem chegou a rodar): fecha a janela da prova.
       const c = h.conferencia
       if (c && c.turno === 'abrindo' && !emUso.has(pasta)) { c.turno = 'nao-rodou'; mudou = true } // o Atlas fechou no meio
