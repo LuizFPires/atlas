@@ -48,7 +48,7 @@ function useEnviar(pedir: Pedir, ligado: boolean) {
   const [erro, setErro] = useState<string | null>(null)
   const quando = ligado ? 'O notebook faz em até 20 segundos.' : 'O notebook está desligado: ele faz assim que ligar.'
   const fazer = async (tipo: TipoPedido, dados: Record<string, unknown> | undefined, recado: string) => {
-    setIndo(true); setErro(null)
+    setIndo(true); setErro(null); setEnviado(null)
     try { await pedir(tipo, dados); setEnviado(`${recado} ${quando}`); return true } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para mandar agora. Tente de novo.'); return false } finally { setIndo(false) }
   }
   const avisos = <>{enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}{erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}</>
@@ -608,6 +608,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
     setEsperandoTelas(id)
     void fazer('mudanca', { etapa: 'lista_ver', id }, 'Pedido enviado: as telas abrem aqui.').then((foi) => { if (!foi) setEsperandoTelas(null) })
   }
+  const [mandando, setMandando] = useState<string | null>(null)
   const [mandados, setMandados] = useState<string[]>([]) // "Construir sem ver": até o computador tirar da lista
   const idAjusteItem = useId()
   const lista = mudanca?.lista ?? null
@@ -728,8 +729,8 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
                       <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !ajusteItem.trim()} onClick={() => { void fazer('mudanca', { etapa: 'lista_ajustar', id: it.id, texto: ajusteItem.trim() }, 'Pedido enviado: o Atlas desenha de novo.'); setItemAberto(null); setAjusteItem('') }}>Redesenhar</button>
                     </>}
                     {mudanca?.semVer && !it.semTela && it.estado !== 'servico' && it.estado !== 'bloqueado' && it.estado !== 'aprovado' && <>
-                      <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { void fazer('mudanca', { etapa: 'lista_construir', id: it.id }, 'Combinado: o Atlas constrói sem mostrar as telas antes.').then((ok) => { if (ok) { setMandados((x) => [...x, it.id]); setItemAberto(null) } }) }}>Construir</button>
-                      <span className="cel-sub">“Construir” começa já, sem mostrar as telas antes. O sistema no ar só muda quando você publicar.</span>
+                      <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { setMandando(it.id); void fazer('mudanca', { etapa: 'lista_construir', id: it.id }, 'Combinado: o Atlas constrói sem mostrar as telas antes.').then((ok) => { setMandando(null); if (ok) { setMandados((x) => [...x, it.id]); setItemAberto(null) } }) }}>{mandando === it.id ? 'Mandando para a obra…' : it.estado === 'pronto' ? 'Construir' : 'Construir sem esperar o desenho'}</button>
+                      <span className="cel-sub">{it.estado === 'pronto' ? '“Construir” começa já, sem mostrar as telas antes. O sistema no ar só muda quando você publicar.' : 'O Atlas pula o desenho e já constrói. O sistema no ar só muda quando você publicar. Quer ver antes? Espere: o pedido vai sozinho para Aprovar.'}</span>
                     </>}
                     <button type="button" className="cel-link" disabled={indo} onClick={() => setConfirmarTirar(it.id)}>Tirar da lista</button>
                   </div>

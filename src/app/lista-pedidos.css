@@ -39,3 +39,4 @@
 .at-lp__telas ul { list-style: none; margin: 0; padding: 0; width: 100%; }
 .at-lp__telas li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .at-lp__telas small { font-size: 14px; color: var(--mute); }
+.at-lp__sec[aria-busy="true"] { cursor: progress; color: var(--mute); }

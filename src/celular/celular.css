@@ -691,3 +691,6 @@ a.cel-botao.cel-botao--sec, .cel a.cel-botao.cel-botao--sec { color: var(--text)
 .cel-mud__publicando strong { font-size: 18px; } .cel-mud__publicando span { line-height: 1.45; }
 
 .cel-mud__arquivos { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; color: var(--text); }
+
+/* A internet do celular oscilou: o pedido está sendo mandado de novo sozinho (fora do .cel: cores próprias). */
+.cel-rede { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; right: 12px; max-width: 456px; margin: 0 auto; padding: 12px 16px; border-radius: 14px; background: #2A3A12; border: 1px solid #C6F135; color: #EDEFEA; font: 500 15px/1.4 'Geist', system-ui, sans-serif; }

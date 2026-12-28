@@ -448,6 +448,11 @@ export async function pedirPeloCelular(d: DepsPortal, canal: CanalCelular | unde
   const tipo = b.tipo as TipoPedido
   if (!TIPOS_PEDIDO.includes(tipo)) throw invalido()
   const dados = (b.dados && typeof b.dados === 'object' && !Array.isArray(b.dados) ? b.dados : {}) as Record<string, unknown>
+  // Luiz (28/12/2026): a internet do celular oscila e ele manda de novo com a mesma chave. Se o pedido já entrou, devolve o mesmo.
+  const chave = typeof b.chave === 'string' && /^[0-9a-f]{32}$/.test(b.chave) ? b.chave : null
+  const jaEntrou = async () => { const x = chave ? (await canal.pedidosRecentes(lic.id, 30)).find((p) => p.id === chave) : undefined; return x ? { id: x.id, obra_id: x.obra_id, licenca_id: lic.id, repetida: true } : null }
+  const antes = await jaEntrou()
+  if (antes) return antes
   let obra_id: string
   if (tipo === 'obra_nova') {
     // João (14/12/2026): a mesma ideia falada de novo com o notebook desligado virou outra obra. Luiz (21/12/2026 17h59): várias
@@ -463,8 +468,12 @@ export async function pedirPeloCelular(d: DepsPortal, canal: CanalCelular | unde
   if ((await canal.contarAbertos(lic.id)) >= MAX_ABERTOS || !(await d.store.tentarEvento(`celular-pedido:${lic.id}`, 60, 60 * 60_000, d.agora()))) {
     throw new ErroRegra('muitas_solicitacoes', 'Muitos pedidos esperando o notebook. Espere ele terminar alguns.', 429)
   }
-  const p: Pedido = { id: hex(16), licenca_id: lic.id, tipo, obra_id, dados: limpos, estado: 'pendente', mensagem: '', criado_em: d.agora(), entregue_em: null }
-  await canal.criarPedido(p)
+  const p: Pedido = { id: chave ?? hex(16), licenca_id: lic.id, tipo, obra_id, dados: limpos, estado: 'pendente', mensagem: '', criado_em: d.agora(), entregue_em: null }
+  try { await canal.criarPedido(p) } catch (e) {
+    const mesmo = await jaEntrou() // os dois envios chegaram juntos: o banco guardou um só
+    if (mesmo) return mesmo
+    throw e
+  }
   return { id: p.id, obra_id, licenca_id: lic.id }
 }
 

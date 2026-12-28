@@ -43,6 +43,19 @@ describe('celular → pedidos', () => {
     expect(r.status).toBe(200)
   })
   // Luiz (21/12/2026 17h59): várias ideias DIFERENTES podem esperar o notebook; a mesma ideia repetida não vira outra obra.
+  // Luiz, 28/12/2026 15h46: a internet do celular oscilou. Ele manda de novo com a mesma chave; o pedido entra uma vez só.
+  it('o mesmo pedido mandado de novo (a resposta se perdeu na rede) não duplica; chave estranha é ignorada', async () => {
+    const { cel } = await preparar()
+    const chave = 'ab'.repeat(16)
+    const corpo = { tipo: 'mudanca', obra_id: 'fio', dados: { etapa: 'lista_construir', id: 'l-0123456789' }, chave }
+    const a = await (await cel('/portal/celular/pedido', corpo)).json()
+    const b = await (await cel('/portal/celular/pedido', corpo)).json()
+    expect(a.id).toBe(chave)
+    expect(b).toEqual({ id: chave, obra_id: 'fio', repetida: true })
+    const c = await (await cel('/portal/celular/pedido', { ...corpo, chave: '<x>' })).json()
+    expect(c.id).toMatch(/^[0-9a-f]{32}$/); expect(c.id).not.toBe(chave)
+  })
+
   it('ideias diferentes entram na fila esperando o notebook; a mesma ideia repetida devolve a obra que já está esperando', async () => {
     const { cel, obraNova } = await preparar()
     const primeira = await (await cel('/portal/celular/pedido', obraNova())).json()

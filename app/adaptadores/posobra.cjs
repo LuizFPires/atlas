@@ -1495,6 +1495,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   }
 
   /** O pedido da lista vai para a obra (ou para a fila dela), com o desenho aprovado se houver, e sai da lista. */
+  const indoParaObra = new Map()
   async function mandarParaObra(pasta, it, desenho) {
     const p = pedidoValido(pasta, it.pedido)
     const pl = it.plano || {}
@@ -1688,6 +1689,14 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
      *  não vira ordem para a obra. Ainda sem o plano (na fila): marca, e o Atlas manda para a obra assim que entender. */
     async construirSemVer(pasta, id) {
       pasta = String(pasta)
+      // Dois toques (computador e celular, ou clique repetido): o segundo espera o primeiro, sem mandar o pedido duas vezes.
+      const vez = `${pasta}|${id}`
+      if (indoParaObra.has(vez)) return indoParaObra.get(vez)
+      const p = this.construirSemVerUmaVez(pasta, id)
+      indoParaObra.set(vez, p)
+      try { return await p } finally { indoParaObra.delete(vez) }
+    },
+    async construirSemVerUmaVez(pasta, id) {
       pastaDaObra(raiz, pasta)
       const it = lerLista(pasta).find((x) => x.id === String(id))
       if (!it) throw new Error('pedido-inexistente')

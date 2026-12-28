@@ -202,7 +202,8 @@ test('construir sem ver as telas: só aquele pedido vai para a obra, pelo que fo
   for (const texto of ['Logo no Entrar', 'Botão verde']) await p.adicionarPedido('obra', { tipo: 'mudar', texto }, { semDesenhar: true })
   await p.desenharLista('obra')
   const [a, b] = await p.listaPedidos('obra')
-  assert.deepEqual(await p.construirSemVer('obra', a.id), { construindo: true })
+  // dois cliques juntos (28/12/2026 15h48): um pedido só
+  assert.deepEqual(await Promise.all([p.construirSemVer('obra', a.id), p.construirSemVer('obra', a.id)]), [{ construindo: true }, { construindo: true }])
   assert.deepEqual((await p.listaPedidos('obra')).map((x) => [x.id, x.estado]), [[b.id, 'pronto']])
   const pedido = fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'pedidos', 'p001.md'), 'utf8')
   assert.match(pedido, /Logo no Entrar/); assert.doesNotMatch(pedido, /prototipo\/versoes|APROVADO/)

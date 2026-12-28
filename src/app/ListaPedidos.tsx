@@ -58,6 +58,8 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
   const [faltaAjuste, setFaltaAjuste] = useState(false)
   const [confirmarTirar, setConfirmarTirar] = useState(false)
   const [fazendo, setFazendo] = useState(false)
+  /** O pedido que está indo para a obra agora: o botão responde no mesmo instante (Luiz, 28/12/2026). */
+  const [mandando, setMandando] = useState<string | null>(null)
   const [erro, setErro] = useState('')
   const [recado, setRecado] = useState('')
   const [agora, setAgora] = useState(() => Date.now())
@@ -101,12 +103,12 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
     if (!ajuste.trim()) { setFaltaAjuste(true); return }
     void agir(() => posobra.ajustarPedido!(pasta, id, ajuste.trim()), () => { setAberto(null); setAjustando(false); setAjuste('') })
   }
-  const construir = (id: string) => agir(async () => {
+  const construir = (id: string) => { setMandando(id); setRecado(''); return agir(async () => {
     const r = await posobra.construirSemVer!(pasta, id)
     if (r.servico) return
     setRecado(r.construindo ? 'Combinado: o Atlas vai construir. Acompanhe em “Com o Atlas”, nesta tela. Se ele estiver ocupado, o pedido espera a vez e começa sozinho.' : 'Combinado: assim que o Atlas entender o pedido, ele já começa a construir.')
     if (r.construindo) onImplementou?.(1)
-  }, () => setAberto(null))
+  }, () => setAberto(null)).finally(() => { if (vivo.current) setMandando(null) }) }
   // Serviço de fora: a resposta fica no próprio cartão; deu certo, a lista é lida de novo e o pedido segue sozinho.
   const acoesServico = (it: ItemLista): AcoesServico => {
     const chamar = async (f: () => ReturnType<NonNullable<PontePosObra['retestarServico']>>) => {
@@ -210,10 +212,10 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
                     {/* Luiz (27/12/2026 09h29): os dois botões juntos, embaixo do que o Atlas entendeu. */}
                     {!ajustando && (construirJa || telas) && <>
                         <div className="at-lp__acoes">
-                          {construirJa && <button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => void construir(it.id)}>Construir</button>}
+                          {construirJa && <button type="button" className="at-lp__sec" disabled={fazendo} aria-busy={mandando === it.id} onClick={() => void construir(it.id)}>{mandando === it.id ? 'Mandando para a obra…' : it.estado === 'pronto' ? 'Construir' : 'Construir sem esperar o desenho'}</button>}
                           {telas && <button type="button" className="at-lp__ok" onClick={() => setVendo(true)}>{it.estado === 'aprovado' ? 'Ver as telas' : 'Ver e aprovar tela por tela'}</button>}
                         </div>
-                        {construirJa && <span className="at-lp__pediu">“Construir” começa já, sem mostrar as telas antes. O sistema no ar só muda quando você publicar.</span>}
+                        {construirJa && <span className="at-lp__pediu">{it.estado === 'pronto' ? '“Construir” começa já, sem mostrar as telas antes. O sistema no ar só muda quando você publicar.' : 'O Atlas pula o desenho e já constrói. O sistema no ar só muda quando você publicar. Quer ver antes? Espere: o pedido vai sozinho para Aprovar.'}</span>}
                     </>}
                     {confirmarTirar
                       ? <div className="at-lp__acoes" role="group" aria-label="Confirmar tirar da lista"><span>Tirar “{textoDaObra(it.titulo, 60)}” da lista?</span><button type="button" className="at-lp__perigo" disabled={fazendo} onClick={() => void tirar(it.id)}>Sim, tirar</button><button type="button" className="at-lp__sec" disabled={fazendo} onClick={() => setConfirmarTirar(false)}>Manter</button></div>
