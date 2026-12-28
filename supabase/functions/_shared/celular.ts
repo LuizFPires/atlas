@@ -655,7 +655,7 @@ export async function desistirDaNuvem(canal: CanalCelular, lic: string, obraCelu
   return { tirado: tirado && !pegou }
 }
 
-export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string, obraCelular: string | null | undefined, emailDono: string | null = null, agora = new Date()) {
+export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string, obraCelular: string | null | undefined, emailDono: string | null = null, agora = new Date(), soComputador = false) {
   if (!canal || !obraCelular || !canal.tomarPedido) return { tipo: null }
   const pendentes = (await canal.pedidosRecentes(lic, 30)).filter((x) => x.obra_id === obraCelular && x.estado === 'pendente')
   const pergunta = pendentes.filter((x) => x.tipo === 'entrevistar').sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
@@ -664,8 +664,9 @@ export async function tarefaDaNuvem(canal: CanalCelular | undefined, lic: string
   }
   // Luiz, 11/12/2026 20h08: o "Colocar no ar" com o computador desligado. Vai o e-mail do dono (a conta dele no sistema publicado).
   // Luiz, 19/12/2026 04h24: o colocar no ar vai para a nuvem por padrão, também com o computador ligado (pedido em estado 'nuvem').
-  const recentes = await canal.pedidosRecentes(lic, 30)
-  const pub = recentes.filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && x.dados.acao !== 'escolhidas' && (x.estado === 'pendente' || naNuvem(x, agora))).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
+  // FIO, 28/12/2026: sistema com robô ou cobrança, e "corrigir", são do computador. O pedido fica esperando por ele, sem se perder.
+  const recentes = soComputador ? [] : await canal.pedidosRecentes(lic, 30)
+  const pub = recentes.filter((x) => x.obra_id === obraCelular && x.tipo === 'publicar' && x.dados.acao !== 'escolhidas' && x.dados.acao !== 'corrigir' && (x.estado === 'pendente' || naNuvem(x, agora))).sort((a, b) => a.criado_em.getTime() - b.criado_em.getTime())[0]
   if (pub && (await canal.tomarPedido(lic, pub.id, 'A nuvem do seu GitHub está colocando no ar.', pub.estado === 'nuvem' ? 'nuvem' : 'pendente'))) {
     return { tipo: 'publicar' as const, pedido_id: pub.id, acao: String(pub.dados.acao ?? 'colocar'), ...(typeof pub.dados.nome === 'string' ? { nome: pub.dados.nome } : {}), email_dono: emailDono ?? null }
   }

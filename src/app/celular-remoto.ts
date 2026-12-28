@@ -176,6 +176,8 @@ export interface NoArCelular {
   acesso?: { email: string; senha: boolean } | null
   /** Luiz, 11/12/2026: o colocar no ar está sendo feito pela nuvem do GitHub (o servidor marca). */
   nuvem?: boolean
+  /** FIO (28/12/2026): sistema com robô ou cobrança: a nuvem não publica, só o computador. */
+  soNoComputador?: boolean
 }
 export interface VisorTelas { telas: { id: string; nome: string; tipo: 'existe' | 'nova' | 'conversa' | 'desenho'; muda: string; quando: string; decisao?: DecisaoTela; naoSaiu?: boolean }[]; amostra: boolean; faltaram: string[] }
 export function visorTelas(pv: PreviaPosObra, decisoes: Record<string, DecisaoTela> = {}): VisorTelas {

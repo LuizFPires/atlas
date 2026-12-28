@@ -648,7 +648,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
         const o = await autenticarMaquina(ctx.deps, ctx.nuvem, req.headers.get('X-Atlas-Nuvem'))
         const lic = await ctx.deps.store.licencaPorId(o.licenca_id)
         const cli = lic ? await ctx.deps.store.clientePorId((lic as { cliente_id: string }).cliente_id) : null
-        return json(await tarefaDaNuvem(ctx.celular, o.licenca_id, o.obra_celular, cli?.email_compra ?? null, ctx.deps.agora()))
+        return json(await tarefaDaNuvem(ctx.celular, o.licenca_id, o.obra_celular, cli?.email_compra ?? null, ctx.deps.agora(), (b as Record<string, unknown>).so_computador === true))
       }
       // Luiz, 11/12/2026 20h08: o "Colocar no ar" na nuvem — o andamento no momento da obra e o registro da obra (Regra B).
       case '/nuvem/maquina/noar': {

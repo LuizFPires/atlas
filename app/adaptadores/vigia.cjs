@@ -19,10 +19,31 @@ const { marcaDeAvanco } = require('./retrato-obra.cjs')
 const BACKOFF_MIN = [2, 5, 15]
 const MAX_TENTATIVAS = BACKOFF_MIN.length
 const TRABALHOU_MS = 5 * 60_000
+const RELIGA_ATE_MS = 24 * 60 * 60_000 // parada há mais de um dia: é a tela de Retomar que pergunta (obra antiga não gasta cota sem querer)
+/** FIO (28/12/2026, 12h34): o Atlas fechou no meio do trabalho. O linha.json fica "rodando" sem ninguém rodando (ou "fechou", quando
+ *  deu tempo de anotar), e a obra esperava um clique para sempre. Devolve o fim de verdade ({ desde, fimEm }); null = não é este caso. */
+function caiuNoMeio(dir, rodando) {
+  if (rodando) return null
+  const l = lerJson(path.join(dir, '.atlas', 'linha.json'))
+  if (!l || typeof l !== 'object' || !(l.estado === 'rodando' || (l.estado === 'parou' && l.motivo === 'fechou'))) return null
+  const desde = Date.parse(l.desde) || 0
+  let sinal = 0
+  try { sinal = require('node:fs').statSync(path.join(dir, '.canteiro', 'eventos.jsonl')).mtimeMs } catch { sinal = 0 }
+  const fim = l.estado === 'parou' ? Date.parse(l.fimEm) || desde : Math.max(desde, sinal)
+  return { desde, fim }
+}
+/** Ela volta sozinha ao abrir o Atlas? Só a que trabalhava há menos de um dia, por terminar, com modo escolhido e sem pausa sua. */
+function religaAoAbrir(dir, rodando, t) {
+  const c = caiuNoMeio(dir, rodando)
+  if (!c || t - c.fim > RELIGA_ATE_MS || pctDoPlan(dir) >= 100) return false
+  if ((lerJson(path.join(dir, '.atlas', 'estado.json')) || {}).pausada === true) return false
+  return ['automatico', 'passo-a-passo'].includes((lerJson(path.join(dir, '.atlas', 'modo.json')) || {}).modo)
+}
 const VIGIADOS = new Set(['sem-avanco', 'erro', 'precisa-voce'])
 const MOTIVO = {
   'sem-avanco': 'A linha de produção ligou, mas não conseguiu trabalhar e parou em seguida.',
   erro: 'A linha de produção parou com um erro.',
+  fechou: 'O Atlas foi fechado (ou o computador desligou) no meio do trabalho.',
   'kit-indisponivel': 'Não consegui baixar as instruções da obra (sem internet ou o servidor do Atlas não respondeu).',
   'kit-faltando': 'Não consegui baixar as instruções da obra (sem internet ou o servidor do Atlas não respondeu).',
   'claude-nao-logado': 'O Claude deste computador saiu da conta: é preciso entrar de novo.',
@@ -163,10 +184,12 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
 
   async function olhar(pasta) {
     const dir = pastaDaObra(raiz, pasta)
-    const l = lerJson(path.join(dir, '.atlas', 'linha.json'))
+    let l = lerJson(path.join(dir, '.atlas', 'linha.json'))
     const v = ler(pasta)
     const t = agora().getTime()
     if (!l || typeof l !== 'object') return
+    const caiu = caiuNoMeio(dir, construcao.linha.rodando(pasta))
+    if (caiu) l = { ...l, estado: 'parou', motivo: 'fechou', fimEm: new Date(caiu.fim).toISOString() }
     // Publicou e a obra não voltou para onde estava (FIO, 26/12/2026 18h17): tenta a cada minuto, em vez de só ao abrir o Atlas.
     if (devolver && require('node:fs').existsSync(path.join(dir, '.atlas', 'pausa-publicar.json'))) {
       try {
@@ -248,6 +271,21 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       if (falta) {
         try { if (await conferencia.fazer(pasta)) { anotar(pasta, 'info', 'O Atlas está conferindo sozinho a mudança que ficou pronta, antes de você publicar.'); return } } catch { /* passageiro: a mudança segue marcada como não conferida */ }
       }
+    }
+    // O Atlas fechou no meio (FIO, 28/12/2026): volta sozinha, na hora. Se caiu logo depois de ligar, ou se não deu para religar agora,
+    // segue o ritmo de sempre (2, 5 e 15 min), para não virar laço.
+    if (caiu) {
+      if (!religaAoAbrir(dir, false, t) || (fila && fila.naFila && fila.naFila(pasta))) return
+      if (!v && caiu.fim - caiu.desde >= TRABALHOU_MS) {
+        if (await falta(pasta)) return
+        try {
+          await garantirKit(pasta)
+          construcao.linha.religar(pasta)
+          anotar(pasta, 'retomada', 'O Atlas foi fechado no meio do trabalho. A obra continuou sozinha, de onde parou.')
+          return
+        } catch (e) { if (e && (e.message === 'ja-rodando' || e.message === 'obra-na-nuvem')) return /* o resto: ritmo normal abaixo */ }
+      }
+      l = { ...l, motivo: 'erro', fala: '' }
     }
     // A linha encerrou o turno ("concluiu") com a obra por terminar: no automático a obra segue sozinha (e no passo a passo também,
     // se a etapa ainda não acabou). Sem isto, a obra do Guilherme ficou "Ninguém trabalhando" depois de abrir a revisão da M1.
@@ -381,7 +419,7 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       if (tentativa >= MAX_TENTATIVAS) { gravar(pasta, { situacao: 'precisa-voce', tentativa, de: MAX_TENTATIVAS, motivo: textoDe(v && v.codigo ? v.codigo : l.motivo), ...comFala, fimVisto: fim }); return }
       const base = Number.isFinite(Date.parse(fim)) ? Date.parse(fim) : t // conta a espera a partir de quando parou
       const saiu = RE_SAIU_DA_CONTA.test(String(l.fala || ''))
-      estado = { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: saiu ? MOTIVO_LOGIN : textoDe(l.motivo), codigo: saiu ? 'claude-nao-logado' : l.motivo, ...(saiu ? { religouLogin: MAX_RELIGAR_LOGIN } : {}), ...comFala, fimVisto: fim, proximaEm: new Date(base + BACKOFF_MIN[tentativa] * 60_000).toISOString() }
+      estado = { situacao: 'tentando', tentativa, de: MAX_TENTATIVAS, motivo: saiu ? MOTIVO_LOGIN : textoDe(caiu ? 'fechou' : l.motivo), codigo: saiu ? 'claude-nao-logado' : l.motivo, ...(saiu ? { religouLogin: MAX_RELIGAR_LOGIN } : {}), ...comFala, fimVisto: fim, proximaEm: new Date(base + BACKOFF_MIN[tentativa] * 60_000).toISOString() }
       gravar(pasta, estado)
     }
     if (t < Date.parse(estado.proximaEm)) return
@@ -448,4 +486,4 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
   }
 }
 
-module.exports = { criarVigia, limparFala, BACKOFF_MIN, MAX_TENTATIVAS }
+module.exports = { criarVigia, religaAoAbrir, limparFala, BACKOFF_MIN, MAX_TENTATIVAS }

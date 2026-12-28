@@ -1268,6 +1268,13 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
       return 'recomecou'
     },
     estado(pasta) {
+      const est = this.estadoCru(pasta)
+      // FIO (28/12/2026): robô ou cobrança = a nuvem não publica. O celular precisa saber para não prometer a nuvem.
+      let so = false
+      try { so = Boolean(ondeRobo(cwdDe(String(pasta)))) || require('./pagamento-obra.cjs').obraTemPagamento(cwdDe(String(pasta))) } catch { so = false }
+      return so && est ? { ...est, soNoComputador: true } : est
+    },
+    estadoCru(pasta) {
       pasta = String(pasta)
       const e = jobs.get(pasta)
       if (e) return publico(e)

@@ -91,8 +91,8 @@ test('kit fora do ar: conta como tentativa e o motivo diz o que faltou', async (
   assert.match(m.ler().motivo, /instruções da obra/)
 })
 
-test('pausa do cliente, cota, fechou ou obra pronta: o vigia não mexe', async () => {
-  for (const motivo of ['pausada', 'cota', 'fechou', 'concluiu']) {
+test('pausa do cliente, cota ou obra pronta: o vigia não mexe', async () => {
+  for (const motivo of ['pausada', 'cota', 'concluiu']) {
     const m = montar()
     m.parou(motivo); m.passar(30 * MIN); await m.vigia.rodada()
     assert.equal(m.religadas.length, 0, motivo)
@@ -670,4 +670,69 @@ test('não conseguiu devolver a obra: o vigia continua cuidando dela (não fica 
   m.parou('precisa-voce', 'x')
   await vigia.rodada()
   assert.deepEqual(religadas, ['obra'])
+})
+
+// FIO (28/12/2026, 12h34): o Atlas fechou no meio do trabalho. O linha.json ficou "rodando" para sempre e ninguém religava.
+function fechouNoMeio(op = {}, { estado = { pausada: false }, modo = 'automatico', trabalhouMin = 40, paradaHaMin = 60, arquivo } = {}) {
+  const linhas = []
+  const m = montar({ ...op, diario: { registrar: (_d, l) => linhas.push(l) } })
+  const agora = Date.UTC(2026, 10, 24, 9, 0)
+  const at = (n) => path.join(m.raiz, 'obra', '.atlas', n)
+  const fim = agora - paradaHaMin * MIN
+  const desde = new Date(fim - trabalhouMin * MIN).toISOString()
+  fs.writeFileSync(at('estado.json'), JSON.stringify(estado))
+  if (modo) fs.writeFileSync(at('modo.json'), JSON.stringify({ modo }))
+  fs.writeFileSync(at('linha.json'), JSON.stringify(arquivo ? arquivo(desde, new Date(fim).toISOString()) : { versao: 1, estado: 'rodando', desde }))
+  fs.mkdirSync(path.join(m.raiz, 'obra', '.canteiro'), { recursive: true })
+  const ev = path.join(m.raiz, 'obra', '.canteiro', 'eventos.jsonl')
+  fs.writeFileSync(ev, '{}\n'); fs.utimesSync(ev, fim / 1000, fim / 1000)
+  return { ...m, linhas }
+}
+
+test('o Atlas fechou no meio (linha.json ficou "rodando" e ninguém roda): ao abrir, a obra religa sozinha, uma vez', async () => {
+  const m = fechouNoMeio()
+  await m.vigia.rodada()
+  assert.deepEqual(m.religadas, ['obra'])
+  assert.ok(m.linhas.some((l) => l.tipo === 'retomada' && /Atlas foi fechado/.test(l.texto)))
+  m.passar(MIN); await m.vigia.rodada()
+  assert.equal(m.religadas.length, 1)
+})
+
+test('fechou com o fim anotado ("fechou"): também religa ao abrir', async () => {
+  const m = fechouNoMeio({}, { arquivo: (desde, fimEm) => ({ versao: 1, estado: 'parou', motivo: 'fechou', desde, fimEm }) })
+  await m.vigia.rodada()
+  assert.deepEqual(m.religadas, ['obra'])
+})
+
+test('fechou no meio, mas pausada por você, sem modo escolhido, pronta ou parada há mais de um dia: não religa', async () => {
+  for (const o of [{ estado: { pausada: true } }, { modo: null }, { paradaHaMin: 25 * 60 }]) {
+    const m = fechouNoMeio({}, o)
+    await m.vigia.rodada()
+    assert.equal(m.religadas.length, 0, JSON.stringify(o))
+  }
+  const m = fechouNoMeio()
+  fs.writeFileSync(path.join(m.raiz, 'obra', 'PLAN.md'), '## Milestone 1 — Base\npeso: 1\n- [x] a\n')
+  await m.vigia.rodada()
+  assert.equal(m.religadas.length, 0)
+})
+
+test('fechou no meio e o computador ainda sem internet: espera e religa quando ela voltar', async () => {
+  let ok = false
+  const m = fechouNoMeio({ preCondicoes: async () => ({ ok, motivo: 'sem internet' }) })
+  await m.vigia.rodada()
+  assert.equal(m.religadas.length, 0)
+  ok = true; m.passar(MIN); await m.vigia.rodada()
+  assert.deepEqual(m.religadas, ['obra'])
+})
+
+test('caiu poucos minutos depois de ligar, ou não conseguiu religar: segue o ritmo de 2, 5 e 15 min, sem laço', async () => {
+  const curto = fechouNoMeio({}, { trabalhouMin: 1, paradaHaMin: 0 })
+  await curto.vigia.rodada()
+  assert.equal(curto.religadas.length, 0)
+  assert.equal(curto.ler().situacao, 'tentando')
+  curto.passar(3 * MIN); await curto.vigia.rodada()
+  assert.equal(curto.religadas.length, 1)
+  const semKit = fechouNoMeio({ kitFalha: 'kit-indisponivel' })
+  for (let i = 0; i < 6; i++) { await semKit.vigia.rodada(); semKit.passar(20 * MIN) }
+  assert.equal(semKit.ler().situacao, 'precisa-voce')
 })

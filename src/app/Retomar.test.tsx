@@ -252,3 +252,12 @@ test('aviso do computador clicado: o Atlas abre a obra que precisa de você', as
   act(() => avisar?.({ pasta: parada.pasta, nome: parada.nome }))
   expect(await screen.findByRole('heading', { level: 1, name: parada.nome })).toBeInTheDocument()
 })
+
+// FIO (28/12/2026): a obra que trabalhava quando o Atlas fechou volta sozinha. "Agora não" passa a valer de verdade: deixa pausada.
+test('obra que volta sozinha: a tela avisa, e "Agora não" deixa pausada', async () => {
+  const painel = criarPainelFixture()
+  abrir(criarRetomarFixture({ ...parada, religaSozinha: true }, { painel }), ativado(), painel)
+  expect(await screen.findByText(/Ela volta sozinha em até 1 minuto/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Agora não, deixar pausada' }))
+  await waitFor(() => expect(painel.chamadas).toContain('pausar'))
+})

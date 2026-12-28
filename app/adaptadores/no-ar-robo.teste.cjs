@@ -222,3 +222,13 @@ test('robô de pé: ligado; caindo e religando; troca de versão normal; respost
   assert.equal(roboDePe('Update available\n' + maquina('started')), true)
   assert.equal(roboDePe(''), null); assert.equal(roboDePe('[]'), null)
 })
+
+test('o estado diz quando só o computador publica (robô), para o celular não prometer a nuvem', async () => {
+  const { criarNoAr } = require('./no-ar.cjs')
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-so-'))
+  for (const p of ['com', 'sem']) fs.mkdirSync(path.join(raiz, p, '.atlas'), { recursive: true })
+  fs.writeFileSync(path.join(raiz, 'com', 'fly.toml'), 'app = "x"')
+  const noAr = criarNoAr({ raiz })
+  assert.equal((await noAr.estado('com')).soNoComputador, true)
+  assert.equal((await noAr.estado('sem')).soNoComputador, undefined)
+})

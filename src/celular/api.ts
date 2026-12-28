@@ -439,7 +439,7 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
     m.noar = { fase: na.fase as NonNullable<MomentoCelular['noar']>['fase'], nome: nomeOk(na.nome), endereco: end, novidade: na.novidade === true, sugestao: nomeOk(na.sugestao),
       passos: lista(na.passos).slice(0, 10).map((q) => ({ titulo: txt(q.titulo, 120), estado: (ESTADOS_PASSO.includes(q.estado as string) ? q.estado : 'falta') as 'falta' })),
       achados: (Array.isArray(na.achados) ? na.achados : []).filter((a): a is string => typeof a === 'string').slice(0, 8).map((a) => a.slice(0, 300)),
-      erro: txt(na.erro, 400) || null, aviso: txt(na.aviso, 400) || null }
+      erro: txt(na.erro, 400) || null, aviso: txt(na.aviso, 400) || null, ...(na.soNoComputador === true ? { soNoComputador: true } : {}) }
   }
   const mu = o.mudanca && typeof o.mudanca === 'object' ? o.mudanca as Record<string, unknown> : null
   if (mu) {

@@ -19,6 +19,7 @@ const { NOME_PASTA, lerTexto, lerJson } = require('./obra-fs.cjs')
 const { comoDado } = require('./plan-md.cjs')
 const { lerPlanoDoTexto } = require('./painel.cjs')
 const { CAUSAS_TRAZER } = require('./vez.cjs')
+const { religaAoAbrir } = require('./vigia.cjs')
 
 /** Nome da obra = o que vem depois de "# PLAN — " (DADO: normalizado para uma linha). */
 function nomeDoPlan(texto, pasta) {
@@ -81,6 +82,8 @@ function criarRetomar({ raiz, painel, cota, construcao, fila = null, planoDaNuve
               paradaEm: quando ? new Date(quando).toISOString() : null,
               ...(nuvem ? { nuvem } : {}),
               ...(impedida ? { impedida } : {}),
+              // FIO (28/12/2026): trabalhava quando o Atlas fechou: o vigia religa sozinho em até 1 minuto, e a tela diz isso.
+              ...(!impedida && !agoraNaNuvem && religaAoAbrir(caminhoSeguro(raiz, pasta), false, Date.now()) ? { religaSozinha: true } : {}),
               ...(conta ? { contaGithub: conta } : {}),
               ...(agoraNaNuvem ? { naNuvemAgora: true } : {}),
             },
