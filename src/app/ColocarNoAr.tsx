@@ -357,6 +357,8 @@ export function ColocarNoAr({ obra, noAr, andares = 12, extra = '', onVoltar, on
                 <span className="at-noar__txt" role="status">{`${explicarTrava('claude-cota').houve} ${explicarTrava('claude-cota').fazer}`}</span>
               )}
               <Total estado={estado} relogio={relogio} comRobo={comRobo} />
+              {/* O agente de sucesso fala aqui, sem cobrir as etapas (Luiz, 28/12/2026). */}
+              <div data-agente="" />
               <Passos estado={estado} relogio={relogio} comRobo={comRobo} />
             </section>
           )}
