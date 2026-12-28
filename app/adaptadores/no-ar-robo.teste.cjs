@@ -232,3 +232,28 @@ test('o estado diz quando só o computador publica (robô), para o celular não 
   assert.equal((await noAr.estado('com')).soNoComputador, true)
   assert.equal((await noAr.estado('sem')).soNoComputador, undefined)
 })
+
+// FIO (28/12/2026, 14h22): o robô antigo tinha parado de vez (10 quedas). O Fly.io troca a versão de máquina parada, mas não a liga.
+test('robô que já estava parado: depois de publicar, o Atlas liga a máquina e confere; queda da versão antiga não conta', async () => {
+  const { raiz, cwd } = obra(); comRotina(cwd)
+  const queda = { type: 'exit', request: { exit_event: { exit_code: 1, requested_stop: false } } }
+  const ligar = async (depois) => {
+    let ligada = false; const partidas = []
+    const { d } = deps()
+    const fly = d.fly
+    d.fly = async (a, o) => {
+      if (a[0] !== 'machine') return fly(a, o)
+      if (a[1] === 'start') { partidas.push(a); ligada = true; return { codigo: 0, saida: '' } }
+      return { codigo: 0, saida: ligada ? depois : maquina('stopped', [{ type: 'update' }, queda]) }
+    }
+    const n = criarNoAr({ raiz, ...d })
+    await n.iniciar('agenda', 'agenda-ze'); await n._esperar('agenda')
+    return { partidas, robo: n.estado('agenda').passos.find((p) => p.id === 'robo').estado }
+  }
+  const bom = await ligar(maquina('started', [{ type: 'start' }, { type: 'update' }, queda]))
+  assert.equal(bom.robo, 'feito')
+  assert.deepEqual(bom.partidas.map((a) => a.slice(0, 5)), [['machine', 'start', 'm1', '--app', 'agenda-ze-robo']])
+  const ruim = await ligar(maquina('stopped', [queda, { type: 'start' }, { type: 'update' }]))
+  assert.equal(ruim.robo, 'atencao')
+  assert.equal(ruim.partidas.length, 1, 'liga uma vez só: caindo de novo, avisa')
+})

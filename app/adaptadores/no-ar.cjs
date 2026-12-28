@@ -59,11 +59,13 @@ function senhasInternas(cwd) {
   return [...nomes(robo)].filter((n) => funcoes.has(n)).sort().slice(0, 5)
 }
 /** O robô ficou de pé? true = ligado; false = parou ou caiu sozinho; null = o Fly.io não disse (não assusta à toa). */
+const maquinasDoRobo = (saida) => { try { const t = String(saida || ''); const l = JSON.parse(t.slice(t.indexOf('['))); return Array.isArray(l) ? l : [] } catch { return [] } }
 function roboDePe(saida) {
-  let l = null
-  try { const t = String(saida || ''); l = JSON.parse(t.slice(t.indexOf('['))) } catch { return null }
-  if (!Array.isArray(l) || !l.length) return null
-  const caiu = (m) => (Array.isArray(m.events) ? m.events : []).slice(0, 3).some((v) => { const x = v && v.type === 'exit' && v.request && v.request.exit_event; return Boolean(x) && x.requested_stop !== true && Number(x.exit_code) > 0 })
+  const l = maquinasDoRobo(saida)
+  if (!l.length) return null
+  // Os eventos vêm do mais novo para o mais velho: queda de antes da última troca de versão é do robô antigo.
+  const desta = (m) => { const v = Array.isArray(m.events) ? m.events : []; const i = v.findIndex((x) => x && (x.type === 'update' || x.type === 'launch')); return i < 0 ? v : v.slice(0, i) }
+  const caiu = (m) => desta(m).slice(0, 3).some((v) => { const x = v && v.type === 'exit' && v.request && v.request.exit_event; return Boolean(x) && x.requested_stop !== true && Number(x.exit_code) > 0 })
   return l.some((m) => m && m.state === 'started' && !caiu(m))
 }
 /** O nome do app no fly.toml (só nome válido no Fly.io); null = sem nome ou estranho. */
@@ -852,9 +854,16 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
     // "Publicado" não é "ligado": o robô pode desligar sozinho logo depois (foi o que calou o boletim do FIO).
     sub(e, 'Vendo se o robô ficou ligado', { pct: 95 })
     let dePe = null
-    for (let i = 0; i < 3 && dePe !== true; i++) {
+    let ligou = false
+    for (let i = 0; i < (ligou ? 4 : 3) && dePe !== true; i++) {
       await esperar(esperaBancoMs)
-      try { const m = await fly(['machine', 'list', '--app', app, '--json'], { cwd: dir, timeoutMs: 60_000 }); dePe = m.codigo === 0 ? roboDePe(m.saida) : null } catch { dePe = null }
+      try {
+        const m = await fly(['machine', 'list', '--app', app, '--json'], { cwd: dir, timeoutMs: 60_000 })
+        dePe = m.codigo === 0 ? roboDePe(m.saida) : null
+        // FIO (28/12/2026, 14h22): máquina que já estava parada recebe a versão nova e continua parada. Liga uma vez.
+        const parada = dePe === false && !ligou ? maquinasDoRobo(m.saida).find((x) => x && ['stopped', 'suspended', 'created'].includes(x.state) && /^[a-z0-9]{1,40}$/i.test(String(x.id))) : null
+        if (parada) { ligou = true; sub(e, 'Ligando o robô', { pct: 96 }); await fly(['machine', 'start', String(parada.id), '--app', app], { cwd: dir, timeoutMs: 60_000 }) }
+      } catch { dePe = null }
     }
     if (dePe === false) {
       e.avisos.push('O robô do sistema foi publicado, mas não ficou ligado. O que ele faz sozinho (horários, lembretes, mensagens) não vai acontecer. Conte isso na Ajuda do Atlas, que ele conserta.')

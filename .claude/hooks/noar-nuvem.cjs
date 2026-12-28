@@ -10466,16 +10466,24 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		return [...nomes(robo)].filter((n) => funcoes.has(n)).sort().slice(0, 5);
 	}
 	/** O robô ficou de pé? true = ligado; false = parou ou caiu sozinho; null = o Fly.io não disse (não assusta à toa). */
-	function roboDePe(saida) {
-		let l = null;
+	const maquinasDoRobo = (saida) => {
 		try {
 			const t = String(saida || "");
-			l = JSON.parse(t.slice(t.indexOf("[")));
+			const l = JSON.parse(t.slice(t.indexOf("[")));
+			return Array.isArray(l) ? l : [];
 		} catch {
-			return null;
+			return [];
 		}
-		if (!Array.isArray(l) || !l.length) return null;
-		const caiu = (m) => (Array.isArray(m.events) ? m.events : []).slice(0, 3).some((v) => {
+	};
+	function roboDePe(saida) {
+		const l = maquinasDoRobo(saida);
+		if (!l.length) return null;
+		const desta = (m) => {
+			const v = Array.isArray(m.events) ? m.events : [];
+			const i = v.findIndex((x) => x && (x.type === "update" || x.type === "launch"));
+			return i < 0 ? v : v.slice(0, i);
+		};
+		const caiu = (m) => desta(m).slice(0, 3).some((v) => {
 			const x = v && v.type === "exit" && v.request && v.request.exit_event;
 			return Boolean(x) && x.requested_stop !== true && Number(x.exit_code) > 0;
 		});
@@ -11801,7 +11809,8 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			}
 			sub(e, "Vendo se o robô ficou ligado", { pct: 95 });
 			let dePe = null;
-			for (let i = 0; i < 3 && dePe !== true; i++) {
+			let ligou = false;
+			for (let i = 0; i < (ligou ? 4 : 3) && dePe !== true; i++) {
 				await esperar(esperaBancoMs);
 				try {
 					const m = await fly([
@@ -11815,6 +11824,25 @@ var require_no_ar = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 						timeoutMs: 6e4
 					});
 					dePe = m.codigo === 0 ? roboDePe(m.saida) : null;
+					const parada = dePe === false && !ligou ? maquinasDoRobo(m.saida).find((x) => x && [
+						"stopped",
+						"suspended",
+						"created"
+					].includes(x.state) && /^[a-z0-9]{1,40}$/i.test(String(x.id))) : null;
+					if (parada) {
+						ligou = true;
+						sub(e, "Ligando o robô", { pct: 96 });
+						await fly([
+							"machine",
+							"start",
+							String(parada.id),
+							"--app",
+							app
+						], {
+							cwd: dir,
+							timeoutMs: 6e4
+						});
+					}
 				} catch {
 					dePe = null;
 				}
