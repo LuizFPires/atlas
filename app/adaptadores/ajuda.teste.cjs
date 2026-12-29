@@ -400,3 +400,16 @@ test('GitHub desligado: a Ajuda diz o nome da conta certa', async () => {
   assert.ok(r.passos.some((p) => p.includes('igor-exemplo')))
   assert.match(chamadas[0].pedido, /igor-exemplo/)
 })
+
+// Luiz (29/12/2026 15h26, FIO): a obra esperava uma escolha e a Ajuda mandou tocar em "Pode corrigir", que não existia na tela.
+test('a obra espera uma escolha: a Ajuda devolve os botões da pergunta, lidos da obra (não do Claude)', async () => {
+  const pergunta = (raiz, situacao = 'precisa-voce') => { const d = path.join(raiz, 'obra', '.atlas'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'vigia.json'), JSON.stringify({ situacao, motivo: 'x', opcoes: [{ rotulo: 'Concluir assim', explica: 'Fecha sem a prova', recomendada: true }, { rotulo: 'Montar a prova pelo servidor' }] })) }
+  const resposta = JSON.stringify({ texto: 'A obra está esperando você escolher.', escolher: true, corrigir: 'Ler a escolha.', passos: ['Toque em Pode corrigir.'], escolha: [{ rotulo: 'Inventada' }] })
+  const a = montar({ resposta }); pergunta(a.raiz)
+  const r = await a.ajuda.conversar({ origem: 'menu', pasta: 'obra' }, [], 'já cliquei e não andou')
+  assert.deepEqual(r.escolha, [{ rotulo: 'Concluir assim', explica: 'Fecha sem a prova', recomendada: true }, { rotulo: 'Montar a prova pelo servidor' }])
+  assert.equal(r.corrigir, undefined); assert.equal(r.passos, undefined)
+  assert.match(a.chamadas[0].pedido, /"escolher": true quando/)
+  const b = montar({ resposta }); pergunta(b.raiz, 'tentando')
+  assert.equal((await b.ajuda.conversar({ origem: 'menu', pasta: 'obra' }, [], 'oi')).escolha, undefined, 'sem pergunta aberta, sem botões')
+})

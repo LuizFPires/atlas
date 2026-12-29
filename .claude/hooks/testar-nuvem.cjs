@@ -3439,6 +3439,7 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		return medidas;
 	}
 	function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, "..", "..", ".claude"), porta = null, home, agora = () => /* @__PURE__ */ new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null, servirDist = null, chaveSupabase = async () => null, versaoDeTeste = null }) {
+		const escolhidas = /* @__PURE__ */ new Map();
 		const servir = servirDist || require_servir_dist().criarServirDist({ raiz });
 		const teste = versaoDeTeste || (servirDist ? { abrir: (p) => servir.abrir(p) } : require_versao_de_teste().criarVersaoDeTeste({
 			raiz,
@@ -3849,7 +3850,13 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				const cwd = pastaDaObra(raiz, pasta);
 				const v = vigia ? vigia.estado(pasta) : null;
 				const opcao = v && Array.isArray(v.opcoes) ? v.opcoes.find((o) => o.rotulo === rotulo) : null;
+				const ja = escolhidas.get(pasta);
+				if (!opcao && ja && ja.rotulo === rotulo && agora().getTime() - ja.em < 3e5) return;
 				if (!opcao) throw new Error("opcao-invalida");
+				escolhidas.set(pasta, {
+					rotulo,
+					em: agora().getTime()
+				});
 				if (opcao.pausa === true && OPCOES_QUE_PAUSAM.has(opcao.rotulo)) {
 					try {
 						fs.unlinkSync(path.join(cwd, ".atlas", "decisao-pendente.json"));
@@ -3885,17 +3892,35 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					fs.mkdirSync(path.join(cwd, ".atlas"), { recursive: true });
 					fs.writeFileSync(path.join(cwd, ".atlas", "nome-do-cofre.json"), JSON.stringify({ nome: cofre[1].toLowerCase() }) + "\n");
 				} catch {}
-				if (!linha.rodando(pasta)) {
-					linha.religar(pasta, { decisao: opcao.rotulo });
-					return;
-				}
+				const arqDecisao = path.join(cwd, ".atlas", "decisao-pendente.json");
 				try {
 					fs.mkdirSync(path.join(cwd, ".atlas"), { recursive: true });
-					fs.writeFileSync(path.join(cwd, ".atlas", "decisao-pendente.json"), JSON.stringify({
+					fs.writeFileSync(arqDecisao, JSON.stringify({
 						decisao: opcao.rotulo,
 						em: agora().toISOString()
 					}) + "\n");
 				} catch {}
+				if (linha.rodando(pasta)) return;
+				const usada = () => {
+					try {
+						fs.unlinkSync(arqDecisao);
+					} catch {}
+				};
+				try {
+					if (typeof linha.garantirVez === "function") await linha.garantirVez(pasta);
+					if (!fs.existsSync(arqDecisao)) return;
+					linha.religar(pasta, { decisao: opcao.rotulo });
+					usada();
+				} catch (e) {
+					if (e && [
+						"obra-na-nuvem",
+						"main-atrasada",
+						"ja-rodando"
+					].includes(e.message)) return;
+					usada();
+					escolhidas.delete(pasta);
+					throw e;
+				}
 			},
 			async aprovarEtapa(pasta) {
 				const p = planoDa(pastaDaObra(raiz, pasta));
@@ -5877,11 +5902,16 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					} catch {}
 					zerar(pasta);
 				} catch (e) {
-					if (!(e && (e.message === "ja-rodando" || e.message === "obra-na-nuvem"))) try {
+					if (!(e && [
+						"ja-rodando",
+						"obra-na-nuvem",
+						"main-atrasada"
+					].includes(e.message))) try {
 						require("node:fs").unlinkSync(arqDecisao);
 					} catch {}
+					if (!(e && ["obra-na-nuvem", "main-atrasada"].includes(e.message))) return;
 				}
-				return;
+				if (construcao.linha.rodando(pasta)) return;
 			}
 			if (l.estado === "rodando" || construcao.linha.rodando(pasta)) {
 				if (v && Date.parse(l.desde) && t - Date.parse(l.desde) >= TRABALHOU_MS) zerar(pasta);
@@ -5902,7 +5932,11 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 				}
 				if (r && r.pega && !await falta(pasta)) try {
 					await garantirKit(pasta);
-					construcao.linha.religar(pasta);
+					const escolha = lerJson(arqDecisao);
+					construcao.linha.religar(pasta, escolha && typeof escolha.decisao === "string" && escolha.decisao ? { decisao: escolha.decisao.slice(0, 120) } : void 0);
+					try {
+						require("node:fs").unlinkSync(arqDecisao);
+					} catch {}
 					zerar(pasta);
 					anotar(pasta, "retomada", "A nuvem do seu GitHub entregou a obra: ela continuou neste computador.");
 					return;
@@ -6320,6 +6354,12 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 		return {
 			/** Uma passada em todas as obras (o main chama a cada minuto). Nunca lança. */
+			/** A obra acabou de parar esperando a pessoa: a pergunta aparece em segundos, não na volta de 1 minuto. Luiz (29/12/2026 15h23, FIO):
+			*  a tela dizia "nada espera você agora", ele mandou continuar e a obra gastou um turno só para perguntar de novo. */
+			async parouAgora({ esperar = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+				for (let i = 0; ocupado && i < 60; i++) await esperar(1e3);
+				return this.rodada();
+			},
 			async rodada() {
 				if (ocupado) return;
 				ocupado = true;

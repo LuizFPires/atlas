@@ -506,13 +506,14 @@ test('Ajuda pelo celular: obra ainda no protótipo (sem plano), não oferece "Po
   const m = montar([[pedido({ id: '1'.repeat(32), tipo: 'ajuda', obra_id: 'barbearia', dados: { mensagem: 'não aparece' } })]])
   const momentos: MomentoCelular[] = []
   m.canal.momento = async (_o, x) => { momentos.push(structuredClone(x)) }
-  const ajuda = { ...criarAjudaFixture(), conversar: async () => ({ texto: 'Achei.', corrigir: 'Trocar x.' }) }
+  const ajuda = { ...criarAjudaFixture(), conversar: async () => ({ texto: 'Achei.', corrigir: 'Trocar x.', depois: 'Ainda não mudou nada: toque em "Pode corrigir" para o Atlas começar.' }) }
   const ler = m.pontes.painel.ler.bind(m.pontes.painel)
   m.pontes.painel.ler = async (pasta: string) => ({ ...(await ler(pasta)), tarefas: 0 })
   const ex = criarExecutorRemoto({ ...m.pontes, ajuda, posobra: criarPosObraFixture(), licenca: criarLicencaFixture() }, m.canal, m.memoria)
   await m.pontes.obras.criarSubpasta('barbearia')
   await ex.batida(); await ex.ocioso()
   expect(momentos.at(-1)!.ajuda.at(-1)!.corrigir).toBeUndefined()
+  expect(momentos.at(-1)!.ajuda.at(-1)!.texto).toBe('Achei.') // sem o botão, o texto não manda tocar nele
 })
 
 describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste, repetir)', () => {

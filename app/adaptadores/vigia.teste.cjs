@@ -736,3 +736,34 @@ test('caiu poucos minutos depois de ligar, ou não conseguiu religar: segue o ri
   for (let i = 0; i < 6; i++) { await semKit.vigia.rodada(); semKit.passar(20 * MIN) }
   assert.equal(semKit.ler().situacao, 'precisa-voce')
 })
+
+// Luiz (29/12/2026 15h23, FIO): a obra parou com uma pergunta e, por 45 s, a tela disse "nada espera você agora".
+test('parouAgora: a pergunta aparece na hora, mesmo com o vigia no meio de uma volta', async () => {
+  const m = montar()
+  m.parou('concluiu')
+  const volta = m.vigia.rodada()
+  m.parou('precisa-voce', 'Como você quer seguir?')
+  let esperou = 0
+  await m.vigia.parouAgora({ esperar: async () => { esperou++; await volta } })
+  assert.equal(esperou, 1)
+  assert.equal(m.ler().situacao, 'precisa-voce')
+})
+test('o Atlas chama o vigia assim que a obra para esperando a pessoa', () => {
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8'), /aoFimDaLinha = [^\n]*'precisa-voce'[^\n]*vigia\.parouAgora\(\)/)
+})
+
+// Luiz (29/12/2026 15h24 e 15h44, FIO): com a nuvem ligada, a obra voltava SEM a escolha e perguntava tudo de novo.
+test('a nuvem entrega a obra: ela volta com a escolha do cliente, uma vez só', async () => {
+  const m = montar()
+  const arq = path.join(m.raiz, 'obra', '.atlas', 'decisao-pendente.json')
+  const religadas = []
+  let temVez = false
+  m.construcao.linha.esperandoVez = () => true
+  m.construcao.linha.garantirVez = async () => { temVez = true; return { pega: true, com: 'computador' } }
+  m.construcao.linha.religar = (p, o) => { if (!temVez) throw new Error('obra-na-nuvem'); religadas.push([p, o]) }
+  m.parou('precisa-voce', 'Escolha')
+  fs.writeFileSync(arq, JSON.stringify({ decisao: 'Rodar a prova pelo servidor' }))
+  await m.vigia.rodada()
+  assert.deepEqual(religadas, [['obra', { decisao: 'Rodar a prova pelo servidor' }]])
+  assert.equal(fs.existsSync(arq), false)
+})

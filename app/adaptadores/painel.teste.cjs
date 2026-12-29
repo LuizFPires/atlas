@@ -551,3 +551,40 @@ test('previsão perto do fim mostra hora e minuto, coerente com o que falta', ()
   assert.equal(textoPrevisao(agora, 45), 'Hoje, ~20h15')
   assert.equal(textoPrevisao(new Date(2026, 11, 24, 9, 0), 5 * 60), 'Hoje, ~14h')
 })
+
+// Luiz (29/12/2026 15h24, FIO): escolheu "Rodar a prova pelo servidor" com a obra na nuvem. A escolha se perdeu, a obra voltou sem ela
+// e o segundo clique deu "opcao-invalida".
+const comPergunta = () => {
+  let ops = [{ rotulo: 'Rodar a prova pelo servidor', explica: '', recomendada: true }]
+  return { estado: () => (ops ? { situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', opcoes: ops } : null), zerar: () => { ops = null } }
+}
+const guardada = (raiz) => { try { return JSON.parse(fs.readFileSync(path.join(raiz, 'obra', '.atlas', 'decisao-pendente.json'), 'utf8')).decisao } catch { return null } }
+test('decidir com a obra na nuvem: a escolha fica guardada, não dá erro, e clicar de novo também não', async () => {
+  const { raiz, c, painel } = montar({ vigia: comPergunta() })
+  await c.iniciar('obra', 'Ponto', 'automatico', ETAPAS)
+  c.linha.parar('obra'); await new Promise((r) => setTimeout(r, 20))
+  c.linha.religar = () => { throw new Error('obra-na-nuvem') }
+  await painel.decidir('obra', 'Rodar a prova pelo servidor')
+  assert.equal(guardada(raiz), 'Rodar a prova pelo servidor')
+  await painel.decidir('obra', 'Rodar a prova pelo servidor')
+  await assert.rejects(painel.decidir('obra', 'Outra coisa'), /opcao-invalida/)
+})
+test('decidir: pede a vez da obra antes de religar; religou, a escolha guardada sai', async () => {
+  const { raiz, c, painel } = montar({ vigia: comPergunta() })
+  await c.iniciar('obra', 'Ponto', 'automatico', ETAPAS)
+  c.linha.parar('obra'); await new Promise((r) => setTimeout(r, 20))
+  const ordem = []
+  c.linha.garantirVez = async () => { ordem.push('vez') }
+  c.linha.religar = (_p, o) => { ordem.push(o.decisao) }
+  await painel.decidir('obra', 'Rodar a prova pelo servidor')
+  assert.deepEqual(ordem, ['vez', 'Rodar a prova pelo servidor'])
+  assert.equal(guardada(raiz), null)
+})
+test('decidir com um erro de verdade: mostra o erro e a escolha não fica presa', async () => {
+  const { raiz, c, painel } = montar({ vigia: comPergunta() })
+  await c.iniciar('obra', 'Ponto', 'automatico', ETAPAS)
+  c.linha.parar('obra'); await new Promise((r) => setTimeout(r, 20))
+  c.linha.religar = () => { throw new Error('kit-faltando') }
+  await assert.rejects(painel.decidir('obra', 'Rodar a prova pelo servidor'), /kit-faltando/)
+  assert.equal(guardada(raiz), null)
+})

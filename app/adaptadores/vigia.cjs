@@ -210,9 +210,11 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
         zerar(pasta)
       } catch (e) {
         // Outra obra ou a nuvem com a vez: a escolha fica guardada e o vigia tenta no minuto seguinte. Outro erro: o cliente escolhe de novo.
-        if (!(e && (e.message === 'ja-rodando' || e.message === 'obra-na-nuvem'))) { try { require('node:fs').unlinkSync(arqDecisao) } catch { /* já foi */ } }
+        if (!(e && ['ja-rodando', 'obra-na-nuvem', 'main-atrasada'].includes(e.message))) { try { require('node:fs').unlinkSync(arqDecisao) } catch { /* já foi */ } }
+        // Com a nuvem: segue para o trecho da vez, logo abaixo, que pede a obra de volta e religa COM a escolha.
+        if (!(e && ['obra-na-nuvem', 'main-atrasada'].includes(e.message))) return
       }
-      return
+      if (construcao.linha.rodando(pasta)) return
     }
     if (l.estado === 'rodando' || construcao.linha.rodando(pasta)) {
       if (v && Date.parse(l.desde) && t - Date.parse(l.desde) >= TRABALHOU_MS) zerar(pasta) // trabalhou de verdade
@@ -232,7 +234,10 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
       if (r && r.pega && !(await falta(pasta))) {
         try {
           await garantirKit(pasta)
-          construcao.linha.religar(pasta)
+          // FIO (29/12/2026 15h24 e 15h44): a obra voltava da nuvem SEM a escolha do cliente e perguntava tudo de novo.
+          const escolha = lerJson(arqDecisao)
+          construcao.linha.religar(pasta, escolha && typeof escolha.decisao === 'string' && escolha.decisao ? { decisao: escolha.decisao.slice(0, 120) } : undefined)
+          try { require('node:fs').unlinkSync(arqDecisao) } catch { /* sem escolha guardada */ }
           zerar(pasta)
           anotar(pasta, 'retomada', 'A nuvem do seu GitHub entregou a obra: ela continuou neste computador.')
           return
@@ -464,6 +469,12 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
 
   return {
     /** Uma passada em todas as obras (o main chama a cada minuto). Nunca lança. */
+    /** A obra acabou de parar esperando a pessoa: a pergunta aparece em segundos, não na volta de 1 minuto. Luiz (29/12/2026 15h23, FIO):
+     *  a tela dizia "nada espera você agora", ele mandou continuar e a obra gastou um turno só para perguntar de novo. */
+    async parouAgora({ esperar = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+      for (let i = 0; ocupado && i < 60; i++) await esperar(1000)
+      return this.rodada()
+    },
     async rodada() {
       if (ocupado) return
       ocupado = true

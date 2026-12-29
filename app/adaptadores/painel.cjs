@@ -275,6 +275,7 @@ function etapasMedidas(raiz, exceto) {
 }
 
 function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null, servirDist = null, chaveSupabase = async () => null, versaoDeTeste = null }) {
+  const escolhidas = new Map() // a última escolha do cliente por obra (clique repetido não vira erro)
   const servir = servirDist || require('./servir-dist.cjs').criarServirDist({ raiz })
   // Luiz, 26/12/2026: a versão de teste é montada COM as configurações públicas do banco (sem elas: "ainda não está ligado ao banco").
   const teste = versaoDeTeste || (servirDist ? { abrir: (p) => servir.abrir(p) } : require('./versao-de-teste.cjs').criarVersaoDeTeste({ raiz, kitDir, token: chaveSupabase, servir }))
@@ -543,7 +544,11 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       const cwd = pastaDaObra(raiz, pasta)
       const v = vigia ? vigia.estado(pasta) : null
       const opcao = v && Array.isArray(v.opcoes) ? v.opcoes.find((o) => o.rotulo === rotulo) : null
+      // Segundo clique na mesma escolha (Luiz, 29/12/2026 15h24, FIO: "opcao-invalida" depois de escolher): ela já está valendo.
+      const ja = escolhidas.get(pasta)
+      if (!opcao && ja && ja.rotulo === rotulo && agora().getTime() - ja.em < 5 * 60_000) return
       if (!opcao) throw new Error('opcao-invalida')
+      escolhidas.set(pasta, { rotulo, em: agora().getTime() })
       // "Ainda não" (OK para publicar, construcao.cjs): a mudança fica guardada e a obra pausa. Religar só perguntaria de novo.
       if (opcao.pausa === true && OPCOES_QUE_PAUSAM.has(opcao.rotulo)) {
         try { fs.unlinkSync(path.join(cwd, '.atlas', 'decisao-pendente.json')) } catch { /* não havia */ }
@@ -561,10 +566,22 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       // Nome do cofre (Luiz, 10/12/2026, Talkin): grava a escolha para a papelada usar sem perguntar de novo.
       const cofre = /^chamar de\s+([a-z0-9][a-z0-9._-]{0,99})\s*$/i.exec(opcao.rotulo)
       if (cofre) { try { fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true }); fs.writeFileSync(path.join(cwd, '.atlas', 'nome-do-cofre.json'), JSON.stringify({ nome: cofre[1].toLowerCase() }) + '\n') } catch { /* a linha ainda recebe a escolha no pedido */ } }
-      if (!linha.rodando(pasta)) { linha.religar(pasta, { decisao: opcao.rotulo }); return }
-      // Talkin do Luiz (11/12/2026): com um turno ainda rodando, a escolha se perdia e o turno perguntava de novo. Fica guardada e o
-      // vigia religa com ela assim que o turno parar.
-      try { fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true }); fs.writeFileSync(path.join(cwd, '.atlas', 'decisao-pendente.json'), JSON.stringify({ decisao: opcao.rotulo, em: agora().toISOString() }) + '\n') } catch { /* sem o guardado: o cliente escolhe de novo */ }
+      // Talkin do Luiz (11/12/2026): com um turno ainda rodando, a escolha se perdia e o turno perguntava de novo. FIO (29/12/2026 15h24):
+      // com a obra na nuvem, a mesma coisa. Fica guardada ANTES de religar; o vigia religa com ela quando a linha parar ou a nuvem entregar.
+      const arqDecisao = path.join(cwd, '.atlas', 'decisao-pendente.json')
+      try { fs.mkdirSync(path.join(cwd, '.atlas'), { recursive: true }); fs.writeFileSync(arqDecisao, JSON.stringify({ decisao: opcao.rotulo, em: agora().toISOString() }) + '\n') } catch { /* sem o guardado: o cliente escolhe de novo */ }
+      if (linha.rodando(pasta)) return
+      const usada = () => { try { fs.unlinkSync(arqDecisao) } catch { /* já foi */ } }
+      try {
+        if (typeof linha.garantirVez === 'function') await linha.garantirVez(pasta)
+        if (!fs.existsSync(arqDecisao)) return // o vigia já religou com ela
+        linha.religar(pasta, { decisao: opcao.rotulo })
+        usada()
+      } catch (e) {
+        if (e && ['obra-na-nuvem', 'main-atrasada', 'ja-rodando'].includes(e.message)) return // guardada: segue sozinha
+        usada(); escolhidas.delete(pasta)
+        throw e
+      }
     },
 
     async aprovarEtapa(pasta) {
