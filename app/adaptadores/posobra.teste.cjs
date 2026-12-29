@@ -1202,3 +1202,16 @@ test('o que a vistoria achou diz que veio do Atlas e tem título que se entende,
   assert.equal(h.origem, 'vistoria')
   assert.match(h.titulo, /^A página de privacidade diz que/)
 })
+
+// Luiz (29/12/2026 09h15, FIO): o seguinte da fila começou 28 segundos depois do fim do anterior e ninguém marcou o anterior como pronto.
+test('o seguinte da fila começa: o que terminou antes dele já fica pronto para publicar', async () => {
+  const { p, raiz, terminar } = montar({ rodando: false })
+  await p.executar('obra', { tipo: 'mudar', texto: 'primeiro pedido da fila', prints: [] }, { ...PLANO })
+  await p.executar('obra', { tipo: 'mudar', texto: 'segundo pedido da fila', prints: [] }, { ...PLANO })
+  const arq = path.join(raiz, 'obra', 'PLAN.md')
+  fs.writeFileSync(arq, fs.readFileSync(arq, 'utf8').replace(/- \[ \]/g, '- [x]'))
+  terminar({ estado: 'parou', motivo: 'concluiu', fimEm: '2027-11-12T10:05:00Z' })
+  assert.equal(await p.aplicarFila('obra'), true)
+  const h = JSON.parse(fs.readFileSync(path.join(raiz, 'obra', 'posobra', 'historico.json'), 'utf8')).pedidos
+  assert.deepEqual(h.map((x) => [x.id, x.status]), [['p001', 'para-conferir'], ['p002', 'em-andamento']])
+})
