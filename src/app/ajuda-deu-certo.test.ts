@@ -29,3 +29,9 @@ test('não conseguiu religar: explica o motivo sem lançar', async () => {
   const p = painel({}); p.continuar.mockRejectedValueOnce(new Error('claude-nao-logado'))
   expect(await voltarAObraDepoisDeResolver(p, 'talkin')).toMatch(/^Ainda não consegui religar a obra/)
 })
+
+test('obra com uma pergunta aberta: não diz que voltou; manda para a escolha', async () => {
+  const p = painel({ vigia: { situacao: 'precisa-voce', opcoes: [{ rotulo: 'A' }] } } as never)
+  expect(await voltarAObraDepoisDeResolver(p, 'fio')).toMatch(/ainda espera a sua escolha/)
+  expect(p.continuar).not.toHaveBeenCalled()
+})

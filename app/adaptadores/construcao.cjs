@@ -480,6 +480,19 @@ const RE_SEGUE = /\bO Atlas segue (?:com|para) o pr[oó]ximo|\bsig[oa] (?:com|pa
 const RE_TRAVA_DE_VERDADE = /USU[AÁ]RIO\s*:|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|depois disso|antes de seguir|n[aã]o (?:d[aá]|consigo) (?:para )?seguir/i
 const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i
 
+/** Guarda a escolha nova e devolve as das últimas 24 h (no máximo 5). É o rótulo de um botão: uma linha curta, sem aspas. */
+function escolhasDoDono(cwd, nova, hoje) {
+  const arq = path.join(cwd, '.atlas', 'escolhas.json')
+  const lidas = lerJson(arq)
+  let l = (Array.isArray(lidas) ? lidas : []).filter((e) => e && typeof e.decisao === 'string' && hoje.getTime() - Date.parse(e.em) < 24 * 60 * 60_000)
+  const limpa = String(nova || '').replace(/[\s"]+/g, ' ').trim().slice(0, 200)
+  if (limpa) {
+    l = [...l.filter((e) => e.decisao !== limpa), { decisao: limpa, em: hoje.toISOString() }].slice(-5)
+    try { fs.mkdirSync(path.dirname(arq), { recursive: true }); gravarAtomico(arq, JSON.stringify(l) + '\n') } catch { /* sem disco: vale só neste turno */ }
+  }
+  return l.map((e) => ({ decisao: e.decisao.replace(/[\r\n"]+/g, ' ').slice(0, 200) }))
+}
+
 function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => new Date(), dadosApp = path.join(path.dirname(raiz), '.atlas-app'), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, aoFim = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null , idioma = () => 'pt', contatoDoDono = () => null, vez = null }) {
   /** pasta -> { parar, recentes: string[], desde }. M51: mais de uma só quando o cliente escolheu "ao mesmo tempo" (fila-obras.cjs). */
   const linhas = new Map()
@@ -592,8 +605,11 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
     ].join('\n') : null
     const fechadas = decisao ? require('./concluir-assim.cjs').concluirAssim(cwd, decisao, agora) : []
     const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, ' ').slice(0, 200)}". Siga com essa escolha.${fechadas.length ? ' O Atlas já marcou no PLAN.md o teste que faltava e fechou o pedido de ajuda. Não tente esse teste, não abra ocorrência e não pergunte de novo: só grave (commit na base) e termine.' : ''}` : Number.isInteger(seguir) ? `/construir Uma etapa anterior espera uma ação do cliente (está no livro de ocorrências): não espere por ela e não peça de novo. Construa agora o Milestone ${seguir}, que não depende dela.` : '/construir'
+    // FIO (29/12/2026): a sessão nova não sabia o que o dono já tinha escolhido e perguntava a mesma coisa de outro jeito.
+    const escolhas = conf ? [] : escolhasDoDono(cwd, decisao, agora())
+    const lembrar = escolhas.length ? `\n\nEscolhas que o dono já fez nesta obra nas últimas 24 horas (da mais antiga para a mais nova): ${escolhas.map((e) => `"${e.decisao}"`).join('; ')}. Elas valem (se duas se contradizem, vale a mais nova): siga com elas e não pergunte de novo o que já foi escolhido, nem com outras palavras. Se faltar decidir outra coisa, pergunte tudo o que falta de uma vez só.` : ''
     const r = iniciarFluxo(args, {
-      cwd, env, entrada: retrato && !conf ? `${pedido}\n\n${retrato}` : pedido,
+      cwd, env, entrada: (retrato && !conf ? `${pedido}\n\n${retrato}` : pedido) + lembrar,
       onLinha: (l) => {
         // A última fala da linha (o resultado do turno): quando ela para pedindo algo à pessoa, é isto que o painel mostra.
         try {

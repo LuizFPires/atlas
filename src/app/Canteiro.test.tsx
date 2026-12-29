@@ -107,6 +107,18 @@ describe('situação de cada obra em construção no cartão (K1Canteiro)', () =
     expect(await c('E')).toHaveTextContent(/PARADA.*quando o computador desligou.*Continuar obra/)
   })
 
+  test('obra com uma pergunta aberta: o cartão diz "Responder" e abrir não religa por cima da pergunta', async () => {
+    const continuar = vi.fn(async () => {})
+    const comPergunta = { ler: async (p: string) => ({ ...LER[p] as { pct: number }, ...(p === 'e' ? { vigia: { situacao: 'precisa-voce', opcoes: [{ rotulo: 'A' }] } } : {}) }) }
+    const onAbrir = vi.fn()
+    render(<Canteiro modo="canteiro" obras={obras4} painel={comPergunta} retomar={{ ...retomar, continuar }} onAbrir={onAbrir} onNova={() => {}} />)
+    const e = await screen.findByRole('article', { name: /^E:/ })
+    expect(e).toHaveTextContent(/PRECISA DE VOCÊ.*Responder/)
+    await userEvent.click(within(e).getByRole('button'))
+    expect(onAbrir).toHaveBeenCalled()
+    expect(continuar).not.toHaveBeenCalled()
+  })
+
   test('na obra parada, o clique religa a obra (um clique) e abre', async () => {
     const onAbrir = vi.fn()
     render(<Canteiro modo="canteiro" obras={obras4} painel={painel2} retomar={retomar} onAbrir={onAbrir} onNova={() => {}} />)

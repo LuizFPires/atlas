@@ -357,7 +357,9 @@ function criarVigia({ raiz, construcao, garantirKit, listar, agora = () => new D
         } catch (e) { if (e && e.message === 'ja-rodando') return /* outro erro: mostra o pedido, como antes */ }
       }
     }
-    if (v && v.situacao === 'precisa-voce') return
+    // FIO (29/12/2026 16h25): a obra já tinha feito outra pergunta e a tela seguia mostrando a de antes.
+    const perguntaNova = l.motivo === 'precisa-voce' && v && Date.parse(fim) > Date.parse(v.fimVisto)
+    if (v && v.situacao === 'precisa-voce' && !perguntaNova) return
     // Esperando a pessoa: pede na hora, com o que a linha disse (tentar de novo sozinho não resolve).
     if (l.motivo === 'precisa-voce') {
       // As linhas OPÇÃO já viram botões. O começo vai no cartão; o texto inteiro, no "Ler tudo" (Luiz, 26/12/2026: pergunta cortada).

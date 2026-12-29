@@ -8,6 +8,8 @@ export async function voltarAObraDepoisDeResolver(painel: Pick<PontePainel, 'ler
   let e
   try { e = await painel.ler(pasta) } catch { return null }
   if (!e || e.pausadaPorVoce || e.pct >= 100 || (Array.isArray(e.agora) && e.agora.length > 0)) return null
+  // Com uma pergunta aberta, só a escolha faz a obra andar (FIO, 29/12/2026).
+  if (e.vigia?.situacao === 'precisa-voce' && e.vigia.opcoes?.length) return 'A obra ainda espera a sua escolha. Feche a Ajuda, abra a obra e toque no aviso, embaixo à esquerda.'
   try {
     await painel.continuar(pasta)
     return 'Que bom que deu certo! A obra já voltou a trabalhar. Pode acompanhar no canteiro.'

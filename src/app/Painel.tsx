@@ -221,6 +221,10 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   const [dispensada, setDispensada] = useState<Situacao | null>(null)
   const [diarioAberto, setDiarioAberto] = useState(false)
   const [andares, setAndares] = useState(false)
+  // Luiz (29/12/2026 16h11, protótipo aprovado): o que a obra precisa vira um alerta no canto do canteiro; o conteúdo abre numa gaveta.
+  const [avisosAberta, setAvisosAberta] = useState(false)
+  const [avisoLigacao, setAvisoLigacao] = useState(false)
+  const alertaRef = useRef<HTMLButtonElement>(null)
   // O projeto da obra (05/12/2026): o dono vê se quiser. Lido junto com o estado, até ficar escrito.
   const [projeto, setProjeto] = useState<ProjetoDaObra | null>(null)
   const [verProjeto, setVerProjeto] = useState(false)
@@ -340,10 +344,10 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
   const fraseConserto = conferindoAgora
     ? `O Atlas está conferindo ${nConsertos} no sistema no ar. Quando terminar, a obra vai a 100%. Você já pode usar o sistema.`
     : momento?.nivel === 'precisa' || momento?.nivel === 'defeito'
-      ? `Falta conferir ${nConsertos}, e ${consertos === 1 ? 'ele precisa' : 'eles precisam'} de você (veja ao lado). Você já pode usar o sistema.`
+      ? `Falta conferir ${nConsertos}, e ${consertos === 1 ? 'ele precisa' : 'eles precisam'} de você (toque no aviso, embaixo à esquerda). Você já pode usar o sistema.`
       : momento?.rotulo === 'NINGUÉM TRABALHANDO'
-        ? `Falta conferir ${nConsertos}. A equipe não está trabalhando nele agora: o Atlas religa sozinho (veja ao lado). Você já pode usar o sistema.`
-        : `Falta conferir ${nConsertos}. A equipe não está trabalhando nele agora (o motivo está ao lado). Você já pode usar o sistema.`
+        ? `Falta conferir ${nConsertos}. A equipe não está trabalhando nele agora: o Atlas religa sozinho (toque no aviso, embaixo à esquerda). Você já pode usar o sistema.`
+        : `Falta conferir ${nConsertos}. A equipe não está trabalhando nele agora (o motivo está no aviso, embaixo à esquerda). Você já pode usar o sistema.`
   // O agente de sucesso ocupa o lugar das faixas verdes: "no ar" não é "funcionando" enquanto o dono não testar.
   const caminho = objetivos && objetivo && estado && sit && momento ? caminhoDaObra({ estado, sit, momento, noAr: !!onPublicarAgora, pedidos: pedidosObra, prontas: prontasLista, objetivo }) : null
   const irPara = (a: 'no-ar' | 'publicar' | 'pedidos') => (a === 'no-ar' ? onPublicar : a === 'publicar' ? onPublicarAgora : onPedirMudanca)?.()
@@ -368,7 +372,16 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
     setRevIndo(true); setRevErro('')
     try { await f(); await rev.ler() } catch (x) { setRevErro(recadoDoErroPainel(x)) } finally { setRevIndo(false) }
   }
-  const pendencia = sit === 'precisa-de-voce' || sit === 'billing' ? 'tem uma pendência sua' : sit === 'espera-ok' ? 'esperando o seu OK' : 'nenhuma pendência sua'
+  const comMomento = !!momento && momento.nivel !== 'pronta' && momento.nivel !== 'trabalhando'
+  const semModo = modoLido && !modo && !concluida
+  const temAviso = comMomento || semModo || (!!revisao && !!rev.estado?.convite) || (!!nuvem?.ligacao && !concluida && avisoLigacao) || (!!nuvem && perguntarNoAr)
+    || (!!nuvem && nuvemLigada && confirmarNuvem && !!cfgNuvem) || (!nv && semEscolha && !!onLigarNuvem) || (!!melhoria && !!onAplicarMelhoria && !!melh?.mostrar && !!melh.texto)
+  // Resolvido o que havia, a gaveta fecha; o próximo aviso espera o toque da pessoa.
+  if (!temAviso && avisosAberta) setAvisosAberta(false)
+  const fecharAvisos = () => { setAvisosAberta(false); alertaRef.current?.focus({ preventScroll: true }) }
+  const tomAlerta = comMomento ? momento.nivel : semModo ? 'precisa' : 'convite'
+  const textoAlerta = comMomento ? (momento.opcoes ? 'A obra espera a sua escolha' : momento.titulo) : semModo ? 'A obra espera o seu OK' : 'O Atlas tem uma sugestão'
+  const pendencia = momento?.nivel === 'precisa' || momento?.nivel === 'defeito' || sit === 'precisa-de-voce' || sit === 'billing' ? 'tem uma pendência sua' : sit === 'espera-ok' ? 'esperando o seu OK' : 'nenhuma pendência sua'
 
   return (
     <div className="at-pn">
@@ -456,8 +469,8 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
       )}
 
       {/* Luiz, 18/12/2026 12h13–12h24 (protótipo aprovado): sai a coluna da direita e o canteiro ocupa a tela até embaixo. O que
-          precisa do dono fica por cima do canteiro, em cima à direita; "Agora na obra" embaixo à esquerda; o diário num vidro embaixo
-          à direita. As ações moram na barra do topo. */}
+          precisa do dono é um alerta embaixo à esquerda, que abre a gaveta; "Agora na obra" fica no mesmo canto; o diário ocupa a altura
+          toda, à direita (Luiz, 29/12/2026 16h11). As ações moram na barra do topo. */}
       {/* M43 (PalcoObra aprovado em 24/11/2026): o prédio é o palco; os números flutuam por cima dele. */}
       <section className="at-pn__palco at-pn__palco--cheio" aria-label="Palco da obra" ref={palcoRef}>
         <Canteiro3D endereco={painel.enderecoCanteiro(obra.pasta)} pct={pct} balao={null} />
@@ -477,63 +490,82 @@ export function Painel({ obra, arquivos, abas, onCanteiro, filaObras, plano = 'p
               <Icone nome="livro" tamanho={16} />Projeto · {plural(projeto.regras, 'regra', 'regras')}
             </button>
           )}
-        </section>
-
-        <aside className="at-pn__avisos" aria-label="Situação e ações da obra">
-          {modoLido && !modo && !concluida && (
-            <section className="at-pn__precisa" aria-label="Precisa de você">
-              <span className="at-pn__precisa-cab"><Icone nome="alerta" tamanho={18} /><b>Precisa de você</b></span>
-              <span>A obra espera o seu OK a cada etapa porque você ainda não escolheu o modo. Quer que ela siga sozinha?</span>
-              <span className="at-pn__precisa-acoes">
-                <Botao className="at-pn__btn" onClick={() => void trocarModo('automatico')}>Seguir sozinha</Botao>
-                <Botao variante="secundario" className="at-pn__btn" onClick={() => void trocarModo('passo-a-passo')}>Eu aprovo cada etapa</Botao>
-              </span>
-            </section>
-          )}
-          {aviso && <span className="at-pn__aviso-modo" role="status">{aviso}</span>}
-          {momento && momento.nivel !== 'pronta' && momento.nivel !== 'trabalhando' && (
-            <FaixaDoMomento m={momento} fazer={fazer} semAcoes={sit === 'pausada'} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar), pausar: false }} recentes={[]} escolher={painel.decidir ? (r) => { void agir(() => painel.decidir!(obra.pasta, r)); if (r === 'Fiz, mas deu erro' && onPedirAjuda) onPedirAjuda(momento?.fala ? { erro: momento.fala } : {}) } : undefined} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
-          )}
-          {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
-          {nuvem?.ligacao && !concluida && <AvisoNuvemObra nuvem={nuvem} pasta={obra.pasta} nome={obra.nome} />}
-          {nuvem && perguntarNoAr && <AvisoNoArNuvem nuvem={nuvem} onFechar={() => setPerguntarNoAr(false)} />}
-          {nuvem && nuvemLigada && confirmarNuvem && cfgNuvem && (
-            <ConfirmacaoNuvem claude={cfgNuvem.claude} github={githubOk} chaves={cfgNuvem.chaves} onde={nv} pausada={sit === 'pausada'} onEntendi={fecharConfirmacao}
-              onContinuar={() => { void agir(() => painel.continuar(obra.pasta)) }} onLiberarGithub={() => { void nuvem.instalarApp() }} />
-          )}
-          {nv?.devolvendo && <span className="at-pn__aviso-modo" role="status">A nuvem termina a etapa que estava fazendo, guarda no GitHub e entrega a obra para este computador. Leva no máximo 10 minutos.</span>}
-          {!nv && semEscolha && onLigarNuvem && (
-            <section className="at-rg__convite" aria-label="Trabalhar com o computador desligado">
-              {/* Luiz, 16/12/2026 10h48: a nuvem é o padrão do Atlas. O cartão diz o que falta para ligar, não oferece uma novidade. */}
-              <span className="at-rg__cab"><span className="at-pn__acao-bola"><Icone nome="nuvem" tamanho={17} /></span><span><b>A obra ainda para quando o computador desliga</b><small>Falta ligar a nuvem, o jeito padrão do Atlas.</small></span></span>
-              <span>Ligada, a obra segue na nuvem do seu GitHub quando o computador desliga, e você manda pelo celular. São 2 autorizações, cerca de 1 minuto.</span>
-              <Botao className="at-pn__btn" onClick={onLigarNuvem}>Ligar agora (1 minuto)</Botao>
-            </section>
-          )}
-          {melhoria && onAplicarMelhoria && melh?.mostrar && melh.texto && (
-            <CartaoMelhoriaLogin onAplicar={() => onAplicarMelhoria(melh.texto!)} onAgoraNao={() => { setMelh(null); void melhoria.dispensarLogin(obra.pasta).catch(() => undefined) }} />
-          )}
-          <section className="at-pn__hud at-pn__hud--dir" aria-label="Prazo da obra">
+          <section className="at-pn__prazo" aria-label="Prazo da obra">
             <span className="at-pn__mini">TÉRMINO ESPERADO</span>
             <b>{prazoPedido?.previsao ?? estado?.previsao ?? (concluida ? 'Pronta' : estado?.etapas.length ? previsaoDoPlano(estado.etapas.length, plano) : 'Calculando…')}</b>
             <span className="at-pn__hud-sub">{prazoPedido ? `faltam ${prazoPedido.restante} de trabalho` : estado?.restante ? `faltam ${estado.restante} de trabalho` : concluida ? 'Nada falta' : estado?.etapas.length ? 'previsão do plano · fica exata depois da 1ª etapa' : 'aparece depois do 1º avanço medido'}</span>
           </section>
-        </aside>
+        </section>
 
-        {momento?.nivel === 'trabalhando' && (
-          <section className="at-pn__agora" role="status" aria-label="O que está acontecendo agora">
-            <span className="at-pn__faixa-pulso" aria-hidden="true" />
-            <span><span className="at-pn__mini at-pn__agora-rot">AGORA NA OBRA</span><b>{momento.titulo}</b></span>
-          </section>
-        )}
+
+        <div className="at-pn__pe">
+          {aviso && <span className="at-pn__aviso-modo" role="status">{aviso}</span>}
+          {nv?.devolvendo && <span className="at-pn__aviso-modo" role="status">A nuvem termina a etapa que estava fazendo, guarda no GitHub e entrega a obra para este computador. Leva no máximo 10 minutos.</span>}
+          {momento?.nivel === 'trabalhando' && (
+            <section className="at-pn__agora" role="status" aria-label="O que está acontecendo agora">
+              <span className="at-pn__faixa-pulso" aria-hidden="true" />
+              <span><span className="at-pn__mini at-pn__agora-rot">AGORA NA OBRA</span><b>{momento.titulo}</b></span>
+            </section>
+          )}
+          {temAviso && (
+            <button type="button" ref={alertaRef} className={`at-pn__alerta at-pn__alerta--${tomAlerta}`} aria-haspopup="dialog" aria-expanded={avisosAberta} onClick={() => setAvisosAberta(true)}>
+              <span className="at-pn__alerta-bola" aria-hidden="true"><Icone nome={tomAlerta === 'convite' ? 'brilho' : tomAlerta === 'esperando' || tomAlerta === 'pausada' ? 'relogio' : 'alerta'} tamanho={20} /></span>
+              <span><b>{textoAlerta}</b><small>Toque para ver</small></span>
+            </button>
+          )}
+        </div>
 
         <section className="at-pn__vidro" aria-label="Diário da obra">
           <span className="at-pn__vidro-cab"><span className="at-pn__mini">DIÁRIO DA OBRA · AO VIVO</span><span className="at-pn__vidro-ponto" aria-hidden="true" /></span>
           {(estado?.diario ?? []).length === 0
             ? <span className="at-pn__diario-vazio">O diário começa quando a obra der o primeiro passo.</span>
-            : <span className="at-pn__vidro-lista">{(estado?.diario ?? []).slice(-4).map((l, i) => <span key={`${l.em}-${i}`} className="at-pn__diario-linha"><span className="at-pn__diario-hora">{horaDe(l.em)}</span>{l.texto}</span>)}</span>}
+            : <span className="at-pn__vidro-lista">{[...(estado?.diario ?? [])].reverse().map((l, i) => <span key={`${l.em}-${i}`} className="at-pn__diario-linha"><span className="at-pn__diario-hora">{horaDe(l.em)}</span>{l.texto}</span>)}</span>}
         </section>
       </section>
+
+      {/* Sempre montada (o que a pessoa já abriu ou enviou não se perde); fechada, o CSS a tira da tela, do teclado e do leitor de tela. */}
+      <div className={`at-pn__gaveta-fundo at-pn__gaveta-avisos${avisosAberta ? '' : ' at-pn__gaveta-avisos--fechada'}`} onClick={fecharAvisos} onKeyDown={(e) => { if (e.key === 'Escape') fecharAvisos() }}>
+        <div className="at-pn__gaveta at-pn__gaveta--avisos" {...(avisosAberta ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'O que a obra precisa' } : {})} onClick={(e) => e.stopPropagation()}>
+          <div className="at-pn__gaveta-cab">
+            <span className="at-pn__rotulo">AVISOS DA OBRA</span>
+            {avisosAberta && <button type="button" className="at-pn__gaveta-x" aria-label="Fechar os avisos" autoFocus onClick={fecharAvisos}><Icone nome="x" tamanho={18} /></button>}
+          </div>
+          <aside className="at-pn__avisos" aria-label="Situação e ações da obra">
+            {semModo && (
+              <section className="at-pn__precisa" aria-label="Precisa de você">
+                <span className="at-pn__precisa-cab"><Icone nome="alerta" tamanho={18} /><b>Precisa de você</b></span>
+                <span>A obra espera o seu OK a cada etapa porque você ainda não escolheu o modo. Quer que ela siga sozinha?</span>
+                <span className="at-pn__precisa-acoes">
+                  <Botao className="at-pn__btn" onClick={() => void trocarModo('automatico')}>Seguir sozinha</Botao>
+                  <Botao variante="secundario" className="at-pn__btn" onClick={() => void trocarModo('passo-a-passo')}>Eu aprovo cada etapa</Botao>
+                </span>
+              </section>
+            )}
+            {comMomento && (
+              <FaixaDoMomento m={momento} fazer={(a) => { setAvisosAberta(false); return fazer(a) }} semAcoes={sit === 'pausada'} pode={{ planos: !!onVerMax, ajuda: !!onPedirAjuda, contas: !!onLigarContas, publicar: !!(onPublicarAgora ?? onPublicar), pausar: false }} recentes={[]} escolher={painel.decidir ? (r) => { setAvisosAberta(false); void agir(() => painel.decidir!(obra.pasta, r)); if (r === 'Fiz, mas deu erro' && onPedirAjuda) onPedirAjuda(momento?.fala ? { erro: momento.fala } : {}) } : undefined} enviarArquivo={arquivos ? async () => { const a = await arquivos.escolher('documento'); if (!a) return null; return (await arquivos.guardar(obra.pasta, 'arquivos', a.token)).nome } : undefined} />
+            )}
+            {revisao && rev.estado?.convite && <ConviteRevisao indo={revIndo} onFazer={() => { void revAgir(() => revisao.iniciar(obra.pasta)); setRevAberta(true) }} onAgoraNao={() => void revAgir(() => revisao.dispensar(obra.pasta))} />}
+            {nuvem?.ligacao && !concluida && <AvisoNuvemObra nuvem={nuvem} pasta={obra.pasta} nome={obra.nome} onMostra={setAvisoLigacao} />}
+            {nuvem && perguntarNoAr && <AvisoNoArNuvem nuvem={nuvem} onFechar={() => setPerguntarNoAr(false)} />}
+            {nuvem && nuvemLigada && confirmarNuvem && cfgNuvem && (
+              <ConfirmacaoNuvem claude={cfgNuvem.claude} github={githubOk} chaves={cfgNuvem.chaves} onde={nv} pausada={sit === 'pausada'} onEntendi={fecharConfirmacao}
+                onContinuar={() => { void agir(() => painel.continuar(obra.pasta)) }} onLiberarGithub={() => { void nuvem.instalarApp() }} />
+            )}
+            {!nv && semEscolha && onLigarNuvem && (
+              <section className="at-rg__convite" aria-label="Trabalhar com o computador desligado">
+                {/* Luiz, 16/12/2026 10h48: a nuvem é o padrão do Atlas. O cartão diz o que falta para ligar, não oferece uma novidade. */}
+                <span className="at-rg__cab"><span className="at-pn__acao-bola"><Icone nome="nuvem" tamanho={17} /></span><span><b>A obra ainda para quando o computador desliga</b><small>Falta ligar a nuvem, o jeito padrão do Atlas.</small></span></span>
+                <span>Ligada, a obra segue na nuvem do seu GitHub quando o computador desliga, e você manda pelo celular. São 2 autorizações, cerca de 1 minuto.</span>
+                <Botao className="at-pn__btn" onClick={onLigarNuvem}>Ligar agora (1 minuto)</Botao>
+              </section>
+            )}
+            {melhoria && onAplicarMelhoria && melh?.mostrar && melh.texto && (
+              <CartaoMelhoriaLogin onAplicar={() => onAplicarMelhoria(melh.texto!)} onAgoraNao={() => { setMelh(null); void melhoria.dispensarLogin(obra.pasta).catch(() => undefined) }} />
+            )}
+          </aside>
+          <span className="at-pn__gaveta-nota">Pode fechar e decidir depois. O aviso continua no canteiro.</span>
+        </div>
+      </div>
 
       {verProjeto && projeto?.estado === 'escrito' && <GavetaProjeto projeto={projeto} onFechar={() => setVerProjeto(false)} onPedirAjuda={onPedirAjuda ? () => { setVerProjeto(false); onPedirAjuda() } : undefined} />}
       {andares && estado && <GavetaAndares etapas={estado.etapas} onFechar={() => setAndares(false)} onVerCronograma={onVerCronograma ? () => { setAndares(false); onVerCronograma() } : undefined} />}
@@ -611,7 +643,7 @@ function FaixaDoMomento({ m, fazer, pode, recentes = [], escolher, semAcoes = fa
   const juntar = ((m.claude && pode.ajuda) || m.nivel === 'defeito') && acoes.length > 1
   const vistas = juntar ? acoes.slice(0, 1) : acoes
   const guardadas = juntar ? acoes.slice(1) : []
-  const botaoDe = (a: AcaoObra, i: number) => <Botao key={a} variante={i === 0 && a !== 'diario' && a !== 'esperar' && a !== 'pausar' ? undefined : 'secundario'} className="at-pn__btn" onClick={() => fazer(a)}>{nome(a)}</Botao>
+  const botaoDe = (a: AcaoObra, i: number) => <Botao key={a} variante={i === 0 && !(m.opcoes && escolher) && a !== 'diario' && a !== 'esperar' && a !== 'pausar' ? undefined : 'secundario'} className="at-pn__btn" onClick={() => fazer(a)}>{nome(a)}</Botao>
   const botoes = !semAcoes && acoes.length > 0 && (
     <div className="at-pn__faixa-acoes">
       {vistas.map(botaoDe)}

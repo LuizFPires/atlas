@@ -238,7 +238,7 @@ function estadoDaObra(dir, agora = Date.now()) {
 /** Onde fica cada coisa no Atlas (fixo; Matheus, 10/12/2026: "onde preciso acessar para religar a conta?"). */
 const GUIA_DA_TELA = [
   'Onde fica cada coisa no Atlas (use estes nomes, que são os botões de verdade):',
-  '- Responder ao que a obra pede: no Canteiro de obras, abra a obra; a pergunta aparece no aviso da obra, com um botão para cada opção.',
+  '- Responder ao que a obra pede: no Canteiro de obras, abra a obra; toque no aviso embaixo à esquerda do canteiro; abre uma gaveta à direita com a pergunta e um botão para cada opção.',
   '- Mandar um arquivo ou planilha que a obra pediu: botão "Enviar arquivo", no aviso da obra.',
   '- Serviço de terceiro (Z-API, Supabase, Vercel, Meta, Stripe, Asaas): os painéis mudam e há variantes (ex.: Z-API clássica em app.z-api.io tem menu Segurança e Client-Token; a Z-API Omni em app.omni.z-api.io não tem, e usa Chaves de API). Se o print não bate com o que você esperava, confie no print, diga que o painel dela é diferente e adapte. Se a pessoa disse que travou e não há print, peça o print antes de explicar.',
   '- Ver e aprovar uma mudança ou proposta pronta (lista de pedidos): na tela da obra, botão "Ver a mudança" (aparece também na tela "precisa de você"); ou "Pedir mudança" na tela da obra. Nunca mande procurar a proposta no Canteiro de obras.',

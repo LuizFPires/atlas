@@ -355,21 +355,42 @@
 .at-pn .at-pn__palco.at-pn__palco--cheio { height: auto; min-height: 420px; flex: 1; }
 /* Luiz, 18/12/2026 19h41: cabe na janela, sem a barra de rolagem lateral (o conteúdo tem 32 px em cima e 32 embaixo). */
 .at-pn:has(.at-pn__palco--cheio) { height: calc(100vh - 64px); min-height: 560px; box-sizing: border-box; }
-.at-pn__avisos { position: absolute; z-index: 4; top: 20px; right: 20px; width: min(400px, 42%); max-height: calc(100% - 150px); overflow-y: auto; padding-bottom: 2px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; scrollbar-width: thin; }
-.at-pn__avisos:empty { display: none; }
-.at-pn__avisos > * { background: var(--card); border-radius: 16px; box-shadow: 0 18px 40px rgba(0, 0, 0, .35); }
-.at-pn__avisos > .at-pn__hud--dir { position: static; zoom: var(--k, 1); align-self: flex-end; box-shadow: none; background: rgba(16, 18, 20, 0.78); }
-.at-pn__aviso-modo { padding: 12px 14px; font-size: 13.5px; line-height: 1.45; color: var(--text); border: 1px solid var(--card-b); }
-.at-pn__agora { position: absolute; z-index: 3; left: 20px; bottom: 20px; max-width: min(520px, 44%); display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(16, 18, 20, 0.82); border: 1px solid rgba(255, 255, 255, .1); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); zoom: var(--k, 1); }
+.at-pn__avisos { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+.at-pn__avisos .at-pn__faixa-x { display: none; }
+/* Luiz (29/12/2026 16h11, protótipo aprovado): alerta no canto do canteiro, conteúdo na gaveta de altura inteira. */
+.at-pn__gaveta-avisos { transition: opacity .2s ease, visibility .2s; }
+.at-pn__gaveta-avisos .at-pn__gaveta { box-sizing: border-box; width: min(520px, 100%); overflow-y: auto; padding: 22px; gap: 16px; animation: none; transition: transform .22s ease-out; }
+.at-pn__gaveta-avisos--fechada { visibility: hidden; opacity: 0; pointer-events: none; }
+.at-pn__gaveta-avisos--fechada .at-pn__gaveta { transform: translateX(100%); }
+.at-pn__gaveta-avisos .at-pn__opcoes { grid-template-columns: minmax(0, 1fr); }
+.at-pn__gaveta-nota { margin-top: auto; padding-top: 8px; font-size: 13px; color: var(--mute); }
+.at-pn__pe { position: absolute; z-index: 3; left: 20px; bottom: 20px; width: min(520px, 48%); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; zoom: var(--k, 1); pointer-events: none; }
+.at-pn__pe > * { pointer-events: auto; box-sizing: border-box; max-width: 100%; }
+.at-pn__alerta { --cor: #FF9B4A; display: flex; align-items: center; gap: 14px; padding: 14px 20px 14px 14px; border-radius: 16px; border: 2px solid var(--cor); background: rgba(20, 18, 16, .92); color: #EDEFEA; text-align: left; font: inherit; cursor: pointer; box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+.at-pn__alerta:hover { background: #26201A; }
+.at-pn__alerta:focus-visible { outline: 3px solid #EDEFEA; outline-offset: 3px; }
+.at-pn__alerta b { display: block; font-size: 17px; line-height: 1.3; }
+.at-pn__alerta small { font-size: 14px; color: var(--cor); }
+.at-pn__alerta-bola { flex: none; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; background: var(--cor); color: #141619; }
+.at-pn__alerta--defeito { --cor: #FF8478; }
+.at-pn__alerta--esperando, .at-pn__alerta--pausada { --cor: #F2B33D; }
+.at-pn__alerta--convite { --cor: #C6F135; }
+.at-pn__alerta--precisa .at-pn__alerta-bola, .at-pn__alerta--defeito .at-pn__alerta-bola { animation: at-pn-alerta 1.8s ease-in-out infinite; }
+@keyframes at-pn-alerta { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--cor) 28%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .at-pn__alerta .at-pn__alerta-bola { animation: none; } .at-pn__gaveta-avisos, .at-pn__gaveta-avisos .at-pn__gaveta { transition: none; } }
+.at-pn__prazo { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .14); }
+.at-pn__prazo b { font-size: 20px; }
+.at-pn__aviso-modo { border-radius: 14px; background: var(--card); padding: 12px 14px; font-size: 13.5px; line-height: 1.45; color: var(--text); border: 1px solid var(--card-b); }
+.at-pn__agora { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(16, 18, 20, 0.82); border: 1px solid rgba(255, 255, 255, .1); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .at-pn__agora .at-pn__faixa-pulso { --cor: #C6F135; width: 10px; height: 10px; flex: none; }
 .at-pn__agora b { display: block; font-size: 15px; line-height: 1.3; color: #EDEFEA; margin-top: 3px; }
 .at-pn__agora-rot { color: #C6F135 !important; font-size: 10px; }
-.at-pn__vidro { position: absolute; z-index: 3; right: 20px; bottom: 20px; width: min(400px, 40%); display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; border-radius: 16px; background: rgba(30, 33, 37, .5); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); zoom: var(--k, 1); }
+.at-pn__vidro { position: absolute; z-index: 3; right: 20px; top: 20px; bottom: 20px; box-sizing: border-box; width: min(360px, 34%); display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; border-radius: 16px; background: rgba(30, 33, 37, .5); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); zoom: var(--k, 1); }
 .at-pn__vidro-cab { display: flex; justify-content: space-between; align-items: center; }
 .at-pn__vidro-cab .at-pn__mini { color: #DFE3DC; font-size: 10px; }
 .at-pn__vidro-ponto { width: 7px; height: 7px; border-radius: 50%; background: #C6F135; box-shadow: 0 0 0 3px rgba(198, 241, 53, .2); }
-.at-pn__vidro-lista { display: flex; flex-direction: column; max-height: 132px; overflow: hidden; justify-content: flex-end; -webkit-mask-image: linear-gradient(transparent, #000 24%); mask-image: linear-gradient(transparent, #000 24%); }
-.at-pn__vidro .at-pn__diario-linha { display: flex; gap: 12px; font-size: 13px; color: #EDEFEA; border-top: 1px solid rgba(255, 255, 255, .08); padding: 6px 0; animation: at-pn-entra .35s ease-out; }
+.at-pn__vidro-lista { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.at-pn__vidro .at-pn__diario-linha { display: flex; gap: 12px; font-size: 14.5px; line-height: 1.4; color: #EDEFEA; border-top: 1px solid rgba(255, 255, 255, .08); padding: 6px 0; animation: at-pn-entra .35s ease-out; }
 .at-pn__vidro .at-pn__diario-hora { flex: none; color: #B4BBB2; }
 .at-pn__vidro .at-pn__diario-vazio { color: #B4BBB2; }
 .at-pn__vidro-links { display: flex; gap: 14px; margin-top: 4px; }
@@ -378,7 +399,6 @@
 @keyframes at-pn-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .at-pn__vidro .at-pn__diario-linha { animation: none; } }
 
-.at-pn__avisos > .at-pn__hud--dir .at-pn__hud-sub { white-space: nowrap; }
 
 /* Luiz, 18/12/2026 17h08 ("os textos ficaram quebrados"): os avisos por cima do canteiro são estreitos como a antiga coluna;
    usam o mesmo arranjo (rótulo ao lado da bolinha, o resto na largura toda) e os botões descem para baixo do texto. */
@@ -395,8 +415,6 @@
 .at-pn__avisos .at-pn__btn { height: 38px; padding: 0 14px; font-size: 13.5px; border-radius: 10px; }
 /* O canteiro ocupa a tela e o diário de vidro mora no canto de baixo: o rótulo "arraste para girar" sai de vista. */
 .at-pn__palco--cheio .at-pn__canteiro-rotulo { display: none; }
-/* Protótipo aprovado (18/12/2026): com um aviso por cima do canteiro, o aviso ocupa o lugar do término (que voltaria cortado). */
-.at-pn__avisos:has(.at-pn__faixa, .at-pn__precisa, .at-rg__convite) > .at-pn__hud--dir { display: none; }
 .at-pn__faixa:has(> .at-pn__faixa-x) { padding-right: 52px; }
 /* Luiz (26/12/2026): a pergunta inteira, sem encher o cartão */
 .at-pn__ler { display: block; margin-top: 6px; padding: 0; border: 0; background: none; color: inherit; font: 600 13px var(--font-text); text-decoration: underline; cursor: pointer; }

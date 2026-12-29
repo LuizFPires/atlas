@@ -767,3 +767,12 @@ test('a nuvem entrega a obra: ela volta com a escolha do cliente, uma vez só', 
   assert.deepEqual(religadas, [['obra', { decisao: 'Rodar a prova pelo servidor' }]])
   assert.equal(fs.existsSync(arq), false)
 })
+
+// FIO (29/12/2026 16h25): a obra fez uma pergunta nova e a tela seguiu mostrando a de antes.
+test('pergunta nova: a tela troca a de antes pela de agora', async () => {
+  const m = montar()
+  m.parou('precisa-voce', 'Primeira pergunta?'); await m.vigia.rodada()
+  assert.match(m.ler().fala, /Primeira/)
+  m.passar(40_000); m.parou('precisa-voce', 'Segunda pergunta?'); await m.vigia.rodada()
+  assert.match(m.ler().fala, /Segunda/)
+})

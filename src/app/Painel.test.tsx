@@ -203,7 +203,7 @@ describe('vigia (bug de 24/11): a obra nunca fica parada em silêncio', () => {
   test('tentando de novo: o painel avisa na hora, com a tentativa, sem "Tentar agora" (o Atlas já está tentando)', async () => {
     const { fx, user } = montar('automatico', { sondagemMs: 30 })
     fx.simular.vigia({ situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha de produção ligou, mas não conseguiu trabalhar e parou em seguida.', proximaEm: '2026-11-24T10:05:00.000Z' })
-    const aviso = (await screen.findByText(/O Atlas já está cuidando disso/)).closest('section')!
+    const aviso = (await screen.findByText(/O Atlas já está cuidando disso/, { selector: '.at-pn__faixa b' })).closest('section')!
     expect(aviso).toHaveAttribute('aria-label', 'O que está acontecendo agora')
     expect(aviso).toHaveTextContent(/tentativa 1 de 3/)
     expect(screen.queryByText(/a obra está pronta/)).toBeNull()
@@ -293,7 +293,7 @@ test('pausada: sem balão por cima do prédio; o aviso diz que pausou e o ▶ do
   await screen.findByText(PCT)
   expect(screen.getByRole('status', { name: 'O que está acontecendo agora' }).className).toMatch(/at-pn__agora/)
   await user.click(screen.getByRole('button', { name: 'Pausar obra' }))
-  await screen.findByText('Você pausou a obra.')
+  await screen.findByText('Você pausou a obra.', { selector: '.at-pn__faixa b' })
   expect(screen.queryByRole('note', { name: 'O que está acontecendo no canteiro' })).toBeNull()
   expect(screen.getAllByRole('button', { name: 'Continuar obra' })).toHaveLength(1)
 })
@@ -422,7 +422,7 @@ test('vigia: Vercel recusou pelo autor dos commits — a causa em palavras simpl
 test('vigia tentando de novo: a causa aparece, não só "o Atlas já está cuidando"', async () => {
   const { fx } = montar('automatico', { sondagemMs: 30 })
   fx.simular.vigia({ situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', proximaEm: new Date(Date.now() + 5 * 60_000).toISOString(), fala: 'Os testes da etapa M25 falharam: a tela de entrar não abre.' })
-  expect(await screen.findByText('O Claude viu um problema. O motivo está abaixo.')).toBeInTheDocument()
+  expect(await screen.findByText('O Claude viu um problema. O motivo está abaixo.', { selector: '.at-pn__faixa b' })).toBeInTheDocument()
   const aviso = screen.getByRole('status', { name: 'O que está acontecendo agora' })
   expect(aviso).toHaveTextContent('“Os testes da etapa M25 falharam: a tela de entrar não abre.”')
 })
@@ -721,7 +721,7 @@ test('O Claude viu um problema: "Resolver agora" abre o Claude já pedindo para 
   const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }) }
   const onPedirAjuda = vi.fn()
   render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPedirAjuda={onPedirAjuda} sondagemMs={0} /></TemaProvider>)
-  expect(await screen.findByText('O Claude viu um problema. O motivo está abaixo.')).toBeInTheDocument()
+  expect(await screen.findByText('O Claude viu um problema. O motivo está abaixo.', { selector: '.at-pn__faixa b' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Resolver agora' }))
   expect(onPedirAjuda).toHaveBeenLastCalledWith({ pedido: 'Ache a causa deste problema e resolva.', erro: fala })
   await userEvent.click(screen.getByRole('button', { name: 'Outras opções' }))
@@ -736,7 +736,7 @@ test('aviso do Claude: um botão só à vista, o resto em "Outras opções", "De
   const fala = 'Os testes da etapa falharam três vezes: a tela de entrar não abre.'
   const painel: PontePainel = { ...fx, ler: async (p: string) => ({ ...(await fx.ler(p)), agora: [], vigia: { situacao: 'tentando', tentativa: 0, de: 3, motivo: 'A linha parou.', fala } }) }
   render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPedirAjuda={vi.fn()} sondagemMs={0} /></TemaProvider>)
-  const faixa = (await screen.findByText('O Claude viu um problema. O motivo está abaixo.')).closest('section')!
+  const faixa = (await screen.findByText('O Claude viu um problema. O motivo está abaixo.', { selector: '.at-pn__faixa b' })).closest('section')!
   const acoes = faixa.querySelector('.at-pn__faixa-acoes')!
   expect(within(acoes as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Resolver agora', 'Outras opções'])
   expect(within(faixa).getByRole('button', { name: 'Depois' })).toHaveTextContent('×')
@@ -754,7 +754,7 @@ test('O Claude viu um problema: "Depois" guarda o aviso numa faixa com "Resolver
   const onPedirAjuda = vi.fn()
   render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPedirAjuda={onPedirAjuda} sondagemMs={0} /></TemaProvider>)
   await userEvent.click(await screen.findByRole('button', { name: 'Depois' }))
-  expect(screen.queryByText('O Claude viu um problema. O motivo está abaixo.')).toBeNull()
+  expect(screen.queryByText('O Claude viu um problema. O motivo está abaixo.', { selector: '.at-pn__faixa b' })).toBeNull()
   const faixa = screen.getByRole('status', { name: 'Coisa esperando você' })
   expect(within(faixa).getByText('1 coisa esperando você')).toBeInTheDocument()
   await userEvent.click(within(faixa).getByRole('button', { name: 'Resolver agora' }))
@@ -788,7 +788,7 @@ test('no ar com conserto e ninguém trabalhando: o topo não diz "está conferin
   render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} onPublicar={vi.fn()} onPublicarAgora={vi.fn()} sondagemMs={0} /></TemaProvider>)
   expect(await screen.findByText(`O ${obra.nome} está no ar.`)).toBeInTheDocument()
   expect(screen.queryByText(/O Atlas está conferindo/)).toBeNull()
-  expect(screen.getByText('Falta conferir 1 conserto. A equipe não está trabalhando nele agora: o Atlas religa sozinho (veja ao lado). Você já pode usar o sistema.')).toBeInTheDocument()
+  expect(screen.getByText('Falta conferir 1 conserto. A equipe não está trabalhando nele agora: o Atlas religa sozinho (toque no aviso, embaixo à esquerda). Você já pode usar o sistema.')).toBeInTheDocument()
   expect(screen.queryByText(/^Conferindo 1 conserto/)).toBeNull()
 })
 
@@ -985,4 +985,51 @@ test('trava que precisa de você continua com o cartão grande no topo', async (
   render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} travas={criarTravasFixture()} sondagemMs={0} /></TemaProvider>)
   expect(await screen.findByRole('heading', { name: /O caderno do seu sistema dormiu/ })).toBeInTheDocument()
   expect(screen.queryByRole('status', { name: /Aviso do/ })).toBeNull()
+})
+
+// Luiz (29/12/2026 16h11, protótipo aprovado): "essa janela podia ser um alerta só na obra, que o usuário clica e abriria um drawer
+// lateral direita… e o diário poderia ocupar toda a altura".
+describe('alerta do canteiro e gaveta de avisos', () => {
+  const comEscolha = async () => {
+    const fx = criarPainelFixture({ agora })
+    const decidir = vi.fn(async () => {})
+    let vigia: unknown = { situacao: 'precisa-voce', tentativa: 0, de: 3, motivo: 'x', fala: 'Como fazer o último teste?', opcoes: [{ rotulo: 'Rodar a prova', explica: 'De verdade', recomendada: true }, { rotulo: 'Concluir assim', explica: 'Sem a prova', recomendada: false }] }
+    const painel: PontePainel = { ...fx, decidir: async (p, r) => { await decidir(); expect([p, r]).toEqual([obra.pasta, 'Rodar a prova']); vigia = null }, ler: async (p) => ({ ...(await fx.ler(p)), ...(vigia ? { agora: [], vigia } : {}) } as Awaited<ReturnType<PontePainel['ler']>>) }
+    render(<TemaProvider><Painel obra={obra} painel={painel} modos={criarModoObraFixture({ [obra.pasta]: 'automatico' })} sondagemMs={0} /></TemaProvider>)
+    return { decidir, alerta: await screen.findByRole('button', { name: /A obra espera a sua escolha/ }) }
+  }
+  const gaveta = () => screen.queryByRole('dialog', { name: 'O que a obra precisa' })
+
+  test('o alerta fica no canteiro; a gaveta só abre no toque, fecha no × e no Esc, e o alerta continua', async () => {
+    const { alerta } = await comEscolha()
+    expect(within(screen.getByRole('region', { name: 'Palco da obra' })).getByRole('button', { name: /A obra espera a sua escolha/ })).toBe(alerta)
+    expect(gaveta()).toBeNull()
+    expect(document.querySelector('.at-pn__gaveta-avisos--fechada')).not.toBeNull()
+    await userEvent.click(alerta)
+    expect(within(gaveta()!).getByRole('button', { name: /Rodar a prova/ })).toBeInTheDocument()
+    await userEvent.click(within(gaveta()!).getByRole('button', { name: 'Fechar os avisos' }))
+    expect(gaveta()).toBeNull()
+    await userEvent.click(alerta)
+    await userEvent.keyboard('{Escape}')
+    expect(gaveta()).toBeNull()
+    expect(alerta).toHaveFocus()
+    expect(screen.getByText(/tem uma pendência sua/)).toBeInTheDocument() // o rodapé não se contradiz mais
+  })
+  test('escolheu: a gaveta fecha e o alerta some', async () => {
+    const { alerta, decidir } = await comEscolha()
+    await userEvent.click(alerta)
+    await userEvent.click(within(gaveta()!).getByRole('button', { name: /Rodar a prova/ }))
+    expect(decidir).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.queryByRole('button', { name: /A obra espera a sua escolha/ })).toBeNull())
+    expect(gaveta()).toBeNull()
+  })
+  test('trabalhando e sem pendência: nenhum alerta; o término mora no quadro do avanço e o diário começa pelo mais novo', async () => {
+    montar('automatico')
+    const avanco = await screen.findByRole('region', { name: 'Avanço da obra' })
+    expect(within(avanco).getByRole('region', { name: 'Prazo da obra' })).toBeInTheDocument()
+    expect(document.querySelector('.at-pn__alerta')).toBeNull()
+    const horas = Array.from(screen.getByRole('region', { name: 'Diário da obra' }).querySelectorAll('.at-pn__diario-hora')).map((x) => x.textContent!)
+    expect(horas.length).toBeGreaterThan(4)
+    expect(horas).toEqual([...horas].sort().reverse())
+  })
 })
