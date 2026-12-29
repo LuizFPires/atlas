@@ -25,6 +25,14 @@ export function PlanoConta({ api, conta, recarregar, intervaloPagamento = 4000 }
   const [erro, setErro] = useState('')
   const [feito, setFeito] = useState('')
   if (!p) return null
+  const cort = conta.licenca.cortesia
+  if (cort) return (
+    <section className="p-card" aria-labelledby="p-pl">
+      <span className="v-mono p-rotulo" id="p-pl">Seu plano</span>
+      <div className="p-plano-hoje"><b>Cortesia</b><span className="c-mute">{cort.vencida ? <>Acabou{cort.ate ? <> em <b className="p-forte">{dia(cort.ate)}</b></> : null}. Assine um plano para voltar a construir.</> : <>Você não paga nada. Vale até <b className="p-forte">{dia(cort.ate)}</b>.</>}</span></div>
+      <span className="c-mute">Para assinar, abra o Atlas no celular: Conta, Plano e computadores.</span>
+    </section>
+  )
 
   const manter = async () => {
     if (!api.desfazerTrocaPlano) return

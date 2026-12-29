@@ -162,7 +162,7 @@ function ContaTela({ api, obras, conta, erro, recarregar, onExcluida, intervaloP
           <span className="v-mono p-rotulo" id="p-lic">Licença</span>
           <span className={`p-selo${ativa ? '' : ' p-selo--aviso'}`}>● {STATUS_LICENCA[l.status]}</span>
           {l.comprada_em && <span className="c-mute">Implantação paga em {dia(l.comprada_em)}</span>}
-          {conta.plano
+          {l.cortesia ? <span className="c-mute">Cortesia: você não paga nada</span> : conta.plano
             ? <span className="c-mute">Plano {NOME[conta.plano.plano]}: <b className="p-forte">{dinheiro(conta.plano.valor)}{conta.plano.ciclo === 'anual' ? '/ano' : '/mês'}</b></span>
             : <span className="c-mute">Manutenção: <b className="p-forte">{dinheiro(l.mensalidade_valor)}/mês</b></span>}
           {l.mensalidade_encerra_em ? (

@@ -1,6 +1,6 @@
 // Luiz, 08/12/2026: "Plano e computadores" vira uma tela do app do celular (antes abria o site, sem voltar para o app).
 // Subir e descer de plano, os últimos pagamentos com etiqueta e, no teste grátis, assinar ali mesmo.
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PlanoCelular, type PontePlanoCelular } from './PlanoCelular'
 import type { ContaPortal } from '../web/portal-api'
@@ -150,4 +150,50 @@ test('subir pelo Asaas: paga a diferença pelo Pix copia e cola e só diz que su
   expect(screen.queryByRole('heading', { name: 'Agora você está no Master' })).not.toBeInTheDocument()
   pago = true
   expect(await screen.findByRole('heading', { name: 'Agora você está no Master' }, { timeout: 2000 })).toBeInTheDocument()
+})
+
+// Luiz (28/12/2026 21h27): "Por essa tela o usuário consegue contratar o plano do Atlas?" Na cortesia, não conseguia.
+describe('cortesia', () => {
+  const comCortesia = (dias: number, vencida = false) => conta({ plano: { plano: 'start', ciclo: 'mensal', valor: 197, computadores: 1, pendente: null, pode_trocar: false }, pagamentos: [] }, { cortesia: { ate: '2027-01-02T02:59:00Z', dias, vencida }, proxima_cobranca_em: null, mensalidade_ativa: false })
+  const abrir = (c: ContaPortal, o: Partial<PontePlanoCelular> = {}) => { const p = ponte(c, o); render(<PlanoCelular ponte={p} onVoltar={vi.fn()} abrirPagamento={vi.fn()} intervalo={20} />); return p }
+  test('em dia: diz que não paga nada e até quando vale, sem preço falso nem aviso; "Assinar um plano" abre os planos no Anual', async () => {
+    abrir(comCortesia(90))
+    const cartao = await screen.findByRole('region', { name: 'Cortesia' })
+    expect(cartao).toHaveTextContent(/Você não paga nada.*Vale até 01\/01\/2027/)
+    expect(screen.queryByText(/R\$/)).toBeNull()
+    expect(screen.queryByText(/acaba em/)).toBeNull()
+    await userEvent.click(within(cartao).getByRole('button', { name: 'Assinar um plano' }))
+    expect(screen.getByRole('button', { name: /Anual/ })).toHaveAttribute('aria-pressed', 'true')
+    // O destaque é o valor por mês; o total do ano fica escrito.
+    const team = screen.getByRole('radio', { name: /Team/ })
+    expect(team.querySelector('.cel-pl-preco')).toHaveTextContent('237,60')
+    expect(team).toHaveTextContent(/2\.851,20 por ano/)
+    expect(screen.getByText(/Você paga .*2\.851,20 agora e usa por 1 ano/)).toBeInTheDocument()
+    expect(screen.queryByText(/teste grátis/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Mensal' }))
+    expect(screen.getByRole('radio', { name: /Team/ }).querySelector('.cel-pl-preco')).toHaveTextContent('297')
+    expect(screen.getByText(/Você paga .*297.* agora e a cada mês/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(screen.getByRole('region', { name: 'Cortesia' })).toBeInTheDocument()
+  })
+  test('quase acabando e acabou: o aviso certo', async () => {
+    abrir(comCortesia(4))
+    expect(await screen.findByRole('status')).toHaveTextContent('Sua cortesia acaba em 4 dias.')
+    cleanup()
+    abrir(comCortesia(0, true))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sua cortesia acabou.')
+    expect(screen.getByRole('button', { name: 'Assinar e continuar' })).toBeInTheDocument()
+  })
+  test('assinou pelo Pix: quando cai, a cortesia vira plano', async () => {
+    let pago = false
+    const c = comCortesia(4)
+    abrir(c, { conta: vi.fn(async () => (pago ? conta() : c)), assinar: vi.fn(async () => ({ url: 'https://www.asaas.com/i/pay_x', pix: { ...PIX, ref: 'r', valor: 2851.2 } })) })
+    await userEvent.click(await screen.findByRole('button', { name: 'Assinar um plano' }))
+    await userEvent.type(screen.getByLabelText(/CPF ou CNPJ/), '52998224725')
+    await userEvent.click(screen.getByRole('checkbox', { name: /Li e aceito/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Assinar o Team anual' }))
+    expect(await screen.findByText(PIX.copia)).toBeInTheDocument()
+    pago = true
+    expect(await screen.findByRole('heading', { name: /Pronto: você assinou o Atlas/ }, { timeout: 2000 })).toBeInTheDocument()
+  })
 })

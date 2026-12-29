@@ -26,6 +26,8 @@ export interface ContaPortal {
     pode_mudar_pagamento: boolean
     /** Teste grátis: o celular oferece "Assine o Atlas" em vez de trocar de plano. */
     teste_gratis?: true
+    /** Cortesia do gestor: não paga nada, vale até `ate`. */
+    cortesia?: { ate: string | null; dias: number; vencida: boolean }
   }
   computador: { ativado_em: string } | null
   /** M81: cada computador ligado (Team e Master têm mais de um). `id` é o da ativação, nunca a identidade da máquina. Ausente em servidor antigo. */

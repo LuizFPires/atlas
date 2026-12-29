@@ -325,6 +325,7 @@ button.cel-cartao { color: var(--text); }
 .cel-pl-plano .cel-forte { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .cel-pl-plano .cel-pl-selo { margin-left: 0; }
 .cel-pl-plano--sel { border: 1.5px solid var(--lime); background: #1F2A14; }
+.cel-pl-precos { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; text-align: right; }
 .cel-pl-preco { font: 600 20px 'Geist Mono', monospace; white-space: nowrap; flex: none; }
 .cel-pl-nota { margin: 0; border-radius: 14px; padding: 12px 14px; background: var(--card2); color: var(--mute); font-size: 14px; line-height: 1.45; }
 .cel-pl-nota b { color: var(--text); }

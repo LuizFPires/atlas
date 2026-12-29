@@ -25,7 +25,7 @@ export interface PontePlanoCelular {
 type Props = { ponte: PontePlanoCelular; onVoltar: () => void; abrirPagamento: (url: string) => void; /** Testes: de quanto em quanto confere se o pagamento caiu (ms). */ intervalo?: number }
 /** O que está sendo pago à parte (Asaas): a diferença da subida ou a assinatura do teste grátis. */
 type Pagando = { valor: number; url: string | null; copia: string | null; feito: (c: ContaPortal) => boolean; titulo: string; depois: Passo }
-type Passo = { t: 'inicio' } | { t: 'assinou' } | { t: 'escolher' } | { t: 'descer'; plano: IdPlano; ciclo: Ciclo; previa: Extract<PreviaTroca, { direcao: 'descer' }> } | { t: 'subiu'; plano: IdPlano }
+type Passo = { t: 'inicio' } | { t: 'assinar' } | { t: 'assinou' } | { t: 'escolher' } | { t: 'descer'; plano: IdPlano; ciclo: Ciclo; previa: Extract<PreviaTroca, { direcao: 'descer' }> } | { t: 'subiu'; plano: IdPlano }
 
 const COMPUTADORES: Record<IdPlano, number> = { start: 1, team: 2, master: 4 }
 const NOME = (p: IdPlano) => TEXTOS_PLANOS.pt.planos[p].nome
@@ -49,6 +49,50 @@ function Ciclos({ ciclo, onCiclo }: { ciclo: Ciclo; onCiclo: (c: Ciclo) => void 
       <button type="button" aria-pressed={ciclo === 'mensal'} onClick={() => onCiclo('mensal')}>Mensal</button>
       <button type="button" aria-pressed={ciclo === 'anual'} onClick={() => onCiclo('anual')}>Anual −20%</button>
     </div>
+  )
+}
+
+export type Cortesia = NonNullable<ContaPortal['licenca']['cortesia']>
+/** Faltam 7 dias ou menos, ou já acabou: vira aviso (aqui e em Minhas obras). */
+export const cortesiaAcabando = (c: Cortesia | null | undefined) => !!c && (c.vencida || c.dias <= 7)
+export const fraseCortesia = (c: Cortesia) => (c.vencida ? 'Sua cortesia acabou.' : c.dias === 0 ? 'Sua cortesia acaba hoje.' : c.dias === 1 ? 'Sua cortesia acaba amanhã.' : `Sua cortesia acaba em ${c.dias} dias.`)
+const diaInteiro = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '')
+
+/** Luiz (28/12/2026 21h27): "Por essa tela o usuário consegue contratar o plano?" A cortesia via um preço que não paga e nenhum botão. */
+function CartaoCortesia({ c, onAssinar }: { c: Cortesia; onAssinar: () => void }) {
+  const perto = cortesiaAcabando(c)
+  return (
+    <>
+      {perto && (
+        <div className={c.vencida ? 'cel-pl-erro' : 'cel-pl-pendente'} role={c.vencida ? 'alert' : 'status'}>
+          <b style={{ display: 'block' }}>{fraseCortesia(c)}</b>
+          <span>{c.vencida ? 'Suas obras e seus sistemas continuam seus. Assine para voltar a construir.' : 'Assine até lá para o Atlas não parar. Suas obras ficam guardadas.'}</span>
+        </div>
+      )}
+      <div className="cel-cartao" role="region" aria-label="Cortesia">
+        <div className="cel-pl-linha">
+          <span className="cel-bolinha"><Icone nome="presente" /></span>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+            <span className="cel-forte">Cortesia</span>
+            {!c.vencida && <span className="cel-sub">Você não paga nada</span>}
+            {c.ate && <span className="cel-sub">{c.vencida ? `Acabou em ${diaInteiro(c.ate)}` : `Vale até ${diaInteiro(c.ate)}`}</span>}
+          </span>
+        </div>
+        <button type="button" className={`cel-botao${perto ? '' : ' cel-botao--sec'}`} onClick={onAssinar}>{c.vencida ? 'Assinar e continuar' : 'Assinar um plano'}</button>
+        <span className="cel-sub">{c.vencida ? 'O Atlas volta assim que o pagamento é confirmado.' : 'Não precisa assinar antes de acabar. Se assinar antes, o plano começa na hora do pagamento.'}</span>
+      </div>
+    </>
+  )
+}
+
+/** Luiz (28/12/2026 21h37): "Coloca o destaque do valor mensal ao invés do destaque para o anual." O total do ano fica escrito embaixo. */
+function Preco({ p, ciclo }: { p: IdPlano; ciclo: Ciclo }) {
+  return (
+    <span className="cel-pl-precos">
+      <span className="cel-pl-preco">{dinheiro(ciclo === 'anual' ? mensalNoAnual(p) : MENSAL[p])}</span>
+      <span className="cel-sub">por mês</span>
+      {ciclo === 'anual' && <span className="cel-sub">{dinheiro(valorAnual(p))} por ano</span>}
+    </span>
   )
 }
 
@@ -97,9 +141,10 @@ export function PlanoCelular({ ponte, onVoltar, abrirPagamento, intervalo = 4000
       </main>
     )
   }
-  if (c.licenca.teste_gratis) {
-    return <Assinar ponte={ponte} onVoltar={onVoltar} abrirPagamento={abrirPagamento}
-      onPix={(pix, url) => setPagando({ valor: pix.valor, url, copia: pix.copia, titulo: 'Pague com Pix', feito: (x) => !x.licenca.teste_gratis, depois: { t: 'assinou' } })} />
+  const cort = c.licenca.cortesia
+  if (c.licenca.teste_gratis || (cort && passo.t === 'assinar')) {
+    return <Assinar ponte={ponte} teste={!!c.licenca.teste_gratis} onVoltar={cort ? () => setPasso({ t: 'inicio' }) : onVoltar} abrirPagamento={abrirPagamento}
+      onPix={(pix, url) => setPagando({ valor: pix.valor, url, copia: pix.copia, titulo: 'Pague com Pix', feito: (x) => !x.licenca.teste_gratis && !x.licenca.cortesia, depois: { t: 'assinou' } })} />
   }
   if (passo.t === 'escolher' && c.plano) {
     return <Escolher conta={c} ponte={ponte} onVoltar={() => setPasso({ t: 'inicio' })}
@@ -149,7 +194,8 @@ export function PlanoCelular({ ponte, onVoltar, abrirPagamento, intervalo = 4000
           </div>
         )}
         {aviso && <p className="cel-sub" role="status">{aviso}</p>}
-        {p && (
+        {cort && <CartaoCortesia c={cort} onAssinar={() => setPasso({ t: 'assinar' })} />}
+        {p && !cort && (
           <div className="cel-cartao">
             <div className="cel-pl-linha">
               <span className="cel-bolinha"><Icone nome="brilho" /></span>
@@ -218,7 +264,6 @@ function Escolher({ conta, ponte, onVoltar, onSubiu, onPagar, onDescer }: { cont
       else onSubiu(plano)
     } catch (e) { setErro(erroDe(e, 'O pagamento da diferença não passou. Nada mudou no seu plano. Confira o cartão e tente de novo.')) } finally { setOcupado(false) }
   }
-  const valor = (p: IdPlano) => (ciclo === 'anual' ? valorAnual(p) : MENSAL[p])
   return (
     <main className="cel cel-plano">
       <Topo titulo="Plano e computadores" onVoltar={onVoltar} />
@@ -232,9 +277,9 @@ function Escolher({ conta, ponte, onVoltar, onSubiu, onPagar, onDescer }: { cont
               <button key={p} type="button" role="radio" aria-checked={plano === p} disabled={atual} className={`cel-cartao cel-pl-plano${plano === p ? ' cel-pl-plano--sel' : ''}`} onClick={() => void escolher(p, ciclo)}>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }}>
                   <span className="cel-forte">{NOME(p)}{atual && <span className="cel-selo cel-pl-selo">seu plano</span>}</span>
-                  <span className="cel-sub">{TEXTOS_PLANOS.pt.planos[p].resumo}{ciclo === 'anual' ? ` · ${dinheiro(mensalNoAnual(p))} por mês` : ''}</span>
+                  <span className="cel-sub">{TEXTOS_PLANOS.pt.planos[p].resumo}</span>
                 </span>
-                <span className="cel-pl-preco">{dinheiro(valor(p))}</span>
+                <Preco p={p} ciclo={ciclo} />
               </button>
             )
           })}
@@ -305,7 +350,7 @@ function Descer({ conta, ponte, plano, ciclo, previa, onVoltar, onMarcado }: { c
   )
 }
 
-function Assinar({ ponte, onVoltar, abrirPagamento, onPix }: { ponte: PontePlanoCelular; onVoltar: () => void; abrirPagamento: (url: string) => void; onPix: (pix: PixNoSite, url: string) => void }) {
+function Assinar({ ponte, teste, onVoltar, abrirPagamento, onPix }: { ponte: PontePlanoCelular; teste: boolean; onVoltar: () => void; abrirPagamento: (url: string) => void; onPix: (pix: PixNoSite, url: string) => void }) {
   const [ciclo, setCiclo] = useState<Ciclo>('anual')
   const [forma, setForma] = useState<FormaPagamento>('pix')
   const [plano, setPlano] = useState<IdPlano>('team')
@@ -329,16 +374,16 @@ function Assinar({ ponte, onVoltar, abrirPagamento, onPix }: { ponte: PontePlano
       <Topo titulo="Conta" onVoltar={onVoltar} />
       <div className="cel-corpo">
         <h1 className="cel-titulo">Assine o Atlas</h1>
-        <p className="cel-texto" style={{ fontSize: 14 }}>Você está no teste grátis. Assine aqui mesmo, sem abrir o computador. O que você já fez continua seu.</p>
+        <p className="cel-texto" style={{ fontSize: 14 }}>{teste ? 'Você está no teste grátis. Assine aqui mesmo, sem abrir o computador. O que você já fez continua seu.' : 'Assine aqui mesmo, sem abrir o computador. O que você já fez continua seu.'}</p>
         <Ciclos ciclo={ciclo} onCiclo={setCiclo} />
         <div role="radiogroup" aria-label="Plano" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {PLANOS.map((p) => (
             <button key={p} type="button" role="radio" aria-checked={plano === p} className={`cel-cartao cel-pl-plano${plano === p ? ' cel-pl-plano--sel' : ''}`} onClick={() => setPlano(p)}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, textAlign: 'left' }}>
                 <span className="cel-forte">{NOME(p)}{TEXTOS_PLANOS.pt.planos[p].destaque && <span className="cel-selo cel-pl-selo">{TEXTOS_PLANOS.pt.planos[p].destaque}</span>}</span>
-                <span className="cel-sub">{ciclo === 'anual' ? `${dinheiro(mensalNoAnual(p))} por mês no anual` : TEXTOS_PLANOS.pt.planos[p].resumo}</span>
+                <span className="cel-sub">{TEXTOS_PLANOS.pt.planos[p].resumo}</span>
               </span>
-              <span className="cel-pl-preco">{dinheiro(valor(p))}</span>
+              <Preco p={p} ciclo={ciclo} />
             </button>
           ))}
         </div>
@@ -361,7 +406,8 @@ function Assinar({ ponte, onVoltar, abrirPagamento, onPix }: { ponte: PontePlano
         </label>
         {erro && <p className="cel-sub" role="alert">{erro}</p>}
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <button type="button" className="cel-botao" disabled={!pronto || indo} onClick={() => void ir()}>{indo ? 'Abrindo o pagamento…' : `Assinar o ${NOME(plano)} · ${dinheiro(valor(plano))} ${porCiclo(ciclo)}`}</button>
+          <button type="button" className="cel-botao" disabled={!pronto || indo} onClick={() => void ir()}>{indo ? 'Abrindo o pagamento…' : `Assinar o ${NOME(plano)} ${ciclo}`}</button>
+          <span className="cel-sub" style={{ textAlign: 'center', justifyContent: 'center' }}><b>{ciclo === 'anual' ? `Você paga ${dinheiro(valor(plano))} agora e usa por 1 ano.` : `Você paga ${dinheiro(valor(plano))} agora e a cada mês.`}</b></span>
           <span className="cel-sub" style={{ textAlign: 'center', fontSize: 12.5, justifyContent: 'center' }}>{forma === 'pix' ? 'O código do Pix aparece aqui mesmo.' : forma === 'boleto' ? 'O boleto abre numa página segura; libera em até 3 dias úteis.' : 'O cartão é digitado numa página segura.'} 7 dias para desistir e receber tudo de volta.</span>
         </div>
       </div>
