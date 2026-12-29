@@ -12,6 +12,7 @@ import { enviarSaude, painelFunil, painelSaude } from './saude-obras.ts'
 import { atualizarStatusDaNuvem, obrasDoPortal, publicarStatusObras } from './status-obras.ts'
 import { enviarTravas, painelTravas } from './travas.ts'
 import { enviarConsumo, painelConsumo } from './consumo.ts'
+import { lembrarCortesias } from './cortesia.ts'
 import { assinarPush, avisarCelular, enviarAviso, desligarPush, type CanalPush, chavePublica, type EnvioPush } from './push.ts'
 import { baixarReferencia, type CanalCelular, LIGADO_MS, licencaDoCelular, licencaDoComputador, enviarReferencia, estadoDoCelular, guardarAtividade, guardarResumoTeste, publicarPrototipoDaObra, podarObrasDoCelular, tarefaDaNuvem, desistirDaNuvem, esperandoPublicar, guardarNoArDaNuvem, pedidoParaANuvem, andamentoDaNuvem, pedirPeloCelular, publicarAtividade, publicarMomento, publicarProjeto, publicarTeste, responderPedido, sinalDoComputador } from './celular.ts'
 import { entregarKit, kitMarcado, type CarregarKit } from './kit.ts'
@@ -188,6 +189,12 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       if (!ctx.asaas) return json({ ok: true, pulou: true })
       if (!(await ctx.asaas.deps.store.tentarEvento('compra-lembrar', 1, 55_000, ctx.asaas.deps.agora()))) return json({ ok: true, pulou: true })
       return json({ ok: true, ...(await enviarAvisosDeCompra(ctx.asaas.deps)) })
+    }
+    // Relógio diário do banco (0085). Aberta e sem segredo: só avisa o próprio dono, uma vez por cortesia.
+    if (rota === '/cortesia/lembrar') {
+      if (!(await ctx.deps.store.tentarEvento('cortesia-lembrar', 1, 55 * 60_000, ctx.deps.agora()))) return json({ ok: true, pulou: true })
+      await lembrarCortesias(ctx.deps, ctx.push, ctx.enviarPush)
+      return json({ ok: true })
     }
     if (rota === '/representante-publico') {
       if (!(await ctx.deps.store.tentarEvento(`rep-publico:${ipDe(req) ?? 'sem-ip'}`, 60, 60 * 60_000, ctx.deps.agora()))) return json({ erro: 'muitas_solicitacoes', mensagem: 'Muitas tentativas. Espere uns minutos e tente de novo.' }, 429)

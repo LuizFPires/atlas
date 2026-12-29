@@ -2,6 +2,7 @@
 // Regra de ouro: TUDO aqui parte do cliente AUTENTICADO. Nenhuma função recebe id de cliente, licença,
 // pagamento ou e-mail do corpo da requisição: o dono é sempre descoberto pelo login (anti-IDOR).
 // O portal também nunca devolve token_hash, refs do gateway (cus_/sub_/pi_/in_), conta do gateway nem hash do computador.
+import { cortesiaNoPortal, type CortesiaPortal } from './cortesia.ts'
 import { asaasDaLicenca, cobrancaDaLicenca, ehAssinaturaAsaas } from './pagamento/gateway-da-licenca.ts'
 import { consumirCodigo, solicitarCodigo } from './ativacao.ts'
 import { faltaCidade, guardarCidade } from './cidade-cliente.ts'
@@ -95,6 +96,8 @@ export interface ContaPortal {
     pode_mudar_pagamento: boolean
     /** Teste grátis (cortesia do degustação): o celular oferece assinar. Ausente = não é teste. */
     teste_gratis?: true
+    /** Cortesia do gestor: não paga nada, vale até `ate`. Ausente = não é cortesia. */
+    cortesia?: CortesiaPortal
   }
   /** Só data de ativação: o identificador do computador nunca sai do servidor. */
   computador: { ativado_em: Date } | null
@@ -151,6 +154,7 @@ export async function conta(d: DepsPortal, jwt: string): Promise<ContaPortal> {
       pode_mudar_pagamento: ativa && !!l.gateway_cliente_ref && !!l.conta_gateway_id,
       // Luiz, 08/12/2026: no teste grátis o celular mostra "Assine o Atlas" (em vez de trocar de plano).
       ...(l.tipo === 'cortesia' && l.origem === 'degustacao' ? { teste_gratis: true } : {}),
+      ...(cortesiaNoPortal(l, agora) ? { cortesia: cortesiaNoPortal(l, agora)! } : {}),
     },
     computador: ativ ? { ativado_em: ativ.ativado_em } : null,
     computadores: lista.map((a) => ({ id: a.id, ativado_em: a.ativado_em })),

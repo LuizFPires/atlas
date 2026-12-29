@@ -2,6 +2,7 @@
 // M41 — aviso no celular (Luiz, 24/11/2026: "não pode ficar no escuro"). O celular do dono aceita receber avisos (Web Push) e o
 // notebook avisa quando a cota volta ou quando a obra para. A chave privada só existe nos segredos do Supabase.
 import { describe, expect, it } from 'vitest'
+import { lembrarCortesias } from '../functions/_shared/cortesia.ts'
 import { tratar } from '../functions/_shared/http.ts'
 import { criarCanalPushMemoria } from '../functions/_shared/memoria.ts'
 import type { AssinaturaPush, EnvioPush } from '../functions/_shared/push.ts'
@@ -19,7 +20,7 @@ async function preparar(o: { chave?: string | null; envio?: EnvioPush } = {}) {
   const pc = (rota: string, corpo: object = {}) =>
     tratar(c, new Request(`https://x.test/functions/v1/api${rota}`, { method: 'POST', headers: { 'X-Atlas-Dispositivo': TOKEN }, body: JSON.stringify({ email: 'ana@loja.com', computador_hash: 'a'.repeat(64), ...corpo }) }))
   const cel = (rota: string, corpo: object = {}, jwt = JWT_ANA) => chamar(c, rota, jwt, corpo)
-  return { push, enviados, pc, cel }
+  return { push, enviados, pc, cel, m, c }
 }
 
 describe('aviso no celular (Web Push)', () => {
@@ -81,5 +82,38 @@ describe('aviso no celular (Web Push)', () => {
     const todas = await Promise.all(['l1', 'l2'].map((l) => push.listar(l)))
     expect(todas.flat().map((a) => a.endpoint)).toContain('https://fcm.googleapis.com/fcm/send/beto')
     expect((await cel('/portal/celular/push/desligar', { endpoint: 42 })).status).toBe(400)
+  })
+})
+
+// Luiz (28/12/2026, protótipo aprovado): a cortesia perto do fim avisa no celular, uma vez só.
+describe('cortesia acabando', () => {
+  const rodar = async (dias: number, extra: object = {}) => {
+    const x = await preparar()
+    expect((await x.cel('/portal/celular/push/assinar', { assinatura: SUB })).status).toBe(200)
+    const agora = x.c.deps.agora()
+    const lic = x.m.store.licencas.find((l) => l.cliente_id === x.m.store.clientes.find((k) => k.email_compra === 'ana@loja.com')!.id)!
+    Object.assign(lic, { tipo: 'cortesia', origem: null, validade_em: new Date(agora.getTime() + dias * 86_400_000) }, extra)
+    return { ...x, lic, agora, lembrar: () => lembrarCortesias(x.c.deps, x.push, x.c.enviarPush) }
+  }
+  it('faltam 4 dias: avisa uma vez; renovou e chegou perto de novo, avisa outra vez', async () => {
+    const { enviados, lembrar, lic, agora } = await rodar(4)
+    expect(await lembrar()).toEqual({ avisadas: 1 })
+    expect(enviados[0].corpo).toMatchObject({ titulo: 'Sua cortesia acaba em 4 dias' })
+    expect(await lembrar()).toEqual({ avisadas: 0 })
+    lic.validade_em = new Date(agora.getTime() + 6 * 86_400_000)
+    expect(await lembrar()).toEqual({ avisadas: 1 })
+  })
+  it('longe do fim, já vencida, teste grátis, bloqueada ou paga: não avisa', async () => {
+    for (const [dias, extra] of [[20, {}], [-1, {}], [3, { origem: 'degustacao' }], [3, { tipo: 'paga' }], [3, { bloqueada_em: new Date() }]] as const) {
+      const { lembrar } = await rodar(dias, extra)
+      expect(await lembrar()).toEqual({ avisadas: 0 })
+    }
+  })
+  it('a rota do relógio é aberta, não devolve dado de ninguém e só roda uma vez por hora', async () => {
+    const { c, enviados } = await rodar(1)
+    const ir = async () => (await tratar(c, new Request('https://x.test/functions/v1/api/cortesia/lembrar', { method: 'POST', body: '{}' }))).json()
+    expect(await ir()).toEqual({ ok: true })
+    expect(enviados[0].corpo).toMatchObject({ titulo: 'Sua cortesia acaba amanhã' })
+    expect(await ir()).toEqual({ ok: true, pulou: true })
   })
 })

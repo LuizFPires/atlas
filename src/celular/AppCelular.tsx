@@ -30,7 +30,7 @@ import { semFaceId, type FaceId } from './faceid'
 import { ObraViva } from './ObraViva'
 import { vigiarVersaoNova } from './versao-nova'
 import { CartaoTestar, TelaTestar } from './TestarCelular'
-import { PlanoCelular } from './PlanoCelular'
+import { PlanoCelular, cortesiaAcabando, fraseCortesia, type Cortesia } from './PlanoCelular'
 import { CartaoMomento, FolhaAjuda, precisaAgir } from './MomentoCelular'
 import { ID_NOTEBOOK, type MomentoCelular, type NotebookCelular } from '../app/celular-remoto'
 import { AppsProntos } from '../app/AppsProntos'
@@ -176,8 +176,8 @@ function CartaoAvisos({ api }: { api: ApiCelular }) {
     finally { setMudando(false) }
   }
   const textos: Record<Exclude<SituacaoAvisos, 'sem-suporte'>, string> = {
-    'pode-ligar': desligou ? 'Avisos desligados neste celular. Ligue de novo quando quiser.' : 'Ligue para receber um aviso quando a cota do Claude voltar, quando a obra parar ou quando ficar pronta.',
-    ligado: 'Avisos ligados neste celular. O Atlas avisa quando a cota voltar, quando a obra parar ou ficar pronta.',
+    'pode-ligar': desligou ? 'Ligue de novo quando quiser.' : 'Ligue para receber um aviso quando a cota do Claude voltar, quando a obra parar ou quando ficar pronta.',
+    ligado: 'O Atlas avisa quando a cota voltar, quando a obra parar ou ficar pronta.',
     bloqueado: 'Os avisos estão bloqueados neste celular. Libere nas configurações do navegador para o Atlas poder avisar.',
     'iphone-tela-inicio': 'No iPhone, os avisos só chegam com o Atlas na Tela de Início: no Safari, toque em Compartilhar e em "Adicionar à Tela de Início".',
   }
@@ -187,6 +187,7 @@ function CartaoAvisos({ api }: { api: ApiCelular }) {
       <span className={`cel-bolinha ${sit === 'ligado' ? '' : 'cel-bolinha--aviso'}`}><Icone nome="sino" /></span>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
         <span className="cel-forte">Avisos da obra</span>
+        {temChave && <span className={`cel-estado${sit === 'ligado' ? ' cel-estado--on' : ''}`}>{sit === 'ligado' ? 'Ligados' : 'Desligados'}</span>}
         <span className="cel-sub">{textos[sit as Exclude<SituacaoAvisos, 'sem-suporte'>]}</span>
         {erro && <span className="cel-sub" role="alert">{erro}</span>}
       </span>
@@ -201,7 +202,8 @@ function textoContasFaltando(f: (keyof typeof NOME_CONTA)[]): string {
   return f.length === 1 ? `Falta ligar ${NOME_CONTA[f[0]]} neste notebook. Dá para ligar daqui.` : `Falta ligar ${f.length} contas. Dá para ligar daqui.`
 }
 
-function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook, contasAbertas, onContas, rascunho, onRascunho }: {
+function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra, onAbrirProjeto, onNotebook, menu, pedirNotebook, contasAbertas, onContas, rascunho, onRascunho, cortesia, onPlano }: {
+  /** Cortesia perto do fim ou vencida (Luiz, 28/12/2026). */ cortesia?: Cortesia | null; onPlano?: () => void
   rascunho?: Rascunho | null; onRascunho?: () => void; perfilTopo?: ReactNode; api?: ApiCelular; onProntos?: () => void; contasAbertas?: boolean; onContas?: (aberta: boolean) => void; estado: EstadoCelular | null; obras: ObraStatus[]; nome: string; onNova: () => void; onAbrirObra: (id: string) => void; onAbrirProjeto: (id: string) => void; onNotebook: () => void; menu: ReactNode
   /** Pedido que vale para o notebook todo (ligar uma conta). */
   pedirNotebook?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
@@ -240,7 +242,7 @@ function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra
     <main className="cel">
       <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span>{perfilTopo}</header>
       <div className="cel-corpo">
-        <div><span className="cel-rotulo">{nome ? `Olá, ${nome}` : 'Olá'}</span><h1 className="cel-titulo">Minhas obras</h1></div>
+        <div><span className="cel-rotulo">{nome && nome !== 'Convidado' ? `Olá, ${nome}` : 'Olá'}</span><h1 className="cel-titulo">Minhas obras</h1></div>
         <button type="button" className="cel-cartao cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={onNotebook}>
           <span className={`cel-bolinha ${c && !c.ligado ? 'cel-bolinha--aviso' : ''}`}><Icone nome="computador" /></span>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}>
@@ -249,6 +251,12 @@ function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra
           </span>
           <Icone nome="chevron" style={{ transform: 'rotate(180deg)' }} />
         </button>
+        {cortesia && cortesiaAcabando(cortesia) && onPlano && (
+          <button type="button" className="cel-cartao cel-cartao--aviso cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={onPlano}>
+            <span className="cel-bolinha cel-bolinha--aviso"><Icone nome="presente" /></span>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}><span className="cel-forte">{fraseCortesia(cortesia)}</span><span className="cel-sub">{cortesia.vencida ? 'Toque para assinar e voltar a construir.' : 'Toque para assinar. Assim o Atlas não para.'}</span></span>
+          </button>
+        )}
         {estado?.notebook?.versaoNova && pedirNotebook && <AtualizarNotebook versao={estado.notebook.versaoNova} pedir={pedirNotebook} />}
         {/* Luiz (10/12/2026, 05h45): a cobrança é ligada quando o dono quiser (no ar sem cobrança vale): não vira aviso aqui. */}
         {contasFaltando(estado?.notebook).filter((c) => c !== 'pagamento').length > 0 && (
@@ -1124,6 +1132,7 @@ function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RE
   const [agoraMs, setAgoraMs] = useState(0) // a hora da última leitura do servidor
   const [obras, setObras] = useState<ObraStatus[]>([])
   const [nome, setNome] = useState('')
+  const [cortesia, setCortesia] = useState<Cortesia | null>(null)
   const [pedirCidade, setPedirCidade] = useState(false)
   const [obraId, setObraId] = useState<string | null>(null)
   const [protoAberto, setProtoAberto] = useState(false)
@@ -1175,6 +1184,7 @@ function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RE
     if (!logado || !comoCliente) return
     void (async () => { await atualizar() })()
     void api.nome().then((n) => { if (viva.current) setNome(n) }, () => {})
+    void api.plano?.conta().then((c) => { if (viva.current) setCortesia(c.licenca.cortesia ?? null) }, () => {})
     // Luiz, 11/12/2026 21h49: quem ainda não disse a cidade é perguntado ao entrar (só quem não tem).
     void api.faltaCidade?.().then((f) => { if (viva.current) setPedirCidade(f) }, () => {})
     void api.idioma?.().then((i) => {
@@ -1427,7 +1437,7 @@ function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RE
   }
   return (
     <>
-    <Obras api={api} estado={estado} obras={obras} nome={nome} menu={menu} perfilTopo={chipCliente} contasAbertas={contasAbertas} onContas={setContasAbertas}
+    <Obras cortesia={cortesia} onPlano={api.plano ? () => setTela('plano') : undefined} api={api} estado={estado} obras={obras} nome={nome} menu={menu} perfilTopo={chipCliente} contasAbertas={contasAbertas} onContas={setContasAbertas}
       onProntos={api.appsProntos ? () => setTela('prontos') : undefined}
       onNova={novaObra}
       rascunho={rascunho} onRascunho={() => setTela('ideia')}

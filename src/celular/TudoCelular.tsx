@@ -196,7 +196,7 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
                       {naoDeu('vercel')}
                       <span className="cel-sub cel-usar__txt">1. Abra o site e toque em Create Token. 2. Nome: Atlas nuvem. Scope: Full Account. 3. Toque em Create, depois em Copy, e cole aqui.</span>
                       <div className="cel-validade" role="note" aria-label="Atenção à validade da chave"><b>ATENÇÃO À VALIDADE</b><span>Em Expiration, escolha <b>No expiration</b> (sem validade). Com uma data, a chave vence nesse dia e colocar no ar pelo celular para até você trocar a chave. O Atlas avisa antes.</span></div>
-                      <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_VERCEL} target="_blank" rel="noopener noreferrer">Abrir o site da Vercel ↗</a>
+                      <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_VERCEL} target="_blank" rel="noopener noreferrer">Abrir o site da Vercel ↗︎</a>
                       <div className="cel-campo"><label htmlFor={idVercel} className="cel-rotulo">Chave da Vercel</label><input id={idVercel} value={chaveVercel} onChange={(e) => setChaveVercel(e.target.value)} autoComplete="off" spellCheck={false} /></div>
                       {!podeMandar && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
                       <button type="button" className="cel-botao" disabled={indo || conferindo || !chaveVercel.trim() || !podeMandar} onClick={() => void mandarChaveVercel()}>{conferindo ? 'Conferindo na Vercel…' : 'Ligar a Vercel com esta chave'}</button>
@@ -207,14 +207,14 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
                       <b className="cel-contas__codigo" aria-label={`Código: ${login.codigo}`}>{login.codigo}</b>
                       <div className="cel-momento__acoes">
                         <button type="button" className="cel-botao cel-botao--sec" onClick={() => { void navigator.clipboard?.writeText(login.codigo).then(() => setCopiado(true), () => {}) }}>{copiado ? 'Copiado ✓' : 'Copiar o código'}</button>
-                        <a className="cel-botao" href={SITE_CODIGO[k]} target="_blank" rel="noopener noreferrer">Abrir o site ↗</a>
+                        <a className="cel-botao" href={SITE_CODIGO[k]} target="_blank" rel="noopener noreferrer">Abrir o site ↗︎</a>
                       </div>
                     </>
                   : k === 'github' && !ligado && notebook?.githubChave && notebook.fechaduraFixa
                     ? <>
                         {naoDeu('github')}
                         <span className="cel-sub cel-usar__txt">1. Abra o site e entre na sua conta do GitHub. A página já vem preenchida. 2. Em Expiration, escolha No expiration. 3. Desça até o fim, toque em Generate token, copie a chave e cole aqui.</span>
-                        <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_GITHUB} target="_blank" rel="noopener noreferrer">Abrir o site do GitHub ↗</a>
+                        <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_GITHUB} target="_blank" rel="noopener noreferrer">Abrir o site do GitHub ↗︎</a>
                         <div className="cel-campo"><label htmlFor={idGithub} className="cel-rotulo">Chave do GitHub</label><input id={idGithub} value={chaveGithub} onChange={(e) => setChaveGithub(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} /></div>
                         <button type="button" className="cel-botao" disabled={indo || conferindo || !chaveGithub.trim()} onClick={() => void mandarChaveGithub()}>{conferindo ? 'Conferindo no GitHub…' : 'Ligar o GitHub com esta chave'}</button>
                       </>
@@ -229,7 +229,7 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
               {c.supabase.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada</span> : notebook?.entrarSupabase && !colarSb && (ligado || !notebook.fechaduraFixa) ? (
                 notebook.supabase ? <>
                   <span className="cel-sub">1. Toque em “Entrar no Supabase” e entre na sua conta. 2. O site mostra um código curto. 3. Volte aqui, digite o código e mande. Você não cria chave nenhuma.</span>
-                  <a className="cel-botao cel-botao--sec" href={notebook.supabase.url} target="_blank" rel="noopener noreferrer">Entrar no Supabase ↗</a>
+                  <a className="cel-botao cel-botao--sec" href={notebook.supabase.url} target="_blank" rel="noopener noreferrer">Entrar no Supabase ↗︎</a>
                   <div className="cel-campo"><label htmlFor={idCodSb} className="cel-rotulo">Código do Supabase</label><input id={idCodSb} value={codSb} onChange={(e) => setCodSb(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} /></div>
                   {!ligado && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
                   <button type="button" className="cel-botao" disabled={indo || !codSb.trim() || !ligado} onClick={() => void fazer('chave_conta', { conta: 'supabase', etapa: 'codigo', codigo: codSb.trim() }, 'Código enviado: o notebook está conferindo.').then(() => setCodSb(''))}>Mandar o código</button>
@@ -241,7 +241,7 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
                 </>
               ) : <>
                 <span className="cel-sub">1. Abra o site e crie uma chave (Generate new token). 2. Copie e cole aqui. Ela vai trancada: só o seu notebook abre.</span>
-                <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_SUPABASE} target="_blank" rel="noopener noreferrer">Abrir o site do Supabase ↗</a>
+                <a className="cel-botao cel-botao--sec" href={SITE_CHAVE_SUPABASE} target="_blank" rel="noopener noreferrer">Abrir o site do Supabase ↗︎</a>
                 <div className="cel-campo"><label htmlFor={idChave} className="cel-rotulo">Chave do Supabase</label><input id={idChave} value={chave} onChange={(e) => setChave(e.target.value)} autoComplete="off" spellCheck={false} /></div>
                 {!podeMandar && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
                 <button type="button" className="cel-botao" disabled={indo || !chave.trim() || !podeMandar} onClick={() => void mandarChave()}>Mandar a chave para o notebook</button>
@@ -253,10 +253,10 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
               <span className="cel-forte">Fly.io (o funcionário dos fundos)</span>
               {c.fly?.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada</span> : <>
                 <span className="cel-sub">Uma obra sua tem um robô que trabalha sozinho, e ele mora aqui. 1. Abra o site e entre com o GitHub (Sign up with GitHub). 2. Coloque um cartão: o plano grátis dá US$ 5 de uso por mês e o robô usa cerca de US$ 2,19. 3. Crie uma chave (Create token), copie e cole aqui.</span>
-                <a className="cel-botao cel-botao--sec" href={SITE_FLY} target="_blank" rel="noopener noreferrer">Abrir o site do Fly.io ↗</a>
+                <a className="cel-botao cel-botao--sec" href={SITE_FLY} target="_blank" rel="noopener noreferrer">Abrir o site do Fly.io ↗︎</a>
                 <div className="cel-campo"><label htmlFor={idFly} className="cel-rotulo">Chave do Fly.io</label><input id={idFly} value={chaveFly} onChange={(e) => setChaveFly(e.target.value)} autoComplete="off" spellCheck={false} /></div>
                 {!podeMandar && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
-                <button type="button" className="cel-botao" disabled={indo || !chaveFly.trim() || !podeMandar} onClick={() => void mandarChaveFly()}>Mandar a chave do Fly.io para o notebook</button>
+                <button type="button" className="cel-botao" disabled={indo || !chaveFly.trim() || !podeMandar} onClick={() => void mandarChaveFly()}>Mandar a chave</button>
               </>}
             </section>
           )}
@@ -266,11 +266,11 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
               {!c.pagamento?.ligado && <span className="cel-sub">Ligue quando quiser cobrar os clientes. O sistema funciona sem isso.</span>}
               {c.pagamento?.ligado ? <span className="cel-sub"><span className="cel-ponto cel-ponto--vivo" />Ligada: {c.pagamento.gateway === 'stripe' ? 'Stripe' : 'Asaas'}{c.pagamento.teste ? ' (modo de teste)' : ''}</span> : <>
                 <span className="cel-sub">{obrasDe(notebook, 'pagamento') ? `${obrasDe(notebook, 'pagamento')} pode cobrar online.` : 'Uma obra sua cobra online.'} O dinheiro cai numa conta sua, no seu nome: escolha uma. O Asaas é brasileiro, com Pix (recomendado). 1. Abra o site e crie a conta. 2. Gere a chave (no Asaas: Integrações, Chaves de API; no Stripe: Chave secreta). 3. Cole aqui.</span>
-                <a className="cel-botao cel-botao--sec" href={SITE_ASAAS} target="_blank" rel="noopener noreferrer">Abrir o site do Asaas ↗</a>
-                <a className="cel-botao cel-botao--sec" href={SITE_STRIPE} target="_blank" rel="noopener noreferrer">Abrir o site do Stripe ↗</a>
-                <div className="cel-campo"><label htmlFor={idPag} className="cel-rotulo">Chave do pagamento</label><input id={idPag} value={chavePag} onChange={(e) => setChavePag(e.target.value)} autoComplete="off" spellCheck={false} placeholder="$aact_… ou sk_…" /></div>
+                <a className="cel-botao cel-botao--sec" href={SITE_ASAAS} target="_blank" rel="noopener noreferrer">Abrir o site do Asaas ↗︎</a>
+                <a className="cel-botao cel-botao--sec" href={SITE_STRIPE} target="_blank" rel="noopener noreferrer">Abrir o site do Stripe ↗︎</a>
+                <div className="cel-campo"><label htmlFor={idPag} className="cel-rotulo">Chave do pagamento</label><input id={idPag} value={chavePag} onChange={(e) => setChavePag(e.target.value)} autoComplete="off" spellCheck={false} /></div>
                 {!podeMandar && <span className="cel-sub cel-erro">{SO_LIGADO}</span>}
-                <button type="button" className="cel-botao" disabled={indo || !chavePag.trim() || !podeMandar} onClick={() => void mandarChavePag()}>Mandar a chave do pagamento para o notebook</button>
+                <button type="button" className="cel-botao" disabled={indo || !chavePag.trim() || !podeMandar} onClick={() => void mandarChavePag()}>Mandar a chave</button>
               </>}
             </section>
           )}
@@ -411,7 +411,7 @@ export function CartaoNoAr({ noar, ligado, pedir, onContas }: { noar: NoArCelula
       <span className="cel-forte cel-momento__selo"><Icone nome="play" />{noar.fase === 'noar' ? 'No ar' : 'Colocar no ar'}</span>
       {noar.fase === 'noar' && noar.endereco && <>
         <b className="cel-momento__tit">O sistema está no ar.</b>
-        <a className="cel-link" href={noar.endereco} target="_blank" rel="noopener noreferrer">{noar.endereco.replace(/^https:\/\//, '')} ↗</a>
+        <a className="cel-link" href={noar.endereco} target="_blank" rel="noopener noreferrer">{noar.endereco.replace(/^https:\/\//, '')} ↗︎</a>
         {noar.novidade
           ? <><span className="cel-momento__txt">Tem mudança nova pronta que ainda não está no ar.</span><button type="button" className="cel-botao" disabled={indo} onClick={() => colocar(noar.nome ?? '')}>Publicar a versão nova</button></>
           : <>

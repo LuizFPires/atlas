@@ -36,6 +36,21 @@ describe('portal — login próprio (item 1)', () => {
     expect((await ler()).teste_gratis).toBe(true)
   })
 
+  // Luiz (28/12/2026 21h27): quem tem cortesia via "Plano Start, R$ 197 por mês" sem botão nenhum.
+  it('cortesia: a conta diz até quando vale, quantos dias faltam e se acabou; paga e teste grátis não trazem', async () => {
+    const m = montarPortal()
+    const ler = async () => ((await (await chamar(m.ctx(), '/portal/conta', JWT_ANA)).json()) as { licenca: Record<string, unknown> }).licenca.cortesia
+    expect(await ler()).toBeUndefined()
+    const agora = m.ctx().deps.agora().getTime()
+    const ate = new Date(agora + 4 * 86_400_000)
+    Object.assign(m.store.licencas[0], { tipo: 'cortesia', origem: null, validade_em: ate })
+    expect(await ler()).toEqual({ ate: ate.toISOString(), dias: 4, vencida: false })
+    Object.assign(m.store.licencas[0], { validade_em: new Date(agora - 1000) })
+    expect(await ler()).toMatchObject({ dias: 0, vencida: true })
+    Object.assign(m.store.licencas[0], { origem: 'degustacao' })
+    expect(await ler()).toBeUndefined()
+  })
+
   it('licença em inglês: /portal/eu diz o idioma (o app do celular abre em inglês, M31)', async () => {
     const m = montarPortal()
     await m.store.definirIdiomaLicenca('l1', 'en')
