@@ -88,13 +88,33 @@ export interface RespostaAjuda {
   ligar?: ContaParaLigar
   /** Decidido pelo Atlas: a obra está presa e nenhuma correção começaria agora (não oferece "Pode corrigir"). */
   barrada?: boolean
+  /** Decidido pelo Atlas: a obra parou numa pergunta e a saída é escolher. A Ajuda mostra os mesmos botões do aviso da obra. */
+  escolha?: OpcaoDaObra[]
 }
+export interface OpcaoDaObra { rotulo: string; explica?: string; recomendada?: boolean }
 export type ContaParaLigar = 'GitHub' | 'Vercel' | 'Supabase'
 /** O que o Atlas acrescentou à resposta (lista fechada; o normalizador só cuida do que veio do Claude). */
-export function doAtlas(r: unknown): Pick<RespostaAjuda, 'ligar' | 'barrada'> {
+export function doAtlas(r: unknown): Pick<RespostaAjuda, 'ligar' | 'barrada' | 'escolha'> {
   const o = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>
   const ligar = (['GitHub', 'Vercel', 'Supabase'] as const).find((c) => c === o.ligar)
-  return { ...(ligar ? { ligar } : {}), ...(o.barrada === true ? { barrada: true } : {}) }
+  const escolha = (Array.isArray(o.escolha) ? o.escolha : []).slice(0, 6).map((x) => {
+    const y = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+    const explica = textoDaObra(typeof y.explica === 'string' ? y.explica : '', 300)
+    // O rótulo volta igual para a obra: sem cortar nem trocar nada.
+    return { rotulo: typeof y.rotulo === 'string' ? y.rotulo : '', ...(explica ? { explica } : {}), ...(y.recomendada === true ? { recomendada: true } : {}) }
+  }).filter((x) => x.rotulo)
+  return { ...(ligar ? { ligar } : {}), ...(o.barrada === true ? { barrada: true } : {}), ...(escolha.length ? { escolha } : {}) }
+}
+const NOMEIA_O_BOTAO = /pode corrigir|ver a proposta/i
+/** Luiz (29/12/2026 15h26): "Toque em Pode corrigir aqui embaixo. Onde está isso?" Sem o botão na tela, nenhuma frase manda tocar nele. */
+export function semBotaoQueNaoExiste(r: RespostaAjuda): RespostaAjuda {
+  const texto = r.texto.split(/(?<=[.!?])\s+/).filter((f) => !NOMEIA_O_BOTAO.test(f)).join(' ')
+  const passos = r.passos?.filter((p) => !NOMEIA_O_BOTAO.test(p))
+  const limpa: RespostaAjuda = { ...r, texto: texto || RECADO_SEM_HUMANO }
+  if (passos?.length) limpa.passos = passos
+  else delete limpa.passos
+  if (limpa.depois && NOMEIA_O_BOTAO.test(limpa.depois)) delete limpa.depois
+  return limpa
 }
 
 /** Frase que NUNCA pode sair da Ajuda: todo o suporte é o próprio Atlas. */

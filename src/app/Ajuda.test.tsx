@@ -389,3 +389,35 @@ test('"Pode corrigir": enquanto começa, diz o que está acontecendo; depois, a 
   expect(screen.queryByRole('button', { name: /Fiz, deu certo/ })).toBeNull()
   expect(screen.queryByText('Toque em Pode corrigir.')).toBeNull()
 })
+
+// Luiz (29/12/2026 15h26, FIO): "1. Toque em 'Pode corrigir' aqui embaixo. Onde está isso???" A pergunta foi ao Claude na abertura,
+// antes de o Atlas saber se podia corrigir a obra; o texto prometeu um botão que nunca apareceu.
+const RESPOSTA_DO_PRINT = { texto: 'A obra não leu a sua resposta.', passos: ['Toque em "Pode corrigir" aqui embaixo.', 'Confira se o aviso sumiu.'], depois: 'Ainda não mudou nada: toque em "Pode corrigir" para o Atlas começar.', corrigir: 'Ler a escolha.' }
+const naObra = { origem: 'menu' as const, pasta: 'fio', obra: 'Fio' }
+test('o Atlas só soube depois que podia corrigir: o botão prometido aparece', async () => {
+  const ajuda = { ...criarAjudaFixture(), conversar: async () => RESPOSTA_DO_PRINT }
+  const tela = (corrigir?: () => Promise<{ nome: string }>) => <TemaProvider><Ajuda ajuda={ajuda} contexto={{ ...naObra, pedido: 'Já escolhi e a obra não andou.' }} onFechar={() => {}} corrigir={corrigir} /></TemaProvider>
+  const { rerender } = render(tela())
+  await screen.findByText(/A obra não leu/)
+  expect(screen.queryByText(/Pode corrigir/)).toBeNull()
+  rerender(tela(async () => ({ nome: 'fio' })))
+  expect(screen.getByRole('button', { name: 'Pode corrigir' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: /Fiz, deu certo/ })).toBeNull()
+})
+test('a Ajuda reaberta traz a conversa com o botão, não só o texto que manda tocar nele', () => {
+  const historico = [{ id: 1, de: 'cliente' as const, texto: 'não andou', falado: false }, { id: 2, de: 'atlas' as const, texto: RESPOSTA_DO_PRINT.texto, resposta: RESPOSTA_DO_PRINT }]
+  render(<TemaProvider><Ajuda ajuda={criarAjudaFixture()} contexto={naObra} historico={historico} onFechar={() => {}} corrigir={async () => ({ nome: 'fio' })} /></TemaProvider>)
+  expect(screen.getByRole('button', { name: 'Pode corrigir' })).toBeEnabled()
+})
+test('a obra espera uma escolha: a Ajuda mostra os botões da pergunta e passa a escolha', async () => {
+  const escolher = vi.fn(async () => {})
+  const ajuda = { ...criarAjudaFixture(), conversar: async () => ({ texto: 'A obra está esperando você escolher.', escolha: [{ rotulo: 'Concluir assim', explica: 'Fecha sem a prova' }, { rotulo: 'Montar a prova pelo servidor', recomendada: true }] }) }
+  render(<TemaProvider><Ajuda ajuda={ajuda} contexto={naObra} onFechar={() => {}} corrigir={async () => ({ nome: 'fio' })} escolher={escolher} /></TemaProvider>)
+  await userEvent.type(screen.getByLabelText('Mensagem para o Claude'), 'já cliquei{enter}')
+  const grupo = await screen.findByRole('group', { name: 'Escolha como a obra segue' })
+  expect([...grupo.querySelectorAll('.at-ajuda-p__primario')].map((b) => b.textContent)).toEqual(['Montar a prova pelo servidor'])
+  await userEvent.click(screen.getByRole('button', { name: 'Montar a prova pelo servidor' }))
+  expect(escolher).toHaveBeenCalledWith('Montar a prova pelo servidor')
+  expect(await screen.findByText(/Sua escolha está guardada/)).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Escolha como a obra segue' })).toBeNull()
+})

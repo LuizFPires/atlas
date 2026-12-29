@@ -22,7 +22,7 @@ import { momentoDaObra, type MomentoObra } from './momento-obra'
 import type { VivaObra } from '../celular/ObraViva'
 import { acaoNoCelular, lerLonge, type AcaoSucesso, type PercebeuCelular, type PonteSucesso } from './sucesso/ponte-sucesso'
 import type { TipoSinal } from './sucesso/sinais'
-import { urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
+import { semBotaoQueNaoExiste, urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
 import { textoDaEscolha } from './mudancas-prontas'
 import { FRASES } from './jeitos/moldes'
@@ -705,13 +705,15 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         const m = ultimoMomento.get(ped.obra_id)?.m
         const f = falhou.get(ped.obra_id)
         const erro = m ? { titulo: m.titulo, detalhe: [m.texto, m.fala].filter(Boolean).join(' ') } : f ? { titulo: `O pedido "${OCUPADO[f.tipo]}" deu erro no notebook.`, detalhe: ultimoErro.get(ped.obra_id) ?? '' } : null
-        const r = await p.ajuda.conversar({ origem: 'erro', obra: o.nome, pasta: o.pasta, onde: 'a obra (o dono está no celular, longe do notebook)', ...(erro ? { erro } : {}) }, conversa.slice(0, -1).map((x) => ({ de: x.de, texto: x.texto })), msg)
+        const bruta = await p.ajuda.conversar({ origem: 'erro', obra: o.nome, pasta: o.pasta, onde: 'a obra (o dono está no celular, longe do notebook)', ...(erro ? { erro } : {}) }, conversa.slice(0, -1).map((x) => ({ de: x.de, texto: x.texto })), msg)
         // O Atlas é a solução: o que precisa mexer na obra (ou que a Ajuda não resolveu conversando) vira "Pode corrigir".
-        const mudar = r.mudar ?? ''
-        const oQue = mudar || r.corrigir || (r.naoResolvido ? SEM_CAUSA_AJUDA : '')
-        const turnos = [...conversa.map((x) => ({ de: x.de, texto: x.texto })), { de: 'atlas' as const, texto: r.texto }]
+        const mudar = bruta.mudar ?? ''
+        const oQue = mudar || bruta.corrigir || (bruta.naoResolvido ? SEM_CAUSA_AJUDA : '')
+        const turnos = [...conversa.map((x) => ({ de: x.de, texto: x.texto })), { de: 'atlas' as const, texto: bruta.texto }]
         // Só com a obra já em construção (antes disso, o ajuste é no protótipo).
         const comPlano = !!oQue && !!p.posobra && ((await p.painel.ler(o.pasta).catch(() => null))?.tarefas ?? 0) > 0
+        // Sem o botão no celular, o texto não manda tocar nele. A escolha da obra tem os botões na própria obra.
+        const r = bruta.escolha ? { ...bruta, depois: 'Escolha nos botões da obra, aqui no celular: assim que você escolher, ela segue sozinha.' } : comPlano ? bruta : semBotaoQueNaoExiste(bruta)
         if (comPlano) ofertasAjuda.set(ped.obra_id, { oQue, turnos, ...(mudar ? { mudar: true } : {}) })
         for (const t of conversa) { delete t.corrigir; delete t.propor }
         conversa.push({ de: 'atlas', texto: [r.texto, r.depois].filter(Boolean).join(' '), ...(r.passos?.length ? { passos: r.passos } : {}), ...(r.pagina ? { pagina: urlDaPagina(r.pagina) } : {}), ...(comPlano ? (mudar ? { propor: true } : { corrigir: true }) : {}) })

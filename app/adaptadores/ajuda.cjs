@@ -145,7 +145,8 @@ function sanearHistorico(h) {
 const RE_IMAGEM_DO_PRINT = /^imagem ((?:print|anexo)-[a-z0-9-]{1,60}\.(?:png|jpg|webp))$/
 const INSTRUCAO_JSON = [
   'Responda SOMENTE com um objeto JSON (sem texto fora dele), neste formato:',
-  '{"texto":"frase curta","passos":["no máximo 4 passos curtos"],"traducoes":[{"en":"Save","pt":"Salvar"}],"depois":"frase final opcional","pagina":"id opcional","naoResolvido":false,"corrigir":"opcional","mudar":"opcional"}',
+  '{"texto":"frase curta","passos":["no máximo 4 passos curtos"],"traducoes":[{"en":"Save","pt":"Salvar"}],"depois":"frase final opcional","pagina":"id opcional","naoResolvido":false,"corrigir":"opcional","mudar":"opcional","escolher":false}',
+  '"escolher": true quando o Estado da obra mostra uma pergunta com botões e a saída é a pessoa escolher (inclusive se ela disse que já escolheu e a pergunta voltou). O Atlas mostra os botões aqui na conversa: no "texto", explique em palavras simples o que cada opção faz e qual você recomenda, sem passos e sem "corrigir". Nunca diga que a escolha está salva se a pergunta ainda está aberta.',
   '"mudar": quando o cliente pede algo NOVO ou DIFERENTE (outro visual, design, cores, tela nova, função nova), escreva em 1 a 3 frases o que ele quer; o Atlas monta uma proposta com "Como vai ficar" e só muda depois do OK dele, e o "texto" diz isso, sem dizer que já anotou ou passou para a obra. Use "mudar" e não "corrigir" para pedidos assim. "corrigir": quando a solução é mexer NA OBRA porque algo está errado (código, configuração, dados, publicação, algo que não funciona no sistema), escreva em 1 a 3 frases o que você viu e o que precisa mudar; o Atlas corrige ele mesmo, pelo mesmo caminho da construção, depois que o cliente tocar em "Pode corrigir": o "texto" diz o que o Atlas vai fazer, nunca que já anotou ou já passou para a obra. Nunca peça ao cliente para mexer em código, abrir terminal, editor ou o Claude fora do Atlas: o Atlas é o Claude dele e resolve aqui dentro. Passos para o cliente só quando é algo que só ele pode fazer (entrar na conta dele, clicar num site dele, pagar).',
   `"pagina" é UM destes ids (ou omita): ${Object.keys(PAGINAS_OFICIAIS).join(', ')}. Nunca escreva endereço. "naoResolvido": true só se você não achou saída.`,
   'Caso conhecido (Guilherme, 02/12/2026): a Vercel recusa publicar pelo AUTOR das mudanças ("Deployment Blocked", "could not be matched to a GitHub account", TEAM_ACCESS_REQUIRED, "Git author ... must have access to the team"). No plano grátis da Vercel não existe Team Settings › Members para adicionar ninguém: nunca mande o cliente mexer em time, membros, e-mail do git ou no GitHub. O Atlas resolve publicando sem o histórico do GitHub: diga para tocar em "Colocar no ar" (na obra) e, se a obra estiver parada nisso, use "corrigir" para a linha publicar de novo.',
@@ -269,6 +270,13 @@ function presaEm(dir) {
   return v && CAUSAS_TRAZER.includes(v.codigo) ? { codigo: v.codigo, erro: str(v.erro, 300) } : null
 }
 
+/** Os botões da pergunta em que a obra parou (os mesmos do aviso da obra). */
+function perguntaAberta(dir) {
+  const v = lerJson(path.join(dir, '.atlas', 'vigia.json'))
+  if (!v || v.situacao !== 'precisa-voce' || !Array.isArray(v.opcoes)) return []
+  return v.opcoes.filter((o) => o && typeof o.rotulo === 'string' && o.rotulo).slice(0, 6).map((o) => ({ rotulo: o.rotulo, ...(typeof o.explica === 'string' && o.explica ? { explica: str(o.explica, 300) } : {}), ...(o.recomendada === true ? { recomendada: true } : {}) }))
+}
+
 function criarAjuda({ contaGithub = null, contas = null, raiz, dadosApp, disparo, shell, dialog = null, janela = () => null, capturar = null, servidor = null }) {
   /** nome do arquivo -> { dir, pasta } (só o que ESTE adaptador gravou nesta sessão). */
   const emitidos = new Map()
@@ -342,6 +350,12 @@ function criarAjuda({ contaGithub = null, contas = null, raiz, dadosApp, disparo
         let bruto
         try { bruto = extrairJson(String(texto), 'object') } catch { bruto = { texto: String(texto).slice(0, 4000) } } // não veio JSON: vira só texto
         const r = normalizarResposta(bruto)
+        // Luiz (29/12/2026 15h26, FIO): a obra esperava uma escolha e a Ajuda mandou tocar em outra coisa. A saída vem com os botões dela.
+        if (!presa && pasta && !r.mudar && ((bruto && bruto.escolher === true) || r.naoResolvido)) {
+          let escolha = []
+          try { escolha = perguntaAberta(pastaDaObra(raiz, pasta)) } catch { escolha = [] }
+          if (escolha.length) return { texto: r.texto, depois: 'Assim que você escolher, a obra segue sozinha.', escolha }
+        }
         if (!presa) return r
         const semGithub = presa.codigo === 'trazer-sem-github' || (presa.codigo === 'trazer-falhou' && !!situacao && !!situacao.github && situacao.github.ligado === false)
         const saida = SAIDA_DA_PRESA[semGithub ? 'trazer-sem-github' : presa.codigo]

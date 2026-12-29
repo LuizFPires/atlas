@@ -3,7 +3,7 @@ import { textoDaTrava } from './explicar-trava'
 import { Icone, Microfone, StatusVoz, useVoz } from '../ui'
 import { textoDaObra } from './ponte-cota'
 import { montarCaso, type MotivoCaso, type PonteCasosAdmin } from './ponte-ajuda-casos'
-import { AINDA_NAO_DEU, NAO_DEU, PEDIR_TELA, TRAVOU, doAtlas, ehPaginaId, normalizarResposta, saudacaoAjuda, type ContaParaLigar, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
+import { AINDA_NAO_DEU, NAO_DEU, PEDIR_TELA, TRAVOU, doAtlas, ehPaginaId, normalizarResposta, semBotaoQueNaoExiste, saudacaoAjuda, type ContaParaLigar, type ContextoAjuda, type PonteAjuda, type PrintAjuda, type RespostaAjuda, type Turno } from './ponte-ajuda'
 import './ajuda.css'
 import { Trabalhando } from '../ui/Trabalhando'
 import { guiaDaAjuda } from './guia-da-ajuda'
@@ -27,6 +27,8 @@ interface Props {
   fotoCelular?: PrintAjuda | null
   /** Luiz (01/12/2026): o que a Ajuda não resolve conversando, o Atlas corrige na própria obra (mesmo caminho do "Pedir mudança"). */
   corrigir?: (historico: Turno[], oQue: string) => Promise<{ nome: string; naFila?: boolean }>
+  /** Luiz (29/12/2026): a obra parou numa pergunta; a pessoa escolhe aqui mesmo, com os botões do aviso da obra. */
+  escolher?: (rotulo: string) => Promise<void>
   /** Luiz (09/12/2026): pedido novo (design, função) vira proposta em Pedir mudança, com "Como vai ficar". */
   propor?: (texto: string) => void
   /** Luiz (11/12/2026): "Fiz, deu certo" com a obra parada já volta a obra a trabalhar. Devolve o recado (ou null: nada a religar). */
@@ -71,7 +73,7 @@ function QuadroPrint({ print }: { print: PrintAjuda }) {
  * F17: a Ajuda do Atlas (prototipo/F17Ajuda), painel lateral de 520 px. Todo o suporte é o próprio Atlas.
  * A conversa vai pela porta `PonteAjuda` (o Claude por baixo); o que o cliente falou, escreveu ou mostrou é DADO.
  */
-export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, propor, onDeuCerto, onLigarConta, abrirGuia, escondida = false, historico: conversaAnterior, onConversa, sucesso, onNivel }: Props) {
+export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, escolher, propor, onDeuCerto, onLigarConta, abrirGuia, escondida = false, historico: conversaAnterior, onConversa, sucesso, onNivel }: Props) {
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
@@ -98,10 +100,17 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   const [fechado, setFechado] = useState(false) // "Fiz, deu certo": a conversa terminou bem
   // Respostas cuja página já foi aberta: a ação delas passa a ser "Fiz, deu certo".
   const [abertas, setAbertas] = useState<Set<number>>(() => new Set())
-  const [oferta, setOferta] = useState<{ oQue: string; turnos: Turno[] } | null>(null)
-  const [proposta, setProposta] = useState<string | null>(null)
+  // A conversa que volta quando a Ajuda reabre traz de volta o botão da última resposta (antes, só o texto que mandava tocar nele).
+  const [ofertaFeita, setOferta] = useState<{ oQue: string; turnos: Turno[] } | null>(() => {
+    const u = conversaAnterior?.[conversaAnterior.length - 1]
+    return u?.de === 'atlas' && u.resposta?.corrigir && !u.resposta.barrada ? { oQue: u.resposta.corrigir, turnos: (conversaAnterior ?? []).map((m) => ({ de: m.de, texto: m.texto })) } : null
+  })
+  const [escolhendo, setEscolhendo] = useState<string | null>(null)
+  const [proposta, setProposta] = useState<string | null>(() => { const u = conversaAnterior?.[conversaAnterior.length - 1]; return propor && u?.de === 'atlas' ? u.resposta?.mudar ?? null : null })
   const [corrigindo, setCorrigindo] = useState<'nao' | 'indo' | 'feito'>('nao')
   const podeCorrigir = !!corrigir && !!contexto.pasta
+  // A pergunta pode ir ao Claude antes de o Atlas saber se a obra já tem plano ("Resolver agora"): o botão aparece assim que souber.
+  const oferta = podeCorrigir ? ofertaFeita : null
   const proximo = useRef(2 + Math.max(0, ...(conversaAnterior ?? []).map((m) => m.id)))
   const caso = useRef<'nao' | 'enviando' | 'enviado'>('nao') // um caso por conversa
   const fim = useRef<HTMLDivElement>(null)
@@ -129,6 +138,24 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   useEffect(() => { fim.current?.scrollIntoView?.({ block: 'end' }) }, [msgs, ocupado])
 
   const ultimaAcao = [...msgs].reverse().find((m) => m.de === 'atlas')
+  // A frase que manda tocar num botão só aparece junto com o botão (Luiz, 29/12/2026: "onde está isso?").
+  const comBotaoNaTela = (m: Mensagem): Mensagem => {
+    if (m.de !== 'atlas' || !m.resposta || (!m.resposta.corrigir && !m.resposta.mudar) || (m.id === ultimaAcao?.id && (oferta || proposta))) return m
+    const r = semBotaoQueNaoExiste(m.resposta)
+    return { ...m, texto: r.texto, resposta: r }
+  }
+  const ehUltima = (m: Mensagem) => m.id === ultimaAcao?.id
+  const escolherOpcao = async (rotulo: string) => {
+    if (!escolher || escolhendo) return
+    setEscolhendo(rotulo); setAviso('')
+    try {
+      await escolher(rotulo)
+      setFechado(true)
+      setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: `Combinado: "${rotulo}". Sua escolha está guardada e a obra segue sozinha com ela.` }])
+    } catch (e) {
+      setAviso(e instanceof Error && e.message.includes('opcao-invalida') ? 'Essa pergunta já mudou ou já foi respondida. Me escreva "o que a obra precisa de mim?" que eu olho de novo.' : textoDaTrava(e, 'Não consegui passar a sua escolha para a obra.'))
+    } finally { setEscolhendo(null) }
+  }
   const historico = (): Turno[] => msgs.map((m) => ({ de: m.de, texto: m.texto }))
 
   // Caso não resolvido: vai ao painel do administrador (uma vez), sem segredo. Se não deu para anotar, não finge que anotou.
@@ -180,7 +207,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         // O Atlas é a solução: em vez de parar no "não achei", oferece corrigir na própria obra.
         if (r.mudar && propor) setProposta(r.mudar)
         else if (r.barrada) setOferta(null) // presa: a correção não começaria; a resposta já diz o que destrava
-        else if (podeCorrigir && corrigindo !== 'indo') {
+        else if (r.escolha) setOferta(null)
+        else if (corrigindo !== 'indo') {
           if (r.corrigir) setOferta({ oQue: r.corrigir, turnos })
           else if (r.naoResolvido || vezes >= 2) setOferta({ oQue: SEM_CAUSA, turnos })
         }
@@ -340,7 +368,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
             {prints.map((p, i) => <QuadroPrint key={i} print={p} />)}
           </div>
         )}
-        {msgs.map((m) => m.de === 'cliente' ? (
+        {msgs.map(comBotaoNaTela).map((m) => m.de === 'cliente' ? (
           <div key={m.id} className="at-ajuda-p__eu">
             <div className="at-ajuda-p__balao at-ajuda-p__balao--eu">
               {m.falado && <span className="at-ajuda-p__falado"><Icone nome="microfone" tamanho={12} /> falado</span>}
@@ -350,12 +378,12 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         ) : (
           <div key={m.id} className="at-ajuda-p__balao at-ajuda-p__balao--atlas">
             <span>{m.texto}</span>
-            {m.resposta?.passos && !(m === ultimaAcao && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
+            {m.resposta?.passos && !(ehUltima(m) && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
               <ol className="at-ajuda-p__passos">
                 {m.resposta.passos.map((p, i) => <li key={i}><b>{i + 1}.</b> {p}</li>)}
               </ol>
             )}
-            {m.resposta?.traducoes && !(m === ultimaAcao && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
+            {m.resposta?.traducoes && !(ehUltima(m) && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
               <ul className="at-ajuda-p__trad" aria-label="O que quer dizer">
                 {m.resposta.traducoes.map((t) => <li key={t.en}><b>{t.en}</b> quer dizer “{t.pt}”</li>)}
               </ul>
@@ -364,14 +392,24 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
             {/* Luiz (22/12/2026 06h54): no máximo UMA ação por resposta. Com página, primeiro "Abrir a página certa"; depois de
                 abrir, o mesmo lugar vira "Fiz, deu certo". Quando o Atlas mesmo corrige ou propõe, a ação é só a dele (lá embaixo).
                 Para dizer que não deu, a pessoa escreve (o Claude entende e vai por outro caminho). */}
-            {(m.resposta?.passos || (m.resposta?.ligar && onLigarConta)) && !(m === ultimaAcao && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
+            {(m.resposta?.passos || (m.resposta?.ligar && onLigarConta)) && !(ehUltima(m) && (oferta || proposta)) && !(corrigindo === 'feito' && m.resposta.corrigir) && (
               <div className="at-ajuda-p__acoes">
                 {m.resposta.ligar && onLigarConta
-                  ? <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => onLigarConta(m.resposta!.ligar!)}>{m.resposta.ligar === 'GitHub' ? 'Ligar o GitHub' : m.resposta.ligar === 'Vercel' ? 'Ligar a Vercel' : 'Ligar o Supabase'}</button>
+                  ? <button type="button" className="at-ajuda-p__primario" disabled={fechado || !ehUltima(m)} onClick={() => onLigarConta(m.resposta!.ligar!)}>{m.resposta.ligar === 'GitHub' ? 'Ligar o GitHub' : m.resposta.ligar === 'Vercel' ? 'Ligar a Vercel' : 'Ligar o Supabase'}</button>
                   : m.resposta.pagina && !abertas.has(m.id)
-                  ? <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao} onClick={() => { setAbertas((a) => new Set(a).add(m.id)); void abrirPagina(m.resposta?.pagina, m.resposta) }}>Abrir a página certa</button>
-                  : <button type="button" className="at-ajuda-p__primario" disabled={fechado || m !== ultimaAcao || ocupado} onClick={() => { void deuCerto() }}><Icone nome="check" tamanho={14} /> Fiz, deu certo</button>}
-                {m === ultimaAcao && !fechado && <button type="button" className="at-ajuda-p__link" disabled={ocupado} onClick={naoAparece}>Não aparece isso para mim</button>}
+                  ? <button type="button" className="at-ajuda-p__primario" disabled={fechado || !ehUltima(m)} onClick={() => { setAbertas((a) => new Set(a).add(m.id)); void abrirPagina(m.resposta?.pagina, m.resposta) }}>Abrir a página certa</button>
+                  : <button type="button" className="at-ajuda-p__primario" disabled={fechado || !ehUltima(m) || ocupado} onClick={() => { void deuCerto() }}><Icone nome="check" tamanho={14} /> Fiz, deu certo</button>}
+                {ehUltima(m) && !fechado && <button type="button" className="at-ajuda-p__link" disabled={ocupado} onClick={naoAparece}>Não aparece isso para mim</button>}
+              </div>
+            )}
+            {m.resposta?.escolha && escolher && ehUltima(m) && !fechado && (
+              <div className="at-ajuda-p__escolha" role="group" aria-label="Escolha como a obra segue">
+                {m.resposta.escolha.map((o, i, todas) => (
+                  <div key={o.rotulo}>
+                    <button type="button" className={(todas.some((x) => x.recomendada) ? todas.findIndex((x) => x.recomendada) === i : i === 0) ? 'at-ajuda-p__primario' : 'at-ajuda-p__sec'} disabled={!!escolhendo || ocupado} onClick={() => void escolherOpcao(o.rotulo)}>{o.rotulo}</button>
+                    {o.explica && <span className="at-ajuda-p__depois">{o.explica}</span>}
+                  </div>
+                ))}
               </div>
             )}
           </div>
