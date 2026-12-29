@@ -1194,3 +1194,18 @@ test('religar com "Concluir assim" e só o teste faltando: o Atlas fecha no PLAN
   assert.doesNotMatch(fs.readFileSync(plan, 'utf8'), /- \[ \]/)
   assert.match(JSON.stringify(chamadas.at(-1)), /já marcou no PLAN\.md[^"]*não abra ocorrência/)
 })
+
+// FIO (29/12/2026 16h22–16h25): escolheu "Rodar a prova pelo servidor"; o turno seguinte começou sem saber disso e perguntou de novo.
+test('as escolhas do dono acompanham os próximos turnos por 24 horas', async () => {
+  let t = Date.UTC(2026, 11, 29, 19, 0)
+  const { c, chamadas, terminar } = montar({ agora: () => new Date(t) })
+  const acabar = async () => { terminar({ codigo: 0, parado: false }); await new Promise((r) => setTimeout(r, 20)) }
+  await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
+  assert.doesNotMatch(chamadas[0].o.entrada, /Escolhas que o dono/)
+  await acabar(); c.linha.religar('obra', { decisao: 'Rodar a prova\npelo "servidor"' })
+  t += 60_000; await acabar(); c.linha.religar('obra')
+  assert.match(chamadas[2].o.entrada, /^\/construir\n/)
+  assert.match(chamadas[2].o.entrada, /Escolhas que o dono já fez[^\n]*"Rodar a prova pelo servidor"[^\n]*não pergunte de novo/)
+  t += 25 * 60 * 60_000; await acabar(); c.linha.religar('obra')
+  assert.doesNotMatch(chamadas[3].o.entrada, /Escolhas que o dono/)
+})

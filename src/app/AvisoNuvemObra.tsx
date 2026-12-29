@@ -16,12 +16,14 @@ const MOTIVO: Record<string, string> = {
   desconhecido: 'Algo deu errado ao ligar. Tente de novo; se continuar, peça ajuda ao Claude.',
 }
 
-export function AvisoNuvemObra({ nuvem, pasta, nome }: { nuvem: PonteNuvem; pasta: string; nome: string }) {
+export function AvisoNuvemObra({ nuvem, pasta, nome, onMostra }: { nuvem: PonteNuvem; pasta: string; nome: string; /** Diz ao painel se há o que mostrar (o alerta do canteiro). */ onMostra?: (tem: boolean) => void }) {
   const [l, setL] = useState<LigacaoNuvem | null>(null)
   const [indo, setIndo] = useState(false)
   const ler = useCallback(() => { void nuvem.ligacao?.(pasta).then(setL, () => undefined) }, [nuvem, pasta])
   useEffect(() => { ler() }, [ler])
-  if (!l || l.situacao === 'so-computador' || l.situacao === 'ligada') return null
+  const tem = !!l && l.situacao !== 'so-computador' && l.situacao !== 'ligada'
+  useEffect(() => { onMostra?.(tem) }, [tem, onMostra])
+  if (!l || !tem) return null
   const ligar = async (antes?: () => Promise<unknown>) => {
     setIndo(true)
     try { if (antes) await antes(); if (nuvem.ligarAgora) setL(await nuvem.ligarAgora(pasta)); else ler() } catch { ler() } finally { setIndo(false) }

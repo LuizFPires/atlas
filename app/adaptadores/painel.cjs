@@ -274,6 +274,12 @@ function etapasMedidas(raiz, exceto) {
   return medidas
 }
 
+/** A obra parou numa pergunta com opções e a pessoa ainda não escolheu? */
+function perguntaAberta(cwd) {
+  const l = lerJson(path.join(cwd, '.atlas', 'linha.json'))
+  return !!l && l.estado === 'parou' && l.motivo === 'precisa-voce' && Array.isArray(l.opcoes) && l.opcoes.length > 0 && !fs.existsSync(path.join(cwd, '.atlas', 'decisao-pendente.json'))
+}
+
 function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, '..', '..', '.claude'), porta = null, home, agora = () => new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null, servirDist = null, chaveSupabase = async () => null, versaoDeTeste = null }) {
   const escolhidas = new Map() // a última escolha do cliente por obra (clique repetido não vira erro)
   const servir = servirDist || require('./servir-dist.cjs').criarServirDist({ raiz })
@@ -412,7 +418,7 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
         // M41: nunca no escuro. Último sinal da linha (medido pelo Atlas), hora de volta da cota e as últimas linhas do diário.
         sinal: rodando && linha.sinal ? linha.sinal(pasta) : null,
         voltaEm: !rodando && fim && fim.estado === 'parou' && fim.motivo === 'cota' && typeof fim.voltaEm === 'string' ? fim.voltaEm : null,
-        diario: diario ? diario.ler(cwd, 8) : [],
+        diario: diario ? diario.ler(cwd, 40) : [],
       }
     },
 
@@ -511,6 +517,8 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       // O recomendado.json é global: reafirma o modo DESTA obra antes de religar (o computador pode ter reiniciado).
       const modo = await modos.ler(pasta)
       if (modo) gravarRecomendadoGlobal(modo, { home, agora: agora() })
+      // FIO (29/12/2026 16h24): abrir a obra pelo Canteiro religava por cima da pergunta aberta, sem a resposta. Com opções na tela, só a escolha religa.
+      if (perguntaAberta(pastaDaObra(raiz, pasta))) return
       if (!linha.rodando(pasta)) {
         // Luiz, 11/12/2026: pergunta a vez da obra NA HORA; sem isso o 1º toque depois de abrir o Atlas era barrado ("obra-na-nuvem").
         if (typeof linha.garantirVez === 'function') await linha.garantirVez(pasta)
@@ -671,4 +679,4 @@ function responde(porta, nonce = null) {
   })
 }
 
-module.exports = { OPCOES_QUE_PAUSAM, lerProjetoMd, criarContadorDeCommits, historicoDaObra, avancoFino, parcialDaEtapa, kitDirDoApp, criarPainel, portaLivre, responde, lerPlanoDoTexto, paradaDeOcorrencias, textoRestante, textoPrevisao, RE_ENDERECO }
+module.exports = { perguntaAberta, OPCOES_QUE_PAUSAM, lerProjetoMd, criarContadorDeCommits, historicoDaObra, avancoFino, parcialDaEtapa, kitDirDoApp, criarPainel, portaLivre, responde, lerPlanoDoTexto, paradaDeOcorrencias, textoRestante, textoPrevisao, RE_ENDERECO }

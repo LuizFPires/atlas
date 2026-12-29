@@ -33,7 +33,7 @@ const PASSO: Record<Exclude<EtapaObra, 'obra'>, { n: number; proximo: string }> 
 }
 
 /** O que o painel da obra diz (só o que o cartão usa). */
-type LeituraPainel = { pct: number; parada?: ParadaReal | null; pausadaPorVoce?: boolean; agora?: QuemTrabalha[]; trava?: TravaObra | null; naFila?: { depoisDe: string; nome: string } | null }
+type LeituraPainel = { pct: number; parada?: ParadaReal | null; pausadaPorVoce?: boolean; agora?: QuemTrabalha[]; trava?: TravaObra | null; naFila?: { depoisDe: string; nome: string } | null; vigia?: { situacao: string; opcoes?: unknown[] } | null }
 /** Situação de uma obra em construção, para o selo e a linha do cartão. */
 type Vivo = { selo: string; linha: string; acao: string; tom: 'lime' | 'cinza' | 'ambar'; religar?: boolean; volta?: string; travaVoce?: boolean; travaResumo?: string; travaLinha?: string }
 type Lida = { pasta: string; nome: string; fase: FaseObra; vivo?: Vivo; noAr?: SituacaoObra['noAr']; origem?: SituacaoObra['origem'] }
@@ -51,6 +51,8 @@ function vivoDa(l: LeituraPainel | null, parouEm: string | null | undefined): Vi
   // M51 (Q4Canteiro): esperando a vez; começa sozinha quando a da frente ficar pronta.
   if (l.naFila) return { selo: 'NA FILA', linha: `Na fila: começa sozinha quando a obra ${l.naFila.nome} ficar pronta.`, acao: 'Abrir a obra', tom: 'ambar' }
   if (l.pausadaPorVoce) return { selo: 'PAUSADA POR VOCÊ', linha: 'A obra está esperando você mandar seguir.', acao: 'Continuar obra', tom: 'cinza' }
+  // FIO (29/12/2026): com uma pergunta aberta, abrir a obra leva à pergunta; não religa por cima dela.
+  if (l.vigia?.situacao === 'precisa-voce' && l.vigia.opcoes?.length) return { selo: 'PRECISA DE VOCÊ', linha: 'O Atlas precisa de uma resposta sua para seguir.', acao: 'Responder', tom: 'ambar' }
   if (parouEm !== undefined) return { selo: 'PARADA', linha: `Parou ${quandoParou(parouEm, new Date()) ?? 'há pouco'}, quando o computador desligou.`, acao: 'Continuar obra', tom: 'cinza', religar: true }
   const ativo = l.agora?.find((q) => q.tom === 'ativo')
   if (ativo) return { selo: 'TRABALHANDO AGORA', linha: `Trabalhando agora: ${ativo.oque}`, acao: 'Abrir a obra', tom: 'lime' }

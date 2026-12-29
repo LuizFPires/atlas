@@ -3463,6 +3463,11 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 		return medidas;
 	}
+	/** A obra parou numa pergunta com opções e a pessoa ainda não escolheu? */
+	function perguntaAberta(cwd) {
+		const l = lerJson(path.join(cwd, ".atlas", "linha.json"));
+		return !!l && l.estado === "parou" && l.motivo === "precisa-voce" && Array.isArray(l.opcoes) && l.opcoes.length > 0 && !fs.existsSync(path.join(cwd, ".atlas", "decisao-pendente.json"));
+	}
 	function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLAS_KIT_DIR || path.join(__dirname, "..", "..", ".claude"), porta = null, home, agora = () => /* @__PURE__ */ new Date(), subir, contarCommits, vigia = null, diario = null, cronograma = null, fila = null, plano = () => null, servirDist = null, chaveSupabase = async () => null, versaoDeTeste = null }) {
 		const escolhidas = /* @__PURE__ */ new Map();
 		const servir = servirDist || require_servir_dist().criarServirDist({ raiz });
@@ -3672,7 +3677,7 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					})(),
 					sinal: rodando && linha.sinal ? linha.sinal(pasta) : null,
 					voltaEm: !rodando && fim && fim.estado === "parou" && fim.motivo === "cota" && typeof fim.voltaEm === "string" ? fim.voltaEm : null,
-					diario: diario ? diario.ler(cwd, 8) : []
+					diario: diario ? diario.ler(cwd, 40) : []
 				};
 			},
 			/** M41: aba Cronograma. Previsto (guardado no início), real por etapa, término esperado pelo ritmo real e pausas de cota. */
@@ -3834,6 +3839,7 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					home,
 					agora: agora()
 				});
+				if (perguntaAberta(pastaDaObra(raiz, pasta))) return;
 				if (!linha.rodando(pasta)) {
 					if (typeof linha.garantirVez === "function") await linha.garantirVez(pasta);
 					const arqDecisao = path.join(pastaDaObra(raiz, pasta), ".atlas", "decisao-pendente.json");
@@ -4066,6 +4072,7 @@ var require_painel = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		});
 	}
 	module.exports = {
+		perguntaAberta,
 		OPCOES_QUE_PAUSAM,
 		lerProjetoMd,
 		criarContadorDeCommits,
@@ -6134,7 +6141,8 @@ var require_vigia = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 					if (e && e.message === "ja-rodando") return;
 				}
 			}
-			if (v && v.situacao === "precisa-voce") return;
+			const perguntaNova = l.motivo === "precisa-voce" && v && Date.parse(fim) > Date.parse(v.fimVisto);
+			if (v && v.situacao === "precisa-voce" && !perguntaNova) return;
 			if (l.motivo === "precisa-voce") {
 				const semOpcoes = String(l.fala || "").split(/\r?\n/).filter((x) => !/^\s*OP[CÇ][AÃ]O\s*\d+\s*:/i.test(x)).join("\n");
 				const fala = limparFala(semOpcoes);
@@ -11842,6 +11850,24 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	const RE_SEGUE = /\bO Atlas segue (?:com|para) o pr[oó]ximo|\bsig[oa] (?:com|para) o pr[oó]ximo milestone|\bsegu(?:e|imos|indo) (?:com|para) o pr[oó]ximo milestone/i;
 	const RE_TRAVA_DE_VERDADE = /USU[AÁ]RIO\s*:|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|depois disso|antes de seguir|n[aã]o (?:d[aá]|consigo) (?:para )?seguir/i;
 	const RE_PEDE_PESSOA = /USU[AÁ]RIO\s*:|precis[ao] (?:que voc[eê]|de voc[eê])|\b(?:ligue|ligar|conecte|conectar) (?:o|a) (?:GitHub|Vercel|Supabase)|reinstale o Atlas|aguardando (?:voc[eê]|sua)|s[oó] (?:voc[eê]|o usu[aá]rio) pode/i;
+	/** Guarda a escolha nova e devolve as das últimas 24 h (no máximo 5). É o rótulo de um botão: uma linha curta, sem aspas. */
+	function escolhasDoDono(cwd, nova, hoje) {
+		const arq = path.join(cwd, ".atlas", "escolhas.json");
+		const lidas = lerJson(arq);
+		let l = (Array.isArray(lidas) ? lidas : []).filter((e) => e && typeof e.decisao === "string" && hoje.getTime() - Date.parse(e.em) < 864e5);
+		const limpa = String(nova || "").replace(/[\s"]+/g, " ").trim().slice(0, 200);
+		if (limpa) {
+			l = [...l.filter((e) => e.decisao !== limpa), {
+				decisao: limpa,
+				em: hoje.toISOString()
+			}].slice(-5);
+			try {
+				fs.mkdirSync(path.dirname(arq), { recursive: true });
+				gravarAtomico(arq, JSON.stringify(l) + "\n");
+			} catch {}
+		}
+		return l.map((e) => ({ decisao: e.decisao.replace(/[\r\n"]+/g, " ").slice(0, 200) }));
+	}
 	function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado, pluginDir = null, home, agora = () => /* @__PURE__ */ new Date(), dadosApp = path.join(path.dirname(raiz), ".atlas-app"), iniciarFluxo = iniciarClaudeEmFluxo, executar = executarClaude, resolver = resolverClaude, modelo = () => [], envContas = () => ({}), exigirPlugin = false, comandosDoKit = () => [], diario = null, aoAviso = () => {}, aoFim = () => {}, recursos = null, fila = criarFilaMemoria(), pausarObra = null, idioma = () => "pt", contatoDoDono = () => null, vez = null }) {
 		/** pasta -> { parar, recentes: string[], desde }. M51: mais de uma só quando o cliente escolheu "ao mesmo tempo" (fila-obras.cjs). */
 		const linhas = /* @__PURE__ */ new Map();
@@ -12049,10 +12075,12 @@ var require_construcao = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 			const pedidoConferir = conf ? [`/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.`, "Este turno é só o teste desta mudança: não responda sobre outros passos pendentes da obra e não faça perguntas nem dê opções. Termine com até 4 frases simples, para quem não programa, dizendo o que foi testado e o que aconteceu, e numa linha sozinha o resultado: \"TESTE: FUNCIONOU\", \"TESTE: QUEBRADO\" ou \"TESTE: SO-NO-AR\" (só dá para provar com o sistema no ar ou com uma mensagem de verdade; diga nas frases o que o dono faz para ver)."].join("\n") : null;
 			const fechadas = decisao ? require_concluir_assim().concluirAssim(cwd, decisao, agora) : [];
 			const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, " ").slice(0, 200)}". Siga com essa escolha.${fechadas.length ? " O Atlas já marcou no PLAN.md o teste que faltava e fechou o pedido de ajuda. Não tente esse teste, não abra ocorrência e não pergunte de novo: só grave (commit na base) e termine." : ""}` : Number.isInteger(seguir) ? `/construir Uma etapa anterior espera uma ação do cliente (está no livro de ocorrências): não espere por ela e não peça de novo. Construa agora o Milestone ${seguir}, que não depende dela.` : "/construir";
+			const escolhas = conf ? [] : escolhasDoDono(cwd, decisao, agora());
+			const lembrar = escolhas.length ? `\n\nEscolhas que o dono já fez nesta obra nas últimas 24 horas (da mais antiga para a mais nova): ${escolhas.map((e) => `"${e.decisao}"`).join("; ")}. Elas valem (se duas se contradizem, vale a mais nova): siga com elas e não pergunte de novo o que já foi escolhido, nem com outras palavras. Se faltar decidir outra coisa, pergunte tudo o que falta de uma vez só.` : "";
 			const r = iniciarFluxo(args, {
 				cwd,
 				env,
-				entrada: retrato && !conf ? `${pedido}\n\n${retrato}` : pedido,
+				entrada: (retrato && !conf ? `${pedido}\n\n${retrato}` : pedido) + lembrar,
 				onLinha: (l) => {
 					try {
 						const j = JSON.parse(l);

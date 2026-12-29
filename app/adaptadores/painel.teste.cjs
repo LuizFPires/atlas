@@ -217,7 +217,7 @@ test('painel: diário (últimas e completo), último sinal e hora de volta da co
   await c.iniciar('obra', 'Barbearia', 'automatico', ETAPAS)
   for (let i = 0; i < 12; i++) diario.registrar(path.join(raiz, 'obra'), { tipo: 'info', texto: `evento ${i}` })
   const e = await painel.ler('obra')
-  assert.equal(e.diario.length, 8)
+  assert.equal(e.diario.length, 12) // até 40: o diário ocupa a altura toda do canteiro (29/12/2026)
   assert.equal(e.diario.at(-1).texto, 'evento 11')
   assert.ok('sinal' in e)
   assert.equal(e.voltaEm, null)
@@ -587,4 +587,26 @@ test('decidir com um erro de verdade: mostra o erro e a escolha não fica presa'
   c.linha.religar = () => { throw new Error('kit-faltando') }
   await assert.rejects(painel.decidir('obra', 'Rodar a prova pelo servidor'), /kit-faltando/)
   assert.equal(guardada(raiz), null)
+})
+
+// Luiz (29/12/2026 16h24, FIO): abriu a obra pelo Canteiro com uma pergunta na tela e ela recomeçou sem a resposta.
+test('continuar com uma pergunta aberta não religa por cima dela; com a escolha guardada, religa', async () => {
+  const { raiz, c, painel } = montar({ vigia: comPergunta() })
+  await c.iniciar('obra', 'Ponto', 'automatico', ETAPAS)
+  c.linha.parar('obra'); await new Promise((r) => setTimeout(r, 20))
+  const religadas = []
+  c.linha.religar = (_p, o) => { religadas.push(o) }
+  const dir = path.join(raiz, 'obra', '.atlas')
+  fs.writeFileSync(path.join(dir, 'linha.json'), JSON.stringify({ versao: 1, estado: 'parou', motivo: 'precisa-voce', opcoes: [{ rotulo: 'A' }, { rotulo: 'B' }] }))
+  await painel.continuar('obra')
+  assert.deepEqual(religadas, [])
+  fs.writeFileSync(path.join(dir, 'decisao-pendente.json'), JSON.stringify({ decisao: 'A' }))
+  await painel.continuar('obra')
+  assert.deepEqual(religadas, [{ decisao: 'A' }])
+  fs.writeFileSync(path.join(dir, 'linha.json'), JSON.stringify({ versao: 1, estado: 'parou', motivo: 'precisa-voce' })) // pedido sem opções: continuar vale
+  await painel.continuar('obra')
+  assert.equal(religadas.length, 2)
+})
+test('o botão Continuar não apaga a pergunta aberta', () => {
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'main.cjs'), 'utf8'), /painel:continuar'[^\n]*!perguntaAberta\([^\n]*vigia\.zerar/)
 })
