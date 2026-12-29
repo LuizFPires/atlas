@@ -699,7 +699,7 @@ async function tratarRota(ctx: Contexto, req: Request): Promise<Response> {
       }
       // M33: o notebook do dono busca os pedidos do celular e publica o resultado.
       case '/celular/sinal':
-        return json(await sinalDoComputador(ctx.deps, ctx.celular, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, ocupado: (b as Record<string, unknown>).ocupado }))
+        return json(await sinalDoComputador(ctx.deps, ctx.celular, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, ocupado: (b as Record<string, unknown>).ocupado, vida: (b as Record<string, unknown>).vida }))
       case '/celular/resposta':
         return json(await responderPedido(ctx.deps, ctx.celular, { email: b.email, computador_hash: b.computador_hash, token_dispositivo: dispositivo, pedido_id: b.pedido_id, estado: b.estado, mensagem: b.mensagem }))
       case '/celular/projeto': {

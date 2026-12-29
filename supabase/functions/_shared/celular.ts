@@ -510,8 +510,13 @@ export async function enviarReferencia(d: DepsPortal, canal: CanalCelular | unde
 
 type Auth = { email: unknown; computador_hash: unknown; token_dispositivo: string }
 
-export async function sinalDoComputador(d: Deps, canal: CanalCelular | undefined, a: Auth & { ocupado: unknown }) {
+export async function sinalDoComputador(d: Deps, canal: CanalCelular | undefined, a: Auth & { ocupado: unknown; vida?: unknown }) {
   if (!canal) throw indisponivel()
+  // 29/12/2026: a janela do Atlas ficou muda e quem avisa é o motor. Só diz que está ligado; os pedidos ficam para a janela.
+  if (a.vida === true) {
+    const l = await licencaViva(d, canal, a)
+    return { pedidos: [], esperando: (await canal.pedidosRecentes(l, 30)).filter((p) => p.estado === 'pendente').length }
+  }
   const lic = await licencaDoComputador(d, a)
   const ocupado = limparTexto(a.ocupado, 80) || null
   await canal.sinal(lic, d.agora(), ocupado)

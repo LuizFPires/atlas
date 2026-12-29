@@ -17,6 +17,8 @@ export const PREFS_PADRAO: PrefsCelular = { frequencia: '1h', avisos: { precisa:
 export interface PonteCelular {
   /** Endereço de onde se baixa o app do Claude no celular (vira o QR). Fixo dentro do adaptador, nunca vem de dado. */
   enderecoApp(): string
+  /** O motor pede uma batida (a janela ficou muda). Devolve como parar de ouvir. */
+  aoAcordar?(f: () => void): () => void
   /** Passa as preferências para a sessão do computador (frequência das notícias e quais avisos mandar). */
   aplicar(prefs: PrefsCelular): Promise<void>
 }

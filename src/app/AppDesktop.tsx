@@ -583,7 +583,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
       setPainelAjuda((a) => a ?? { contexto: { origem: 'menu', ...(pasta ? { pasta } : {}) }, n: Date.now() })
     }
     const ex = criarExecutorRemoto({ ideia: ponteIdeia, melhoria: ponteMelhoria, obras: ponteObras, prototipo: pontePrototipo, estilo: ponteEstilo, batismo: ponteBatismo, construcao: pontesModo.construcao, modos: pontesModo.modos, painel: pontePainel, arquivos: ponteArquivos, aoFotoAjuda, testar: ponteTestar, ajuda: ponteAjuda, contas: ponteLigar ?? undefined, nuvem: ponteNuvem, ocorrencias: ponteOcorrencias, travas: ponteTravas, noAr: ponteNoAr, posobra: pontePosObra, licenca: ponteLicenca, cota: ponteCota, tampa: ponte.tampa, sucesso: ponte.sucesso, atualizacao: ponte.atualizacao, appsProntos: ponte.appsProntos, chave: () => chaveDoCofre(ponte.cofre) }, canal, criarMemoriaRemotoLocal())
-    return ligarCelularRemoto(ex)
+    return ligarCelularRemoto(ex, ponte.celular?.aoAcordar)
   }, [remotoLigado, ponte, ponteIdeia, ponteObras, pontePrototipo, ponteEstilo, ponteBatismo, pontesModo, pontePainel, ponteArquivos, ponteAjuda, ponteTestar, ponteLigar, ponteOcorrencias, ponteTravas, ponteNoAr, pontePosObra, ponteLicenca, ponteCota, ponteMelhoria, ponteNuvem])
 
   useEffect(() => {

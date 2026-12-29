@@ -321,6 +321,7 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     enderecoApp: (() => { const e = ipcRenderer.sendSync('atlas:celular:endereco'); return () => e })(),
     // só frequência e 3 avisos (dados puros); o processo principal revalida estritamente.
     aplicar: (prefs) => chamar('atlas:celular:aplicar', JSON.parse(JSON.stringify(prefs ?? {}))),
+    aoAcordar: (f) => { const ouvir = () => { if (typeof f === 'function') f() }; ipcRenderer.on('atlas:celular:acorda', ouvir); return () => ipcRenderer.removeListener('atlas:celular:acorda', ouvir) },
   },
   importar: {
     // o renderer só recebe nome limpo, tamanho e um token opaco de uso único; o caminho do .zip fica no processo principal.

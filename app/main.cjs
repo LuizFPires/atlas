@@ -549,7 +549,28 @@ handle('atlas:prontos:montar', (segmento, nome) => appPronto.montar(String(segme
 handle('atlas:prontos:enviar', (pasta, segmento) => appPronto.enviarParaPrateleira(String(pasta), String(segmento)))
 handle('atlas:pagamento:abrir', (url) => abrirExterno(shell, String(url), HOSTS_PAGAMENTO))
 // Chamadas da tela ao servidor de licenças (ativação, licença): rota de lista fechada e base fixa, revalidadas em servidor.cjs.
-handle('atlas:servidor:postar', (rota, corpo, cabecalhos) => servidor.postar(rota, corpo, cabecalhos))
+// Luiz (29/12/2026 11h45, "Está parado em 36%?"): a janela ficou 33 minutos muda e o celular parou no tempo, com o motor construindo.
+// O motor observa o que a janela manda e, se ela ficar muda, acorda a janela e avisa o celular ele mesmo (motor-celular.cjs).
+const { criarMotorCelular, RODADA_MS: MOTOR_CELULAR_MS } = require('./adaptadores/motor-celular.cjs')
+const janelaViva = () => (janelaPrincipal && !janelaPrincipal.isDestroyed() ? janelaPrincipal : null)
+const motorCelular = criarMotorCelular({
+  postar: async (rota, corpo) => {
+    const ativ = JSON.parse((await cofre.ler(require('./adaptadores/licenca.cjs').CHAVE_COFRE)) || 'null')
+    if (!ativ || !ativ.token) return null
+    return servidor.postar(rota, { email: String(ativ.email || ''), computador_hash: hash(), ...corpo }, { 'X-Atlas-Dispositivo': ativ.token })
+  },
+  historico: (pasta) => posobra.historico(pasta), estado: (pasta) => painel.ler(pasta), rodando: (pasta) => construcao.linha.rodando(pasta),
+  acordar: () => { const j = janelaViva(); if (j) { j.webContents.setBackgroundThrottling(false); j.webContents.send('atlas:celular:acorda') } },
+  avisar: () => { void avisoCelular.noIdioma('O celular mandou um pedido', 'Abra o Atlas para ele começar. Clique aqui.').then((t) => {
+    if (!Notification.isSupported()) return
+    avisoDoMotor = new Notification({ title: t.titulo, body: t.texto })
+    avisoDoMotor.on('click', () => { const j = janelaViva(); if (j) { if (j.isMinimized()) j.restore(); j.show(); j.focus() } })
+    avisoDoMotor.show()
+  }).catch(() => {}) },
+})
+let avisoDoMotor = null // guardado: sem referência, o Electron descarta o aviso e o clique se perde
+setInterval(() => { void motorCelular.rodada().catch(() => {}) }, MOTOR_CELULAR_MS).unref()
+handle('atlas:servidor:postar', (rota, corpo, cabecalhos) => { motorCelular.daJanela(rota, corpo); return servidor.postar(rota, corpo, cabecalhos) })
 handle('atlas:descricao', () => {
   if (process.platform === 'darwin') { // M46: o nome que o cliente deu ao Mac ("MacBook Air do Zé")
     let nome = os.hostname().replace(/\.local$/, '')
@@ -1299,6 +1320,7 @@ function abrir() {
   setTimeout(() => { if (!janela.isDestroyed() && !janela.isVisible()) { janela.maximize(); janela.show() } }, 8000).unref()
   janelaPrincipal = janela
   janela.on('closed', () => { navegador.fechar(); janelaPrincipal = null })
+  janela.on('focus', () => janela.webContents.setBackgroundThrottling(true)) // o motor pode ter tirado o modo lento (motor-celular.cjs)
   // Links e janelas novas nunca abrem dentro do app nem fora da allowlist.
   // Links novos nunca abrem DENTRO do app. Os poucos permitidos (WhatsApp, o endereço do sistema, sites oficiais: linkParaFora)
   // vão para o navegador do computador; o resto é ignorado (Rafael, 28/11/2026: o WhatsApp e o "Abrir o sistema" não abriam).
