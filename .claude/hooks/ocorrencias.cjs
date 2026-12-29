@@ -48,6 +48,11 @@ const ESPERAS_H = [1, 3, 12, 24];
 // Luiz (25/12/2026): todo passo do cliente tem destino. sistema = o sistema da obra; arquivo = "Enviar arquivo"; atlas = uma tela do
 // Atlas (campo de chave, "Ligar a conta"); site:<id> = um site da lista fixa da tela (src/app/links-do-passo.ts; teste confere).
 const SITES_DESTINO = ['asaas-teste', 'asaas', 'vercel', 'supabase', 'github', 'stripe', 'zapi', 'resend'];
+// Luiz (29/12/2026 14h35, FIO): pediu a chave num arquivo do Bloco de Notas. Chave nunca vai em arquivo (o mesmo em app/adaptadores/segredo-em-arquivo.cjs).
+const RE_ARQUIVO_DE_CHAVE = /bloco de notas|arquivo de texto|(?:num|em um|no|nesse|esse|um) arquivo|enviar arquivo|\.txt\b|\.env\b/i
+const RE_SEGREDO = /\bchaves?\b(?! (?:de acesso|pix|da nota|da nf|prim[aá]ria))|\btokens?\b|\bapi[ _-]?keys?\b|\bsegredos?\b/i
+const RE_SENHA_EM_TEXTO = /\bsenhas?\b[^.]{0,120}(?:bloco de notas|arquivo de texto|\.txt\b)|(?:bloco de notas|arquivo de texto|\.txt\b)[^.]{0,120}\bsenhas?\b/i
+const pedeSegredoEmArquivo = (t) => (RE_SEGREDO.test(String(t || '')) && RE_ARQUIVO_DE_CHAVE.test(String(t || ''))) || RE_SENHA_EM_TEXTO.test(String(t || ''))
 const destinoValido = (v) => v === 'sistema' || v === 'arquivo' || v === 'atlas' || (typeof v === 'string' && v.startsWith('site:') && SITES_DESTINO.includes(v.slice(5)));
 let avisoAoDono = null;
 const [cmd, ...resto] = process.argv.slice(2);
@@ -66,6 +71,10 @@ switch (cmd) {
     }
     if (a.pessoa && !destinoValido(a.destino)) {
       console.error('Falta --destino: onde o cliente faz o passo. Use --destino sistema (no sistema da obra), --destino arquivo (pelo "Enviar arquivo"), --destino atlas (numa tela do Atlas) ou --destino site:<' + SITES_DESTINO.join('|') + '>. Sem destino a tela não tem o botão que leva o cliente ao lugar certo.');
+      process.exit(1);
+    }
+    if (a.pessoa && pedeSegredoEmArquivo(a.pessoa)) {
+      console.error('Não registrei: chave, token e senha NUNCA vão em arquivo. O cliente cola a chave só no campo de chave do Atlas (--destino atlas), que manda direto para os segredos do servidor. Se a chave já está nos segredos do servidor, não peça de novo: faça o teste por lá (uma função do servidor), nunca por uma chave neste computador. Se não der, pare e ofereça "Concluir assim".');
       process.exit(1);
     }
     // Luiz (25/12/2026 17h04, FIO): pediu ao dono "Colocar no ar" com o sistema JÁ no ar na versão de agora. Regra fixa: confere antes.

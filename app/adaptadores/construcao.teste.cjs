@@ -1184,3 +1184,13 @@ test('fala longa: a pergunta e as opções chegam inteiras (o FIO recebia a opç
   const o = opcoesDaFala(longa)[0]
   assert.match(o.explica, /atendimento das obras no WhatsApp\.$/)
 })
+
+// Luiz (29/12/2026 14h30, FIO): escolheu "Concluir assim" e a obra pediu a chave de novo.
+test('religar com "Concluir assim" e só o teste faltando: o Atlas fecha no PLAN e diz à obra para não perguntar de novo', () => {
+  const { raiz, c, chamadas } = montar()
+  const plan = path.join(raiz, 'obra', 'PLAN.md')
+  fs.writeFileSync(plan, '# PLAN\n\n## Milestone 1 — Pós-obra p001\n- [x] Construir: a\n- [ ] Testar o que foi feito: com dados reais\nNotas:\n')
+  c.linha.religar('obra', { decisao: 'Concluir assim' })
+  assert.doesNotMatch(fs.readFileSync(plan, 'utf8'), /- \[ \]/)
+  assert.match(JSON.stringify(chamadas.at(-1)), /já marcou no PLAN\.md[^"]*não abra ocorrência/)
+})

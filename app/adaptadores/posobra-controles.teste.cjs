@@ -334,3 +334,11 @@ test('pedido com tudo marcado mas a obra ainda nele (falta juntar): não fica pr
   assert.equal(um.status, 'em-andamento')
   assert.notEqual(um.fila, 'fila', 'nunca aparece esperando a vez: já foi feito')
 })
+test('cancelar a mudança fecha também o passo que a obra pedia por causa dela', async () => {
+  const { p, cwd } = montar({ rodando: false })
+  fs.mkdirSync(path.join(cwd, 'docs'), { recursive: true })
+  const arq = path.join(cwd, 'docs', 'ocorrencias.json')
+  fs.writeFileSync(arq, JSON.stringify({ proximo_id: 3, ocorrencias: [{ id: 1, status: 'aberta', bloqueia: ['M4:Testar o que foi feito'] }, { id: 2, status: 'aberta', bloqueia: ['M3:Testar o que foi feito'] }] }))
+  await p.cancelar('obra', 'p003')
+  assert.deepEqual(JSON.parse(fs.readFileSync(arq, 'utf8')).ocorrencias.map((o) => o.status), ['resolvida', 'aberta'])
+})
