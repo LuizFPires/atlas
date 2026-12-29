@@ -449,15 +449,23 @@ function pedidoRepetido(anterior, texto, agoraMs) {
   return x === y || (x.length >= 60 && y.startsWith(x))
 }
 const cortarNaPalavra = (t, max) => (t.length <= max ? t : `${t.slice(0, t.lastIndexOf(' ', max))}…`)
+const { pedeSegredoEmArquivo } = require('./segredo-em-arquivo.cjs')
 function opcoesDaFala(fala) {
   const t = String(fala || '')
   const opcoes = []
+  let tirou = false
   for (const m of t.matchAll(/^\s*OP[CÇ][AÃ]O\s*\d+\s*:\s*(.+)$/gim)) {
     const recomendada = /\(recomendad[ao]\)/i.test(m[1])
     const [rot, exp, tmp, cons] = m[1].replace(/\s*\(recomendad[ao]\)\s*/i, ' ').split('|').map((x) => x.replace(/[*_`]+/g, '').trim())
+    // Luiz (29/12/2026, FIO): "envie a chave num arquivo de texto" nunca vira botão.
+    if (pedeSegredoEmArquivo(`${rot} ${exp || ''}`)) { tirou = true; continue }
     const tempo = tempoEstimado(tmp); const consumo = consumoEstimado(cons)
     if (rot) opcoes.push({ rotulo: rot.slice(0, 80), explica: cortarNaPalavra(exp || '', 500), ...(tempo ? { tempo } : {}), ...(consumo ? { consumo } : {}), recomendada })
     if (opcoes.length >= 4) break
+  }
+  if (tirou) { // sobra sempre uma saída que o cliente consegue
+    for (const o of OPCOES_FECHAR) if (!opcoes.some((x) => x.rotulo.toLowerCase().startsWith(o.rotulo.toLowerCase()))) opcoes.push({ ...o, recomendada: !opcoes.length })
+    if (!opcoes.some((x) => x.recomendada)) opcoes[0] = { ...opcoes[0], recomendada: true }
   }
   if (opcoes.length) return opcoes
   if (RE_OK_PUBLICAR.test(t)) return OPCOES_PUBLICAR.map((o) => ({ ...o }))
@@ -582,7 +590,8 @@ function criarConstrucao({ autorDosCommits = () => {}, raiz, modos, claudeEstado
       `/construir Só confira o Milestone ${conf.milestone}: ele foi dado como pronto sem a conferência ao vivo. Chame o fiscal com "confirmar — Milestone ${conf.milestone}, pedido posobra/pedidos/${conf.pedido}.md". Se o RESULTADO for quebrado, corrija e chame o fiscal de novo. Não comece nenhum outro milestone.`,
       'Este turno é só o teste desta mudança: não responda sobre outros passos pendentes da obra e não faça perguntas nem dê opções. Termine com até 4 frases simples, para quem não programa, dizendo o que foi testado e o que aconteceu, e numa linha sozinha o resultado: "TESTE: FUNCIONOU", "TESTE: QUEBRADO" ou "TESTE: SO-NO-AR" (só dá para provar com o sistema no ar ou com uma mensagem de verdade; diga nas frases o que o dono faz para ver).',
     ].join('\n') : null
-    const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, ' ').slice(0, 200)}". Siga com essa escolha.` : Number.isInteger(seguir) ? `/construir Uma etapa anterior espera uma ação do cliente (está no livro de ocorrências): não espere por ela e não peça de novo. Construa agora o Milestone ${seguir}, que não depende dela.` : '/construir'
+    const fechadas = decisao ? require('./concluir-assim.cjs').concluirAssim(cwd, decisao, agora) : []
+    const pedido = pedidoConferir ? pedidoConferir : decisao ? `/construir Você parou e perguntou como seguir. O cliente escolheu: "${String(decisao).replace(/[\r\n"]+/g, ' ').slice(0, 200)}". Siga com essa escolha.${fechadas.length ? ' O Atlas já marcou no PLAN.md o teste que faltava e fechou o pedido de ajuda. Não tente esse teste, não abra ocorrência e não pergunte de novo: só grave (commit na base) e termine.' : ''}` : Number.isInteger(seguir) ? `/construir Uma etapa anterior espera uma ação do cliente (está no livro de ocorrências): não espere por ela e não peça de novo. Construa agora o Milestone ${seguir}, que não depende dela.` : '/construir'
     const r = iniciarFluxo(args, {
       cwd, env, entrada: retrato && !conf ? `${pedido}\n\n${retrato}` : pedido,
       onLinha: (l) => {

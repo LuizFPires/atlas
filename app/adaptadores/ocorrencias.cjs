@@ -29,6 +29,7 @@ const { caminhoSeguro } = require('../seguro.cjs')
 const { pastaDaObra, pastaAtlas, gravarAtomico, lerJson } = require('./obra-fs.cjs')
 const { comoDado } = require('./plan-md.cjs')
 const { tipoDaTrava } = require('./travas.cjs')
+const { pedeSegredoEmArquivo } = require('./segredo-em-arquivo.cjs')
 
 // Palavra inteira para cota (não casa "cotação", "escota").
 const RE_COTA = /(?<!\p{L})(?:cota|quota|limite de uso|usage limit|rate.?limit)(?!\p{L})/iu
@@ -112,7 +113,14 @@ function criarOcorrencias({ raiz, cofre, canais = {}, agora = () => new Date(), 
   const lerLivro = (pasta) => {
     pastaDaObra(raiz, pasta)
     const d = lerJson(arquivoLivro(pasta))
-    return d && Array.isArray(d.ocorrencias) ? d : null
+    if (!d || !Array.isArray(d.ocorrencias)) return null
+    // Luiz (29/12/2026 14h35, FIO): pedido de chave em arquivo nunca chega à tela. Fecha com o motivo, e a obra acha outro caminho.
+    const ruins = d.ocorrencias.filter((o) => o && o.status === 'aberta' && pedeSegredoEmArquivo(`${str(o.pessoa)} ${(Array.isArray(o.passos) ? o.passos : []).map((p) => `${str(p && p.titulo)} ${str(p && p.desc)}`).join(' ')}`))
+    if (ruins.length) {
+      for (const o of ruins) { o.status = 'resolvida'; o.resolvida_em = agora().toISOString(); o.nota_final = 'O Atlas recusou: chave nunca vai em arquivo. O cliente não enviou nada. Não peça a chave de novo se ela já está nos segredos do servidor: teste por lá, ou pare e ofereça "Concluir assim".' }
+      try { gravarAtomico(arquivoLivro(pasta), JSON.stringify(d, null, 2) + '\n') } catch { /* só leitura: a tela já não mostra */ }
+    }
+    return d
   }
   /** Grava no formato do kit (JSON de 2 espaços). Relê logo antes: a linha de produção também escreve no livro. */
   const gravarLivro = (pasta, d) => gravarAtomico(arquivoLivro(pasta), JSON.stringify(d, null, 2) + '\n')

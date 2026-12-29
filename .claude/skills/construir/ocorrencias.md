@@ -42,6 +42,8 @@ Na obra do Atlas (`ATLAS_APP=1`), **nunca** peça comando ao usuário para nenhu
 
 **Antes de encerrar a sessão** com ocorrência aberta, sempre diga quais estão abertas e quando liberam.
 
+**Chave, token e senha NUNCA vão em arquivo** (Luiz, 29/12/2026: a obra pediu a chave do Claude num arquivo do Bloco de Notas). O cliente cola a chave só no campo de chave do Atlas (`--destino atlas`), que manda direto para os segredos do servidor. Um teste que gasta ou usa chave roda **no servidor**, onde ela já está, nunca por uma chave neste computador nem no `.env.local`. Se não der por lá, pare e ofereça "Concluir assim". O comando recusa o pedido errado.
+
 **Quando o que falta é um ARQUIVO do cliente** (Eduardo, 04/12/2026: a tabela de preços ficava atrás de um site com login; o cliente mandou a planilha e a obra não soube que ela tinha chegado). Uma planilha, um PDF, uma tabela que só ele consegue baixar:
 - Abra a ocorrência com `--pessoa` em palavras de leigo, dizendo **de onde** baixar o arquivo e terminando assim: `Depois, aqui no Atlas, toque em "Enviar arquivo", escolha o arquivo e toque em "Já enviei o arquivo: continuar".` Nunca escreva nome de variável, de comando nem de pasta no `--pessoa`.
 - **Ao retomar**: leia o `nota_final` da ocorrência resolvida em `docs/ocorrencias.json`. Se ele disser `O cliente enviou pelo Atlas (pasta arquivos-do-cliente/ da obra): …`, os arquivos estão na pasta `arquivos-do-cliente/` da obra, com esses nomes. Use-os e siga; **não abra a mesma ocorrência de novo** pedindo o que já chegou.

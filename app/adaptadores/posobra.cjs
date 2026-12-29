@@ -1231,6 +1231,8 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
         } else {
           gravarAtomico(arquivoPlan, semMilestone(lerPlan(pasta), h.milestone))
         }
+        // O passo que a obra pedia por causa desta mudança sai junto (29/12/2026: o cartão continuava pedindo).
+        require('./concluir-assim.cjs').fecharOcorrencias(pastaDaObra(raiz, pasta), [Number(h.milestone)], 'O cliente cancelou esta mudança.', agora)
         h.status = 'cancelada'
         h.canceladaEm = agora().toISOString()
         gravarHistorico(pasta, lista)
@@ -1769,4 +1771,4 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   return this_
 }
 
-module.exports = { criarPosObra, respostaDoTeste, planoDoTexto, montarPedidoPosObra, blocoDoMilestone, semMilestone, tituloDoPedido, origemDoPedido }
+module.exports = { soFaltaTestar, criarPosObra, respostaDoTeste, planoDoTexto, montarPedidoPosObra, blocoDoMilestone, semMilestone, tituloDoPedido, origemDoPedido }
