@@ -93,7 +93,7 @@
 
 import type { AppGithub, CanalNuvem } from './nuvem.ts'
 import type { CanalVez, Vez } from './vez.ts'
-import type { CanalCelular, Pedido } from './celular.ts'
+import { type CanalCelular, CONTATO_MS, type Pedido } from './celular.ts'
 import type { CanalPush, EnvioPush } from './push.ts'
 import type { AppProntoDaLicenca } from './tipos.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -1017,6 +1017,7 @@ export function criarCanalCelular(): CanalCelular {
   const pedido = (r: any): Pedido => ({ ...r, dados: r.dados ?? {}, criado_em: new Date(r.criado_em), entregue_em: dt(r.entregue_em) })
   return {
     async sinal(l, agora, ocupado) { ok(await t('celular_sinal').upsert({ licenca_id: l, visto_em: iso(agora), ocupado }), 'celular sinal') },
+    async contato(l, agora) { ok(await t('celular_sinal').update({ visto_em: iso(agora) }).eq('licenca_id', l).lt('visto_em', iso(new Date(agora.getTime() - CONTATO_MS))), 'celular contato') },
     async ultimoSinal(l) {
       const r = ok(await t('celular_sinal').select('visto_em,ocupado').eq('licenca_id', l).maybeSingle(), 'celular ultimoSinal') as any
       return r ? { visto_em: new Date(r.visto_em), ocupado: r.ocupado ?? null } : null

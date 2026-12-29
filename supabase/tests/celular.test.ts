@@ -24,6 +24,41 @@ async function preparar() {
   return { m, c, canal, guardados, pc, cel, obraNova }
 }
 
+// Luiz, 29/12/2026 08h11: "Notebook está ligado e olha a mensagem no celular". O computador construía e mandava o andamento, mas
+// o aviso de "estou ligado" atrasou seis minutos. Qualquer recado do computador vale como sinal de vida.
+describe('celular → o computador está ligado?', () => {
+  const recados: [string, object][] = [
+    ['/celular/momento', { obra_id: 'fio', momento: { rotulo: 'AGORA NA OBRA' } }],
+    ['/celular/atividade', { obra_id: 'fio', linhas: [] }],
+    ['/celular/teste', { obra_id: 'fio', teste: { testes: [] } }],
+  ]
+  it.each(recados)('%s conta como sinal de vida, sem mexer no que ele está fazendo', async (rota, corpo) => {
+    const { m, pc, cel } = await preparar()
+    await pc('/celular/sinal', { ocupado: 'Desenhando as telas' })
+    m.avancar(3 * 60_000)
+    expect((await (await cel('/portal/celular')).json()).computador.ligado).toBe(false)
+    expect((await pc(rota, corpo)).status).toBe(200)
+    const { computador } = await (await cel('/portal/celular')).json()
+    expect(computador).toMatchObject({ ligado: true, ocupado: 'Desenhando as telas' })
+  })
+  it('recado de um computador que não é o da licença não acende o sinal', async () => {
+    const { m, pc, cel } = await preparar()
+    await pc('/celular/sinal', { ocupado: null })
+    m.avancar(3 * 60_000)
+    expect((await pc('/celular/momento', recados[0][1], { 'X-Atlas-Dispositivo': 'outro' })).status).toBeGreaterThanOrEqual(400)
+    expect((await (await cel('/portal/celular')).json()).computador.ligado).toBe(false)
+  })
+  // A mesma manhã: uma obra com 43 telas era recusada (o limite era 40) e o computador repetia o envio a cada volta, para sempre.
+  it('obra com mais de 40 telas chega ao celular', async () => {
+    const { pc, cel } = await preparar()
+    const telas = Array.from({ length: 43 }, (_, i) => ({ nome: `Tela ${i + 1}`, pronta: true }))
+    const r = await pc('/celular/projeto', { obra_id: 'feed', projeto: { nome: 'Feed', fase: 'telas_prontas', progresso: { feitas: 43, total: 43, atual: '', telas }, nomes: [], mensagem: '' } })
+    expect(r.status).toBe(200)
+    const { projetos } = await (await cel('/portal/celular')).json()
+    expect(projetos[0].progresso.telas).toHaveLength(43)
+  })
+})
+
 describe('celular → pedidos', () => {
   it('obra nova: o servidor cria o id da obra, guarda o pedido e o notebook recebe na próxima batida', async () => {
     const { pc, cel, obraNova } = await preparar()
@@ -212,7 +247,7 @@ describe('notebook → sinal, resposta e projeto', () => {
     const base = { nome: 'B', fase: 'desenhando', progresso: { feitas: 0, total: 3, atual: 'Início', telas: [] }, nomes: [], mensagem: '' }
     expect((await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: { ...base, fase: 'voando' } })).status).toBe(400)
     expect((await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: base, documento: '<html><script>x</script>' })).status).toBe(400)
-    expect((await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: { ...base, progresso: { ...base.progresso, total: 41 } } })).status).toBe(400)
+    expect((await pc('/celular/projeto', { obra_id: 'c0123456789abcdef', projeto: { ...base, progresso: { ...base.progresso, total: 201 } } })).status).toBe(400)
   })
 })
 

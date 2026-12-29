@@ -4,6 +4,11 @@ const { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerSaveB
 // Voz mais rápida (23/11/2026): libera o SharedArrayBuffer para o Whisper usar vários núcleos do processador.
 // Precisa vir antes do app ficar pronto. O app carrega só arquivos locais e nunca páginas de fora.
 app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer')
+// Luiz (29/12/2026 08h11): "Notebook está ligado e olha a mensagem no celular". Com o Atlas atrás de outra janela, o Chromium segurava
+// os relógios (de 20 s para 1 min ou mais): o celular perdia o sinal do notebook e os pedidos esperavam. As animações continuam
+// parando com a janela escondida (a página ainda sabe que está escondida), então o canteiro 3D não gasta bateria à toa.
+app.commandLine.appendSwitch('disable-background-timer-throttling')
+app.commandLine.appendSwitch('disable-renderer-backgrounding')
 const crypto = require('node:crypto')
 const os = require('node:os')
 const path = require('node:path')

@@ -52,6 +52,8 @@ export interface Referencia { licenca_id: string; imagem: string; criada_em: Dat
 /** Porta do armazenamento do canal (tabelas celular_* e pasta privada "referencias"). Sempre filtrada pela licença. */
 export interface CanalCelular {
   sinal(licencaId: string, agora: Date, ocupado: string | null): Promise<void>
+  /** Sinal de vida de qualquer recado do computador: só adianta a hora (não mexe no "ocupado", não grava mais de uma vez a cada 20 s). */
+  contato?(licencaId: string, agora: Date): Promise<void>
   ultimoSinal(licencaId: string): Promise<{ visto_em: Date; ocupado: string | null } | null>
   criarPedido(p: Pedido): Promise<void>
   contarAbertos(licencaId: string): Promise<number>
@@ -134,6 +136,15 @@ export async function licencaDoComputador(d: Deps, a: { email: unknown; computad
   const v = await verificar(d, { email: typeof a.email === 'string' ? a.email : '', computador_hash: typeof a.computador_hash === 'string' ? a.computador_hash : '', token_dispositivo: a.token_dispositivo })
   if (!v.pode_construir || !v.licenca_id) throw new ErroRegra('nao_autorizado', 'A licença não foi reconhecida neste computador (ela vale para um computador ativo por vez). Confira no portal do Atlas qual computador está ativo.', 403)
   return v.licenca_id
+}
+
+/** Luiz, 29/12/2026 08h11: "Notebook está ligado e olha a mensagem no celular". O aviso de ligado atrasava e o andamento chegava;
+ *  agora todo recado do computador conta como sinal de vida. Falhar aqui nunca derruba o recado. */
+export const CONTATO_MS = 20_000
+async function licencaViva(d: Deps, canal: CanalCelular, a: Auth) {
+  const lic = await licencaDoComputador(d, a)
+  await canal.contato?.(lic, d.agora()).catch(() => {})
+  return lic
 }
 
 /** Chave cifrada no celular (RSA-OAEP + AES-GCM, chave pública do notebook): só base64, tamanhos fixos. O servidor não abre. */
@@ -420,7 +431,7 @@ export async function estadoDoCelular(d: DepsPortal, canal: CanalCelular | undef
 /** Luiz, 11/12/2026 13h56: o notebook (ou a nuvem) manda as últimas ações da obra para o celular ver ao vivo. */
 export async function publicarAtividade(d: Deps, canal: CanalCelular | undefined, a: Auth & { obra_id: unknown; linhas: unknown }) {
   if (!canal || !canal.salvarAtividade) throw indisponivel()
-  const lic = await licencaDoComputador(d, a)
+  const lic = await licencaViva(d, canal, a)
   if (typeof a.obra_id !== 'string' || !OBRA_RE.test(a.obra_id) || !Array.isArray(a.linhas) || a.linhas.length > MAX_LINHAS_ATIVIDADE) throw invalido()
   return guardarAtividade(d, canal, lic, a.obra_id, a.linhas)
 }
@@ -510,13 +521,15 @@ export async function sinalDoComputador(d: Deps, canal: CanalCelular | undefined
 
 export async function responderPedido(d: Deps, canal: CanalCelular | undefined, a: Auth & { pedido_id: unknown; estado: unknown; mensagem: unknown }) {
   if (!canal) throw indisponivel()
-  const lic = await licencaDoComputador(d, a)
+  const lic = await licencaViva(d, canal, a)
   if (typeof a.pedido_id !== 'string' || !ID_RE.test(a.pedido_id) || (a.estado !== 'feito' && a.estado !== 'erro')) throw invalido()
   const ok = await canal.responder(lic, a.pedido_id, a.estado, limparTexto(a.mensagem, 280))
   if (!ok) throw new ErroRegra('pedido_nao_encontrado', 'Esse pedido não existe mais (ele pode já ter sido feito). Atualize a tela.', 404)
   return { ok: true }
 }
 
+/** Eram 40: uma obra com 43 telas era recusada e o computador repetia o envio para sempre (29/12/2026). */
+export const MAX_TELAS_PROJETO = 200
 function validarProjeto(obra_id: unknown, x: unknown): Omit<ProjetoCelular, 'telas_token' | 'atualizado_em'> {
   if (typeof obra_id !== 'string' || !OBRA_RE.test(obra_id) || !x || typeof x !== 'object') throw invalido()
   const p = x as Record<string, unknown>
@@ -524,7 +537,7 @@ function validarProjeto(obra_id: unknown, x: unknown): Omit<ProjetoCelular, 'tel
   const g = (p.progresso ?? {}) as Record<string, unknown>
   const int = (v: unknown, max: number) => { if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > max) throw invalido(); return v }
   const telas = g.telas ?? []
-  if (!Array.isArray(telas) || telas.length > 40) throw invalido()
+  if (!Array.isArray(telas) || telas.length > MAX_TELAS_PROJETO) throw invalido()
   const nomes = p.nomes ?? []
   if (!Array.isArray(nomes) || nomes.length > 3) throw invalido()
   const perguntas = validarPerguntas(p.perguntas)
@@ -534,7 +547,7 @@ function validarProjeto(obra_id: unknown, x: unknown): Omit<ProjetoCelular, 'tel
     nome: limparTexto(p.nome, 80),
     fase: p.fase as FaseProjeto,
     progresso: {
-      feitas: int(g.feitas, 40), total: int(g.total, 40), atual: limparTexto(g.atual, 80),
+      feitas: int(g.feitas, MAX_TELAS_PROJETO), total: int(g.total, MAX_TELAS_PROJETO), atual: limparTexto(g.atual, 80),
       telas: telas.map((t) => ({ nome: limparTexto((t as Record<string, unknown>)?.nome, 60), pronta: (t as Record<string, unknown>)?.pronta === true })),
     },
     nomes: nomes.map((n) => ({ nome: limparTexto((n as Record<string, unknown>)?.nome, 60), porque: limparTexto((n as Record<string, unknown>)?.porque, 140) })).filter((n) => n.nome),
@@ -575,7 +588,7 @@ function validarPerguntas(v: unknown): PerguntaCelular[] {
 
 export async function publicarProjeto(d: Deps, canal: CanalCelular | undefined, armazem: ArmazemPrototipos | undefined, a: Auth & { obra_id: unknown; projeto: unknown; documento: unknown }) {
   if (!canal) throw indisponivel()
-  const lic = await licencaDoComputador(d, a)
+  const lic = await licencaViva(d, canal, a)
   const base = validarProjeto(a.obra_id, a.projeto)
   if (!(await d.store.tentarEvento(`celular-projeto:${lic}`, 600, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
   const anterior = (await canal.projetos(lic)).find((p) => p.obra_id === base.obra_id)
@@ -590,7 +603,7 @@ export async function publicarProjeto(d: Deps, canal: CanalCelular | undefined, 
 /** Luiz, 16/12/2026: o notebook publica o protótipo da obra para o dono abrir no celular a qualquer hora (em construção ou pronta). */
 export async function publicarPrototipoDaObra(d: Deps, canal: CanalCelular | undefined, armazem: ArmazemPrototipos | undefined, a: Auth & { obra_id: unknown; nome: unknown; documento: unknown }) {
   if (!canal?.salvarPrototipo) throw indisponivel()
-  const lic = await licencaDoComputador(d, a)
+  const lic = await licencaViva(d, canal, a)
   if (typeof a.obra_id !== 'string' || !OBRA_RE.test(a.obra_id)) throw invalido()
   if (!(await d.store.tentarEvento(`celular-prototipo:${lic}`, 60, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
   const token = await guardarTelasDoProjeto(d, armazem, limparTexto(a.nome, 60) || 'Protótipo', a.documento, VALIDADE_PROTOTIPO_DA_OBRA_MS)
@@ -603,7 +616,7 @@ export async function publicarPrototipoDaObra(d: Deps, canal: CanalCelular | und
 export const PODAR_DEPOIS_MS = 30 * 60_000
 export async function podarObrasDoCelular(d: Deps, canal: CanalCelular | undefined, a: Auth & { vivas: unknown }) {
   if (!canal?.podarProjetos) throw indisponivel()
-  const lic = await licencaDoComputador(d, a)
+  const lic = await licencaViva(d, canal, a)
   const v = a.vivas
   if (!Array.isArray(v) || v.length === 0 || v.length > 300 || !v.every((x) => typeof x === 'string' && OBRA_RE.test(x))) throw invalido()
   if (!(await d.store.tentarEvento(`celular-podar:${lic}`, 120, 60 * 60_000, d.agora()))) throw new ErroRegra('muitas_solicitacoes', 'Muitas atualizações seguidas. Espere uns 10 minutos e tente de novo.', 429)
@@ -614,7 +627,7 @@ export async function podarObrasDoCelular(d: Deps, canal: CanalCelular | undefin
 /** Testar a ideia: o notebook publica o resumo dos testes de uma obra (substitui o anterior). */
 export async function publicarTeste(d: Deps, canal: CanalCelular | undefined, a: Auth & { obra_id: unknown; teste: unknown }) {
   if (!canal) throw indisponivel()
-  const lic = await licencaDoComputador(d, a)
+  const lic = await licencaViva(d, canal, a)
   if (typeof a.obra_id !== 'string' || !OBRA_RE.test(a.obra_id) || !a.teste || typeof a.teste !== 'object' || Array.isArray(a.teste)) throw invalido()
   return guardarResumoTeste(d, canal, lic, a.obra_id, a.teste, 'computador')
 }
@@ -702,7 +715,7 @@ export async function guardarNoArDaNuvem(d: Deps, canal: CanalCelular, lic: stri
 export const MAX_MOMENTO_BYTES = 30_000
 export async function publicarMomento(d: Deps, canal: CanalCelular | undefined, a: Auth & { obra_id: unknown; momento: unknown }) {
   if (!canal) throw indisponivel()
-  const lic = await licencaDoComputador(d, a)
+  const lic = await licencaViva(d, canal, a)
   if (typeof a.obra_id !== 'string' || !OBRA_RE.test(a.obra_id) || !a.momento || typeof a.momento !== 'object' || Array.isArray(a.momento)) throw invalido()
   const dados = limparJson(a.momento) as Record<string, unknown>
   if (new TextEncoder().encode(JSON.stringify(dados)).length > MAX_MOMENTO_BYTES) throw invalido('O momento da obra ficou grande demais.')
