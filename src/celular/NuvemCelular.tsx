@@ -103,10 +103,10 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = 
         return (
           <section className="cel-cartao" aria-label="Onde a obra trabalha">
             <span className="cel-rotulo">Onde a obra trabalha</span>
-            {nuvem.com === 'computador' && <span className="cel-chave__agora"><Icone nome="computador" tamanho={16} /> Agora: no computador</span>}
-            <button type="button" role="switch" aria-checked={ligadaNuvem} aria-label="Nuvem quando desligar" className="cel-chave" disabled={!acao} onClick={() => void trocar()}>
-              <span className="cel-chave__txt"><span className="cel-forte">Nuvem quando desligar</span><span className="cel-chave__sub">{ligadaNuvem ? 'Ligada. Desligou o computador, a nuvem do seu GitHub continua.' : 'Desligada. Desligou o computador, a obra espera.'}</span></span>
-              <span className={`cel-chave__trilho${ligadaNuvem ? ' cel-chave__trilho--on' : ''}`} aria-hidden="true"><i /></span>
+            {nuvem.com === 'computador' && <span className="cel-interruptor__agora"><Icone nome="computador" tamanho={16} /> Agora: no computador</span>}
+            <button type="button" role="switch" aria-checked={ligadaNuvem} aria-label="Nuvem quando desligar" className="cel-interruptor" disabled={!acao} onClick={() => void trocar()}>
+              <span className="cel-interruptor__txt"><span className="cel-forte">Nuvem quando desligar</span><span className="cel-interruptor__sub">{ligadaNuvem ? 'Ligada. Desligou o computador, a nuvem do seu GitHub continua.' : 'Desligada. Desligou o computador, a obra espera.'}</span></span>
+              <span className={`cel-interruptor__trilho${ligadaNuvem ? ' cel-interruptor__trilho--on' : ''}`} aria-hidden="true"><i /></span>
             </button>
             {ligadaNuvem && <Veloz />}
           </section>
@@ -184,16 +184,24 @@ export function CartaoNuvem({ nuvem, ligado, acao, agora = new Date(), pronta = 
 export function JeitoNaConta({ pausada, acao }: { pausada: boolean; acao: AcaoNuvem }) {
   const [p, setP] = useState(pausada)
   const [erro, setErro] = useState('')
+  const [indo, setIndo] = useState(false)
   const trocar = async () => {
-    setErro('')
-    try { await acao({ acao: 'jeito', jeito: p ? 'nuvem' : 'computador' }); setP(!p) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu agora. Tente de novo.') }
+    setErro(''); setIndo(true)
+    try { await acao({ acao: 'jeito', jeito: p ? 'nuvem' : 'computador' }); setP(!p) } catch (e) { setErro(e instanceof Error ? e.message : 'Não deu agora. Tente de novo.') } finally { setIndo(false) }
   }
   return (
     <>
-      <button type="button" className="cel-cartao cel-item" onClick={() => void trocar()}>
-        <span className="cel-bolinha"><Icone nome={p ? 'computador' : 'nuvem'} /></span>
-        <span className="cel-item__txt"><span className="cel-forte">{p ? 'Usar a nuvem também' : 'Só com o computador ligado'}</span><span className="cel-sub">{p ? 'Hoje: só com o computador ligado. Desligado, a obra espera.' : 'Hoje: computador e nuvem. Desligado, a obra segue na nuvem do seu GitHub.'}</span></span>
-      </button>
+      {/* Luiz (28/12/2026 21h00, print): "Aqui não dá para saber qual modo está." O cartão trocava de nome a cada toque, e o nome era o
+          do OUTRO modo. Agora o nome não muda, o estado está escrito e a chave é a mesma dos avisos. */}
+      <div className="cel-cartao cel-linha" style={{ flexDirection: 'row', alignItems: 'center' }} role="region" aria-label="Nuvem quando desligar">
+        <span className={`cel-bolinha${p ? ' cel-bolinha--neutra' : ''}`}><Icone nome="nuvem" /></span>
+        <span className="cel-item__txt">
+          <span className="cel-forte">Nuvem quando desligar</span>
+          <span className={`cel-estado${p ? '' : ' cel-estado--on'}`}>{p ? 'Desligada' : 'Ligada'}</span>
+          <span className="cel-sub">{p ? 'Desligou o computador, a obra espera ele ligar de novo.' : 'Desligou o computador, a obra continua na nuvem do seu GitHub.'}</span>
+        </span>
+        <button type="button" role="switch" aria-checked={!p} aria-label="Nuvem quando desligar" className={`cel-chave${p ? '' : ' cel-chave--on'}`} disabled={indo} onClick={() => void trocar()}><i /></button>
+      </div>
       {erro && <p role="alert" className="cel-sub cel-erro">{erro}</p>}
     </>
   )

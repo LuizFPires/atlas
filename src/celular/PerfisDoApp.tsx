@@ -1,5 +1,6 @@
 // Perfis no aplicativo (Luiz, 13/12/2026): escolher como entrar, trocar pelo topo e as casas do representante e do
 // administrador dentro do app (os mesmos painéis do site, com a barra de baixo e o login do próprio app).
+import { Alca } from './Alca'
 import { useState } from 'react'
 import { Icone, type NomeIcone } from '../ui/Icone'
 import { NOME_PERFIL, type IdPerfil } from './perfis'
@@ -53,7 +54,7 @@ export function FolhaPerfis({ perfis, atual, consulta, onEscolher, onFechar, onS
     <div className="cel-folha pf-folha" role="dialog" aria-label="Entrar como">
       <div className="cel-folha__fundo" onClick={onFechar} />
       <div className="cel-folha__in cel-folha__in--curta">
-        <span className="cel-folha__alca" />
+        <Alca onFechar={onFechar} />
         <div className="cel-folha__topo"><span className="cel-forte">Entrar como</span><button type="button" className="cel-voltar" aria-label="Fechar" onClick={onFechar}>✕</button></div>
         <div className="pf-lista">{perfis.map((p) => <BotaoPerfil key={p} p={p} consulta={consulta} ativo={p === atual} onClick={() => onEscolher(p)} />)}</div>
         <button type="button" className="pf-sair" onClick={onSair}>Sair deste celular</button>

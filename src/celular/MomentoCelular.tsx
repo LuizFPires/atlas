@@ -78,7 +78,7 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false, se
         {podeTentar && principal !== 'tentar' && <button type="button" className="cel-link cel-link--centro" disabled={indo} onClick={tentar}>ou tentar de novo</button>}
         {temClaude && principal !== 'claude' && <button type="button" className="cel-link cel-link--centro" onClick={() => setAjuda(true)}>Não entendeu? Fale com o Claude</button>}
       </div>
-      {m.acoes.includes('planos') && <a className="cel-botao cel-botao--sec" href="https://claude.ai/upgrade" target="_blank" rel="noopener noreferrer">Ver os planos do Claude ↗</a>}
+      {m.acoes.includes('planos') && <a className="cel-botao cel-botao--sec" href="https://claude.ai/upgrade" target="_blank" rel="noopener noreferrer">Ver os planos do Claude ↗︎</a>}
       {m.acoes.includes('ok') && m.acoes.includes('teste') && <span className="cel-sub cel-momento__nota">A versão de teste roda só dentro do notebook. Se preferir, siga e confira depois: dá para pedir mudança quando quiser.</span>}
       {enviado && <p role="status" className="cel-sub cel-momento__nota">{enviado}</p>}
       {erro && <p role="alert" className="cel-sub cel-erro cel-momento__nota">{erro}</p>}
@@ -128,7 +128,7 @@ export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFot
             <div key={i} className={`cel-folha__msg${t.de === 'cliente' ? ' cel-folha__msg--eu' : ''}`}>
               {t.texto}
               {t.passos && <ol>{t.passos.map((p) => <li key={p}>{p}</li>)}</ol>}
-              {t.pagina && <a href={t.pagina} target="_blank" rel="noopener noreferrer">Abrir a página certa ↗</a>}
+              {t.pagina && <a href={t.pagina} target="_blank" rel="noopener noreferrer">Abrir a página certa ↗︎</a>}
               {t.corrigir && i === m.ajuda.length - 1 && <button type="button" className="cel-botao cel-folha__corrige" disabled={pensando} onClick={() => void corrigir()}>Pode corrigir</button>}
               {/* Luiz (09/12/2026, 19h10): pedido novo é proposta; "Pode corrigir" autorizava mexer sem ver. */}
               {t.propor && i === m.ajuda.length - 1 && <button type="button" className="cel-botao cel-folha__corrige" disabled={pensando} onClick={() => void corrigir('propor')}>Ver a proposta</button>}

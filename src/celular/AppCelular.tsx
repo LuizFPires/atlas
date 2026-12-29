@@ -176,8 +176,8 @@ function CartaoAvisos({ api }: { api: ApiCelular }) {
     finally { setMudando(false) }
   }
   const textos: Record<Exclude<SituacaoAvisos, 'sem-suporte'>, string> = {
-    'pode-ligar': desligou ? 'Avisos desligados neste celular. Ligue de novo quando quiser.' : 'Ligue para receber um aviso quando a cota do Claude voltar, quando a obra parar ou quando ficar pronta.',
-    ligado: 'Avisos ligados neste celular. O Atlas avisa quando a cota voltar, quando a obra parar ou ficar pronta.',
+    'pode-ligar': desligou ? 'Ligue de novo quando quiser.' : 'Ligue para receber um aviso quando a cota do Claude voltar, quando a obra parar ou quando ficar pronta.',
+    ligado: 'O Atlas avisa quando a cota voltar, quando a obra parar ou ficar pronta.',
     bloqueado: 'Os avisos estão bloqueados neste celular. Libere nas configurações do navegador para o Atlas poder avisar.',
     'iphone-tela-inicio': 'No iPhone, os avisos só chegam com o Atlas na Tela de Início: no Safari, toque em Compartilhar e em "Adicionar à Tela de Início".',
   }
@@ -187,6 +187,7 @@ function CartaoAvisos({ api }: { api: ApiCelular }) {
       <span className={`cel-bolinha ${sit === 'ligado' ? '' : 'cel-bolinha--aviso'}`}><Icone nome="sino" /></span>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
         <span className="cel-forte">Avisos da obra</span>
+        {temChave && <span className={`cel-estado${sit === 'ligado' ? ' cel-estado--on' : ''}`}>{sit === 'ligado' ? 'Ligados' : 'Desligados'}</span>}
         <span className="cel-sub">{textos[sit as Exclude<SituacaoAvisos, 'sem-suporte'>]}</span>
         {erro && <span className="cel-sub" role="alert">{erro}</span>}
       </span>
@@ -240,7 +241,7 @@ function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra
     <main className="cel">
       <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span>{perfilTopo}</header>
       <div className="cel-corpo">
-        <div><span className="cel-rotulo">{nome ? `Olá, ${nome}` : 'Olá'}</span><h1 className="cel-titulo">Minhas obras</h1></div>
+        <div><span className="cel-rotulo">{nome && nome !== 'Convidado' ? `Olá, ${nome}` : 'Olá'}</span><h1 className="cel-titulo">Minhas obras</h1></div>
         <button type="button" className="cel-cartao cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={onNotebook}>
           <span className={`cel-bolinha ${c && !c.ligado ? 'cel-bolinha--aviso' : ''}`}><Icone nome="computador" /></span>
           <span style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: 1 }}>

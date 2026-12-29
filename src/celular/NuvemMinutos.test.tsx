@@ -70,6 +70,13 @@ test('tela 6: voltando para o computador, com o que a nuvem gastou', () => {
 test('Conta: o jeito de trabalhar troca direto (computador desligado também)', async () => {
   const acoes: Array<Record<string, unknown>> = []
   render(<JeitoNaConta pausada={false} acao={async (a) => { acoes.push(a) }} />)
-  await userEvent.click(screen.getByRole('button', { name: /Só com o computador ligado/ }))
+  // Luiz (28/12/2026 21h00): "Aqui não dá para saber qual modo está." O nome não muda; o estado está escrito.
+  const cartao = screen.getByRole('region', { name: 'Nuvem quando desligar' })
+  expect(cartao).toHaveTextContent(/Ligada/)
+  const chave = screen.getByRole('switch', { name: 'Nuvem quando desligar' })
+  expect(chave).toBeChecked()
+  await userEvent.click(chave)
   expect(acoes).toEqual([{ acao: 'jeito', jeito: 'computador' }])
+  expect(chave).not.toBeChecked()
+  expect(cartao).toHaveTextContent(/Desligada.*a obra espera/)
 })

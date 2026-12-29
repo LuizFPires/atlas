@@ -177,7 +177,7 @@ export function PlanoCelular({ ponte, onVoltar, abrirPagamento, intervalo = 4000
           </div>
           {lista.length > 1 && lista.map((x, i) => <span key={x.id} className="cel-sub">Computador {i + 1} · ligado em {dia(x.ativado_em)}</span>)}
         </div>
-        <div className="cel-pl-linha" style={{ justifyContent: 'space-between' }}><span className="cel-rotulo">Pagamentos</span><span className="cel-sub" style={{ fontSize: 12 }}>a próxima e os últimos 6</span></div>
+        <div className="cel-pl-linha" style={{ justifyContent: 'space-between' }}><span className="cel-rotulo">Pagamentos</span>{(recentes.length > 0 || !!c.licenca.proxima_cobranca_em) && <span className="cel-sub" style={{ fontSize: 12 }}>a próxima e os últimos 6</span>}</div>
         <ul className="cel-cartao cel-pl-pagamentos" aria-label="Pagamentos">
           {c.licenca.proxima_cobranca_em && !c.licenca.mensalidade_encerra_em && (
             <li><span className="cel-pl-data">{dia(c.licenca.proxima_cobranca_em)}</span><span className="cel-pl-desc">{p ? NOME(p.pendente?.plano ?? p.plano) : 'Mensalidade'}</span><span className="cel-pl-valor">{dinheiro(p?.pendente ? (p.pendente.ciclo === 'anual' ? valorAnual(p.pendente.plano) : MENSAL[p.pendente.plano]) : p?.valor ?? c.licenca.mensalidade_valor)}</span><span className="cel-et cel-et--proxima">Próxima</span></li>
@@ -185,7 +185,7 @@ export function PlanoCelular({ ponte, onVoltar, abrirPagamento, intervalo = 4000
           {recentes.map((x, i) => (
             <li key={i}><span className="cel-pl-data">{dia(x.data) || '—'}</span><span className="cel-pl-desc">{x.descricao}</span><span className="cel-pl-valor">{dinheiro(x.valor)}</span><span className={`cel-et ${ETIQUETA[x.status][1]}`}>{ETIQUETA[x.status][0]}</span></li>
           ))}
-          {recentes.length === 0 && !c.licenca.proxima_cobranca_em && <li className="cel-sub">Ainda não há pagamentos por aqui.</li>}
+          {recentes.length === 0 && !c.licenca.proxima_cobranca_em && <li className="cel-sub cel-pl-vazio">Ainda não há pagamentos por aqui.</li>}
         </ul>
         {erro && <p className="cel-sub" role="alert">{erro}</p>}
         <div className="cel-pl-linha" style={{ justifyContent: 'space-between', marginTop: 'auto' }}>
