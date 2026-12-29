@@ -834,13 +834,14 @@ function avisoDoPedido(p: PedidoResumo | null, obra: ObraStatus | null): { texto
   return { texto: pausa ? 'Pedido de pausa enviado. O notebook para em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).' : 'Pedido enviado. O notebook continua a obra em até 1 minuto (ele precisa estar ligado e com o Atlas aberto).', erro: false }
 }
 
-/** Luiz, 11/12/2026: o topo da obra não diz "Construindo agora" com o notebook desligado; diz desde quando. */
+/** Luiz, 11/12/2026: o topo da obra não diz "Construindo agora" com o notebook desligado; diz desde quando.
+ *  Luiz, 29/12/2026: "Sem sinal", e não "desligado": o celular só sabe que o notebook parou de responder (pode ser a internet dele). */
 function notebookDesligado(vistoEm: string | null) {
   const d = vistoEm ? new Date(vistoEm) : null
-  if (!d || Number.isNaN(d.getTime())) return 'Notebook desligado'
+  if (!d || Number.isNaN(d.getTime())) return 'Sem sinal do notebook'
   const hoje = new Date().toDateString() === d.toDateString()
   const h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }).replace(':', 'h')
-  return hoje ? `Notebook desligado desde ${h}` : `Notebook desligado desde ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`
+  return hoje ? `Sem sinal do notebook desde ${h}` : `Sem sinal do notebook desde ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`
 }
 
 function ObraTela({ atualizando = false, abasLembradas, atividade = null, vistoEm = null, falhaPublicar = '', esperando = [], obra, projeto, pedido, onVoltar, onPausar, onContinuar, teste, onTestar, momento, ligado = true, pedir, notebook, abrirDesenho, mandarFoto, subirArquivo, nuvem, acaoNuvem, onVerPrototipo }: { /** O Atlas do notebook está se atualizando agora. */ atualizando?: boolean; /** A aba de cada obra, lembrada enquanto o app está aberto. */ abasLembradas?: Map<string, AbaObra>; onVerPrototipo?: () => void; atividade?: AtividadeObra | null; vistoEm?: string | null; falhaPublicar?: string; esperando?: PedidoResumo[]; nuvem?: LugarDaObra | null; acaoNuvem?: AcaoNuvem; abrirDesenho?: () => Promise<string>; mandarFoto?: (f: File) => Promise<string>; subirArquivo?: (c: { k: string; iv: string; c: string }) => Promise<string>; obra: ObraStatus | null; projeto: Projeto | null; pedido: PedidoResumo | null; onVoltar: () => void; onPausar: () => Promise<void>; onContinuar: () => Promise<void>; teste?: ResumoTesteCelular | null; onTestar?: () => void; momento?: MomentoCelular | null; ligado?: boolean; pedir?: (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>; notebook?: NotebookCelular | null }) {

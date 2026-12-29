@@ -1771,12 +1771,13 @@ test('obra aberta: avisa que está olhando e mostra as últimas ações ao vivo,
   await waitFor(() => expect(api.assistindo).toContain('o1'))
 })
 
-test('notebook desligado: o topo da obra não diz "Construindo agora", diz desde quando está desligado', async () => {
+test('notebook desligado: o topo da obra não diz "Construindo agora", diz desde quando está sem sinal', async () => {
   const api = criarApiCelularFixture({ ligado: false })
   render(<AppCelular api={api} intervalo={20} />)
   await userEvent.click(await screen.findByRole('button', { name: /Agenda da Barbearia/ }))
   expect(screen.queryByText('Construindo agora no notebook')).toBeNull()
-  expect(screen.getByText(/^Notebook desligado/)).toBeInTheDocument()
+  // Luiz, 29/12/2026: o celular só sabe que o sinal parou; dizer "desligado" com o notebook ligado confunde.
+  expect(screen.getByText(/^Sem sinal do notebook/)).toBeInTheDocument()
 })
 
 // Luiz, 11/12/2026 20h24: quem já usa a nuvem libera o colocar no ar também pelo celular, com um toque.

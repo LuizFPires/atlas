@@ -14,3 +14,11 @@ test('a janela principal nasce escondida e aparece maximizada', () => {
   assert.match(criacao, /show:\s*false/)
   assert.match(criacao, /once\('ready-to-show',[^\n]*maximize\(\)[^\n]*show\(\)/)
 })
+
+// Luiz, 29/12/2026 08h11: com o Atlas atrás de outra janela, o navegador de dentro dele segurava os relógios (de 20 s para 1 min ou
+// mais) e o celular dizia "Notebook desligado" com o notebook ligado e construindo.
+test('os relógios do Atlas não ficam lentos com a janela escondida', () => {
+  const antes = main.slice(0, main.indexOf('app.whenReady'))
+  for (const chave of ['disable-background-timer-throttling', 'disable-renderer-backgrounding'])
+    assert.ok(antes.includes(`appendSwitch('${chave}')`), chave)
+})

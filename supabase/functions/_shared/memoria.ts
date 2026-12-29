@@ -4,7 +4,7 @@ import type { CanalNuvem, ObraNuvem } from './nuvem.ts'
 import type { CanalVez, Vez } from './vez.ts'
 import type { AssinaturaPush, CanalPush } from './push.ts'
 import { dominioRegistravel, LIMIARES_AUDITORIA, PROVEDORES_COMUNS, protegeProvedor } from './auditoria.ts'
-import type { AtividadeCelular, CanalCelular, Pedido, MomentoCelular, ProjetoCelular, Referencia, TesteCelular } from './celular.ts'
+import { type AtividadeCelular, type CanalCelular, CONTATO_MS, type Pedido, type MomentoCelular, type ProjetoCelular, type Referencia, type TesteCelular } from './celular.ts'
 import type { AtividadeRep, ContatoRep, ConversaMarcada, TravaRep, NegocioRep, Representante, AppProntoDaLicenca, Ativacao, BarradaTeste, EventoRadar, SessaoRadar, CondicaoLicenca, ConfigDegustacao, Cliente, Codigo, ContaGateway, Entrega, Licenca, LiberacaoAtomica, Link, NovaCompra, Ocorrencia, OcorrenciaAdmin, Pagamento, SessaoCheckout, Personalizacao, StatusObraLinha, StatusPagamento, Store, Troca, TrocaAtomica, EventoPolitica, SituacaoPolitica, TravaObra, SaudeObra, ConsumoObra, ConviteTeste, Testador, TrocaPlanoPendente } from './tipos.ts'
 
 export class StoreMemoria implements Store {
@@ -628,6 +628,7 @@ export function criarCanalCelularMemoria() {
   const canal: CanalCelular & { pedidos: Pedido[]; referencias: Map<string, Referencia> } = {
     pedidos, referencias,
     async sinal(l, agora, ocupado) { sinais.set(l, { visto_em: agora, ocupado }) },
+    async contato(l, agora) { const v = sinais.get(l); if (v && agora.getTime() - v.visto_em.getTime() > CONTATO_MS) sinais.set(l, { ...v, visto_em: agora }) },
     async ultimoSinal(l) { const s = sinais.get(l); return s ? copia(s) : null },
     async criarPedido(p) { pedidos.push(copia(p)) },
     async contarAbertos(l) { return pedidos.filter((p) => p.licenca_id === l && (p.estado === 'pendente' || p.estado === 'entregue')).length },
