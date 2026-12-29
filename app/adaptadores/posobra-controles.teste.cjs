@@ -308,3 +308,29 @@ test('registro de pausa velho: a branch já foi juntada ou apagada: não volta p
     assert.equal(r.ok, true); assert.equal(branch(cwd), 'main'); assert.ok(!fs.existsSync(arq))
   }
 })
+
+// Luiz (29/12/2026 09h15, print, FIO): "mudou a ordem?". O pedido pronto e já juntado aparecia como "1ª da fila", atrás do que
+// começou depois dele, e só dava para publicar quando o outro terminasse (umas 2 horas).
+const tudoFeito = (cwd, n) => {
+  const plan = planDe(cwd); const b = blocoDoMilestone(plan, n)
+  fs.writeFileSync(path.join(cwd, 'PLAN.md'), plan.slice(0, b.inicio) + b.texto.replace(/- \[ \]/g, '- [x]') + plan.slice(b.fim))
+}
+test('pedido terminado com a obra já no seguinte: fica pronto para publicar na hora, não volta para a fila', async () => {
+  const { p, cwd } = montar()
+  tudoFeito(cwd, 2)
+  fs.writeFileSync(path.join(cwd, 'roteiro.json'), JSON.stringify({ milestone: 'M3' }))
+  const h = await p.historico('obra')
+  const um = h.find((x) => x.id === 'p001')
+  assert.deepEqual([um.status, um.fila], ['para-conferir', null])
+  assert.equal(h.find((x) => x.id === 'p002').fila, 'agora')
+  assert.deepEqual([h.find((x) => x.id === 'p003').fila, h.find((x) => x.id === 'p003').posicao], ['fila', 1])
+  assert.equal(histDe(cwd).find((x) => x.id === 'p001').status, 'para-conferir')
+})
+test('pedido com tudo marcado mas a obra ainda nele (falta juntar): não fica pronto antes da hora', async () => {
+  const { p, cwd } = montar()
+  tudoFeito(cwd, 2)
+  fs.writeFileSync(path.join(cwd, 'roteiro.json'), JSON.stringify({ milestone: 'M2' }))
+  const um = (await p.historico('obra')).find((x) => x.id === 'p001')
+  assert.equal(um.status, 'em-andamento')
+  assert.notEqual(um.fila, 'fila', 'nunca aparece esperando a vez: já foi feito')
+})

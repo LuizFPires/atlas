@@ -436,21 +436,27 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
   /** Ainda há o que construir neste pedido? O fim de um turno do Claude não é o fim da mudança: em 28/12/2026 (FIO, p032) o turno acabou
    *  depois de só planejar, e a mudança apareceu em "Publicar" com nada feito. Quem diz que ficou pronta são as tarefas do PLAN. */
   const porConstruir = (pasta, plan, h) => !h.revisao && Number.isInteger(h.milestone) && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone) && !esperaPublicar(pasta, plan, h.milestone)
+  /** O número da etapa que a construção anotou como a dela (roteiro.json), ou null. O FIO guarda o arquivo na raiz da obra. */
+  const etapaAnotada = (pasta) => {
+    for (const r of [['.atlas'], ['.codex'], ['.claude'], []]) {
+      let j = null
+      try { j = lerJson(caminhoSeguro(raiz, pasta, ...r, 'roteiro.json')) } catch { j = null }
+      if (!j || typeof j !== 'object') continue
+      return Number((/^M?(\d+)$/i.exec(String(j.milestone ?? '').trim()) || [])[1]) || null
+    }
+    return null
+  }
   /** O pedido em que a linha está (o primeiro, pela ordem dos milestones, com tarefa por fazer). */
   const idAtual = (pasta, lista, plan) => {
-    const vivos = lista.filter((h) => h.status === 'em-andamento' && (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone) && !esperaPublicar(pasta, plan, h.milestone))
+    const andando = lista.filter((h) => h.status === 'em-andamento')
+    const vivos = andando.filter((h) => (blocoDoMilestone(plan, h.milestone) || {}).faltam > 0 && !soFaltaTestar(plan, h.milestone) && !esperaPublicar(pasta, plan, h.milestone))
     vivos.sort((a, b) => Number(a.milestone) - Number(b.milestone))
     // Luiz (26/12/2026 20h20, FIO): com a construção rodando, quem manda é a etapa que ela anotou (ela pula a que espera o dono).
     if (construcao.linha.rodando(pasta)) {
-      for (const r of [['.atlas'], ['.codex'], ['.claude']]) {
-        let j = null
-        try { j = lerJson(caminhoSeguro(raiz, pasta, ...r, 'roteiro.json')) } catch { j = null }
-        if (!j || typeof j !== 'object') continue
-        const n = Number((/^M?(\d+)$/i.exec(String(j.milestone ?? '').trim()) || [])[1])
-        const h = vivos.find((x) => Number(x.milestone) === n)
-        if (h) return h.id
-        break
-      }
+      const n = etapaAnotada(pasta)
+      // Tudo marcado e ela ainda nele: está conferindo e juntando (29/12/2026). Continua sendo o da vez.
+      const h = vivos.find((x) => Number(x.milestone) === n) || andando.find((x) => Number(x.milestone) === n && (blocoDoMilestone(plan, n) || {}).faltam === 0 && !esperaPublicar(pasta, plan, n))
+      if (h) return h.id
     }
     return vivos.length ? vivos[0].id : null
   }
@@ -615,6 +621,14 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
     const falta = (h) => porConstruir(pasta, plan ?? (plan = lerPlan(pasta) || ''), h)
     // Pausada para publicar, a pasta está na versão base e o PLAN dela pode ser o de antes: aí ninguém muda de lugar.
     const planVale = !lerJson(arquivoPausa(pasta))
+    // Luiz (29/12/2026 09h15, FIO): o pedido pronto e juntado virava "1ª da fila" atrás do seguinte, e só dava para publicar quando a
+    // construção parasse. A obra já está numa etapa mais à frente e nele não falta nada: está pronto agora.
+    const naEtapa = planVale && construcao.linha.rodando(pasta) ? etapaAnotada(pasta) : null
+    if (naEtapa) for (const h of lista) {
+      if (h.status !== 'em-andamento' || h.revisao || !Number.isInteger(h.milestone) || h.milestone >= naEtapa) continue
+      plan = plan ?? (lerPlan(pasta) || '')
+      if ((blocoDoMilestone(plan, h.milestone) || {}).faltam === 0 && !esperaPublicar(pasta, plan, h.milestone)) { h.status = 'para-conferir'; h.prontoEm = agora().toISOString(); mudou = true }
+    }
     for (const h of lista) {
       // Dada como pronta por engano (Atlas de antes): volta para a obra, sozinha.
       if (planVale && h.status === 'para-conferir' && /^- \[ \] Construir/im.test((blocoDoMilestone(plan ?? (plan = lerPlan(pasta) || ''), h.milestone) || {}).texto || '') && falta(h)) { h.status = 'em-andamento'; delete h.prontoEm; delete h.conferencia; delete h.testar; delete h.testarEm; mudou = true }
@@ -761,7 +775,7 @@ function criarPosObra({ raiz, disparo, construcao, licenca, autor = () => requir
       const v0 = validarPlanObra(planAntes)
       const numeros = [...planAntes.matchAll(/^##\s+(?:Milestone\s+|M)(\d+)\s*[—–:-]/gim)].map((x) => Number(x[1]))
       if (v0.milestones === 0 || numeros.length === 0) throw new Error('plan-invalido')
-      const hist = lerHistorico(pasta)
+      const hist = atualizar(pasta) // o que acabou de ficar pronto sai de "em andamento" antes de o seguinte começar (29/12/2026)
       const proximo = Math.max(0, ...hist.map((h) => Number(h.id.slice(1)))) + 1
       let numPedido = proximo
       // 3) Arquivo do pedido (wx; id livre) — o texto do cliente mora aqui, como dado.
