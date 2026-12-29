@@ -48,6 +48,16 @@ describe('celular → o computador está ligado?', () => {
     expect((await pc('/celular/momento', recados[0][1], { 'X-Atlas-Dispositivo': 'outro' })).status).toBeGreaterThanOrEqual(400)
     expect((await (await cel('/portal/celular')).json()).computador.ligado).toBe(false)
   })
+  // 29/12/2026 11h45: a janela do Atlas ficou muda e o motor avisa por ela. Ele não executa pedidos, então não pode levá-los.
+  it('sinal só de vida (do motor): acende, conta os pedidos que esperam e não leva nenhum', async () => {
+    const { m, pc, cel, obraNova } = await preparar()
+    await pc('/celular/sinal', { ocupado: 'Desenhando as telas' })
+    await cel('/portal/celular/pedido', obraNova())
+    m.avancar(3 * 60_000)
+    expect(await (await pc('/celular/sinal', { ocupado: null, vida: true })).json()).toEqual({ pedidos: [], esperando: 1 })
+    expect((await (await cel('/portal/celular')).json()).computador).toMatchObject({ ligado: true, ocupado: 'Desenhando as telas' })
+    expect((await (await pc('/celular/sinal', { ocupado: null })).json()).pedidos).toHaveLength(1)
+  })
   // A mesma manhã: uma obra com 43 telas era recusada (o limite era 40) e o computador repetia o envio a cada volta, para sempre.
   it('obra com mais de 40 telas chega ao celular', async () => {
     const { pc, cel } = await preparar()

@@ -22,3 +22,11 @@ test('os relógios do Atlas não ficam lentos com a janela escondida', () => {
   for (const chave of ['disable-background-timer-throttling', 'disable-renderer-backgrounding'])
     assert.ok(antes.includes(`appendSwitch('${chave}')`), chave)
 })
+
+// Luiz, 29/12/2026 11h45: com a janela congelada, quem avisa o celular é o motor.
+test('o que a janela manda ao servidor passa pelo motor, que acorda a janela e devolve o normal quando ela volta à frente', () => {
+  assert.match(main, /handle\('atlas:servidor:postar',[^\n]*motorCelular\.daJanela\(rota, corpo\)[^\n]*servidor\.postar/)
+  assert.match(main, /setInterval\([^\n]*motorCelular\.rodada\(\)/)
+  assert.match(main, /setBackgroundThrottling\(false\)[^\n]*send\('atlas:celular:acorda'\)/)
+  assert.match(criacao, /on\('focus',[^\n]*setBackgroundThrottling\(true\)/)
+})

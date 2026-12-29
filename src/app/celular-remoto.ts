@@ -43,7 +43,7 @@ import type { PonteTravas } from './ponte-travas'
 import type { TravaObra } from './travas'
 import { type EstadoPassoNoAr, type FaseNoAr, type PonteNoAr } from './ponte-no-ar'
 import { textoDaChave } from './servico-textos'
-import { SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PonteLicenca, type PontePosObra, type ServicoFora, type DecisaoTela, type PreviaPosObra, type StatusPedido, type EstadoItemLista } from './ponte-posobra'
+import { type PedidoAnterior, SemLicencaError, corrigirNaObra, executarComLicenca, recadoLicenca, type PedidoPosObra, type PedidoGuardado, type PlanoPosObra, type PonteLicenca, type PontePosObra, type ServicoFora, type DecisaoTela, type PreviaPosObra, type StatusPedido, type EstadoItemLista } from './ponte-posobra'
 import { quandoTirada, telasParaVer } from './telas-para-ver'
 import { religarLinha } from './ponte-retomar'
 import type { PonteCota } from './ponte-cota'
@@ -114,6 +114,16 @@ export const MAX_MOMENTO_BYTES = 28_000
  * sem o motivo e sem as opções). O que encolhe é a conversa da Ajuda: sai a mais antiga primeiro; se ainda não couber, os textos
  * da conversa encurtam. Opções, fala, ações e o resto nunca saem.
  */
+/** O pedido como o celular recebe. O motor (app/adaptadores/motor-celular.cjs) manda igual quando a janela fica muda. */
+export const pedidoParaCelular = (q: PedidoAnterior) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.tentouTestar ? { tentouTestar: true } : {}), ...(q.motivoTeste ? { motivoTeste: q.motivoTeste } : {}), ...(q.respostaTeste ? { respostaTeste: q.respostaTeste.slice(0, 700) } : {}), ...(q.etapa ? { etapa: q.etapa } : {}), ...(q.desenhou ? { desenhou: true } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })
+/** A obra andando no celular. Curto para caber no momento (o servidor recusa momento grande). Igual no motor. */
+export const vivaParaCelular = (e: Pick<EstadoObra, 'agora' | 'sinal' | 'etapas' | 'restante'>): VivaObra => ({
+    equipe: e.agora.slice(0, 4).map((q) => ({ sigla: q.sigla.slice(0, 3), quem: q.quem.slice(0, 40), oque: q.oque.slice(0, 90), tom: q.tom })),
+    sinal: e.agora.length && e.sinal ? e.sinal : null,
+    etapas: e.etapas.slice(0, 40).map((q) => ({ n: q.n, nome: q.nome.slice(0, 60), feitas: q.feitas, total: q.total })),
+    restante: e.restante ? e.restante.slice(0, 30) : null,
+  })
+
 export function momentoQueCabe<T extends { ajuda?: Array<{ texto: string; passos?: string[] }> }>(m: T): T {
   const tam = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length
   if (tam(m) <= MAX_MOMENTO_BYTES || !Array.isArray(m.ajuda)) return m
@@ -245,6 +255,8 @@ export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   sucesso?: SucessoCelular | null
   /** Luiz, 11/12/2026: a obra andando no celular (equipe agora, último sinal, andares com as tarefas, quanto falta). */
   viva?: VivaObra | null
+  /** A pasta da obra neste computador: o motor usa para mandar o andamento se a janela ficar muda (29/12/2026). */
+  pasta?: string
 }
 
 
@@ -1090,12 +1102,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     const pronta = m.nivel === 'pronta' || e.pct >= 100
     // Luiz, 11/12/2026: a obra andando no celular. Curto para caber no momento (o servidor recusa momento grande).
     if (!pronta) {
-      x.viva = {
-        equipe: e.agora.slice(0, 4).map((q) => ({ sigla: q.sigla.slice(0, 3), quem: q.quem.slice(0, 40), oque: q.oque.slice(0, 90), tom: q.tom })),
-        sinal: e.agora.length && e.sinal ? e.sinal : null,
-        etapas: e.etapas.slice(0, 40).map((q) => ({ n: q.n, nome: q.nome.slice(0, 60), feitas: q.feitas, total: q.total })),
-        restante: e.restante ? e.restante.slice(0, 30) : null,
-      }
+      x.viva = vivaParaCelular(e)
     }
     const noar = await noArDaObra(pasta, nome, pronta).catch(() => null)
     if (noar) x.noar = noar
@@ -1196,7 +1203,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
     return {
       plano: pl ? { entendi: pl.plano.entendi.slice(0, 600), passos: pl.plano.passos.slice(0, 6).map((q) => q.slice(0, 200)), minutos: pl.plano.minutos, bloqueado: pl.plano.politica?.bloqueia ? 'O Atlas não faz esse tipo de pedido: ele não constrói sistemas que constroem outros sistemas.' : null } : null,
       previa: pl?.previa ? { desenho: pl.desenho ?? 1, telas: telasParaVer(pl.previa).map((t) => t.nome.slice(0, 60)).slice(0, 8), visor: visorTelas(pl.previa), ...(pl.previa.real ? { real: true, resumo: pl.previa.real.resumo.slice(0, 300) } : {}) } : null,
-      pedidos: [...h.filter((q) => q.status === 'em-andamento' || q.status === 'para-conferir').slice(0, 30), ...h.filter((q) => q.status === 'no-ar').slice(0, 8)].map((q) => ({ id: q.id, nome: q.nome.slice(0, 120), status: q.status, fila: q.fila ?? null, podeCancelar: !!q.podeCancelar, podeDescartar: !!q.podeDescartar, ...(q.texto ? { texto: q.texto.slice(0, 600) } : {}), ...(q.titulo ? { titulo: q.titulo.slice(0, 80) } : {}), ...(q.origem ? { origem: q.origem } : {}), ...(typeof q.pct === 'number' ? { pct: q.pct } : {}), ...(q.prontoEm ? { prontoEm: q.prontoEm } : {}), ...(q.combinado?.length ? { combinado: q.combinado.slice(0, 5).map((c) => c.slice(0, 200)) } : {}), ...(q.terminaEm ? { terminaEm: q.terminaEm } : {}), ...(q.temPrint ? { temPrint: true } : {}), ...(q.prova ? { prova: q.prova } : {}), ...(q.tentouTestar ? { tentouTestar: true } : {}), ...(q.motivoTeste ? { motivoTeste: q.motivoTeste } : {}), ...(q.respostaTeste ? { respostaTeste: q.respostaTeste.slice(0, 700) } : {}), ...(q.etapa ? { etapa: q.etapa } : {}), ...(q.desenhou ? { desenhou: true } : {}), ...(q.andamento ? { andamento: q.andamento } : {}), ...(q.posicao ? { posicao: q.posicao } : {}), ...(q.comecaEm ? { comecaEm: q.comecaEm } : {}) })),
+      pedidos: [...h.filter((q) => q.status === 'em-andamento' || q.status === 'para-conferir').slice(0, 30), ...h.filter((q) => q.status === 'no-ar').slice(0, 8)].map(pedidoParaCelular),
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
       ...(guardado ? { guardado: { texto: guardado.pedido.texto.slice(0, 600), criadoEm: guardado.criadoEm } } : {}),
       ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.semTela ? { semTela: true } : {}), ...(x.servicos?.length ? { servicos: x.servicos.slice(0, 6) } : {}), ...(x.lembrete ? { lembrete: true } : {}), ...(x.andamento ? { andamento: x.andamento } : {}), ...(x.versaoNovaDe ? { versaoNovaDe: { id: x.versaoNovaDe.id, titulo: x.versaoNovaDe.titulo.slice(0, 80) } } : {}) })) } : {}),
@@ -1496,7 +1503,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
         } catch { /* tenta de novo na próxima batida */ }
       }
       await enviarConsumo(id, (lig?.nome ?? pasta.replace(/-/g, ' ')), pasta)
-      await publicarMomento(id, m, forcar, { modo: modo === 'passo-a-passo' ? 'passo' : 'auto', ...(await extrasDaObra(id, pasta, (lig?.nome ?? pasta.replace(/-/g, ' ')), e, m).catch(() => ({}))) })
+      await publicarMomento(id, m, forcar, { pasta, modo: modo === 'passo-a-passo' ? 'passo' : 'auto', ...(await extrasDaObra(id, pasta, (lig?.nome ?? pasta.replace(/-/g, ' ')), e, m).catch(() => ({}))) })
     }
     await publicarNotebook(forcar).catch(() => {})
     await publicarSaude().catch(() => {})
@@ -1574,7 +1581,8 @@ export const PROTOTIPOS_MS = 60_000
 export const RENOVAR_PROTOTIPO_MS = 7 * 24 * 60 * 60_000
 export const ATIVIDADE_MS = 3_000
 export const ATIVIDADE_SEM_OLHAR_MS = 10_000
-export function ligarCelularRemoto(ex: ReturnType<typeof criarExecutorRemoto>): () => void {
+/** `aoAcordar`: o motor percebeu a janela muda e pede uma batida agora (29/12/2026). */
+export function ligarCelularRemoto(ex: ReturnType<typeof criarExecutorRemoto>, aoAcordar?: (f: () => void) => () => void): () => void {
   let ultima = 0
   void ex.religarDepoisDeAtualizar().catch(() => {})
   const bater = () => { ultima = Date.now(); void ex.batida().catch(() => {}) }
@@ -1589,5 +1597,6 @@ export function ligarCelularRemoto(ex: ReturnType<typeof criarExecutorRemoto>): 
   const q = setInterval(testes, TESTES_MS)
   const a = setInterval(atividade, ATIVIDADE_MS)
   const pr = setInterval(prototipos, PROTOTIPOS_MS)
-  return () => { clearInterval(t); clearInterval(s); clearInterval(q); clearInterval(a); clearInterval(pr) }
+  const soltar = aoAcordar?.(() => { bater(); status() })
+  return () => { soltar?.(); clearInterval(t); clearInterval(s); clearInterval(q); clearInterval(a); clearInterval(pr) }
 }
