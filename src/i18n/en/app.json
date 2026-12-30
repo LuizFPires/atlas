@@ -1,4 +1,10 @@
 {
+"Recebido. Começando a construir…": "Received. Starting to build…",
+"Recebido. Começa quando o notebook ligar.": "Received. It starts when the notebook is on.",
+"O Atlas está lendo o pedido. Leva até 1 minuto.": "Atlas is reading the request. It takes up to 1 minute.",
+"Recebido, começando": "Received, starting",
+"O Atlas está lendo o pedido e já começa a construir. Leva até 1 minuto.": "Atlas is reading the request and is about to start building. It takes up to 1 minute.",
+"Recebido: {0}": "Received: {0}",
 "A obra ainda espera a sua escolha. Feche a Ajuda, abra a obra e toque no aviso, embaixo à esquerda.": "The project is still waiting for your choice. Close Help, open the project and tap the alert at the bottom left.",
 "A obra espera a sua escolha": "The project is waiting for your choice",
 "A obra espera o seu OK": "The project is waiting for your OK",

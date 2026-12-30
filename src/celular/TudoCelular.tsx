@@ -646,14 +646,17 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
   const marcadas = grupos.filter(marcada)
   const publicarPrimeiro = marcadas.length > 0 && marcadas.every((g) => jaMarcada(g.situacao))
   const botaoPublicar = <button type="button" className={publicarPrimeiro ? 'cel-botao' : 'cel-botao cel-botao--sec'} disabled={indo || marcadas.length === 0} onClick={() => void fazer('publicar', marcadas.length === grupos.length ? { acao: 'agora' } : { acao: 'escolhidas', ids: marcadas.flatMap((g) => g.itens.map((x) => x.id)) }, 'Pedido enviado: o Atlas publica as mudanças marcadas.').then((ok) => { if (ok) setMandouPublicar(true) })}>{grupos.length === 1 ? (publicarPrimeiro ? 'Publicar' : 'Publicar sem testar') : marcadas.length === 0 ? 'Marque o que publicar' : marcadas.length === grupos.length ? `Publicar as ${grupos.length}` : marcadas.length === 1 ? 'Publicar só a marcada' : `Publicar as ${marcadas.length} marcadas`}</button>
-  const listaAtlas = (lista ?? []).filter((x) => x.estado === 'fila' || x.estado === 'desenhando')
-  const listaVoce = (lista ?? []).filter((x) => !listaAtlas.includes(x))
+  // Luiz (29/12/2026 21h04, FIO): tocou em "Construir" e a tela seguiu em "Desenhando · 4%" por 40 s. O pedido vai para "Em obra" no toque;
+  // o computador também diz que recebeu (indo), então vale mesmo fechando e abrindo o app.
+  const recebidos = (lista ?? []).filter((x) => !['servico', 'erro', 'bloqueado', 'aprovado'].includes(x.estado) && !tirados.includes(x.id) && (mandados.includes(x.id) || x.indo === true))
+  const listaAtlas = (lista ?? []).filter((x) => (x.estado === 'fila' || x.estado === 'desenhando') && !recebidos.includes(x))
+  const listaVoce = (lista ?? []).filter((x) => !listaAtlas.includes(x) && !recebidos.includes(x))
   const esperandoTudo: { id: string; texto?: string; arquivos?: string[]; criado_em: string }[] = [...(recem && !chegou ? [{ id: 'recem', texto: recem.texto, arquivos: recem.arquivos, criado_em: '' }] : []), ...semOsQueJaEntraram(esperando, lista)]
   const esperaVoce = listaVoce.length + (pl ? 1 : 0) + (!pl && mudanca?.guardado ? 1 : 0)
   const numeros: Record<AbaPedidos, number> = {
     desenho: listaAtlas.length + esperandoTudo.length,
     aprovar: esperaVoce,
-    obra: fazendo.length,
+    obra: recebidos.length + fazendo.length,
     publicar: grupos.length,
     noar: Math.max(noAr.length, mudanca?.noAr ?? 0),
   }
@@ -671,7 +674,7 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
                   onPointerUp={() => { if (arrasto.current?.moveu) ignorarToque.current = true; arrasto.current = null }}
                   onPointerCancel={() => { arrasto.current = null }}
                   onClick={() => { if (ignorarToque.current) { ignorarToque.current = false; return } if (deslizado === it.id) { setDeslizado(null); return } setItemAberto(itemAberto === it.id ? null : it.id); setAjusteItem(''); setVisorItem(null); setConfirmarTirar(null) }}>
-                  <span className="cel-mud__item-txt"><b>{it.estado === 'pronto' ? (it.semTela ? <>Aprovar: {it.titulo}</> : <>Aprovar o desenho: {it.titulo}</>) : it.titulo}</b><span className="cel-mud__meta"><small className={`cel-lp__chip cel-lp__chip--${it.estado}`}>{tirados.includes(it.id) ? 'Saindo da lista' : mandados.includes(it.id) ? 'Indo para a obra' : !ligado && (it.estado === 'desenhando' || it.estado === 'fila') ? 'Espera o notebook ligar' : ROTULO_LISTA[it.estado]}{ligado && it.estado === 'desenhando' && it.andamento ? ` · ${it.andamento.pct}%` : ''}</small>{ligado && it.estado === 'desenhando' && it.andamento && <small>{it.andamento.txt}</small>}</span></span>
+                  <span className="cel-mud__item-txt"><b>{it.estado === 'pronto' ? (it.semTela ? <>Aprovar: {it.titulo}</> : <>Aprovar o desenho: {it.titulo}</>) : it.titulo}</b><span className="cel-mud__meta"><small className={`cel-lp__chip cel-lp__chip--${it.estado}`}>{tirados.includes(it.id) ? 'Saindo da lista' : !ligado && (it.estado === 'desenhando' || it.estado === 'fila') ? 'Espera o notebook ligar' : ROTULO_LISTA[it.estado]}{ligado && it.estado === 'desenhando' && it.andamento ? ` · ${it.andamento.pct}%` : ''}</small>{ligado && it.estado === 'desenhando' && it.andamento && <small>{it.andamento.txt}</small>}</span></span>
                 </button>
                 </div>}
                 {it.versaoNovaDe && !tirados.includes(it.versaoNovaDe.id) && it.estado !== 'aprovado' && (
@@ -729,7 +732,10 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
                       <button type="button" className="cel-botao cel-botao--sec" disabled={indo || !ajusteItem.trim()} onClick={() => { void fazer('mudanca', { etapa: 'lista_ajustar', id: it.id, texto: ajusteItem.trim() }, 'Pedido enviado: o Atlas desenha de novo.'); setItemAberto(null); setAjusteItem('') }}>Redesenhar</button>
                     </>}
                     {mudanca?.semVer && !it.semTela && it.estado !== 'servico' && it.estado !== 'bloqueado' && it.estado !== 'aprovado' && <>
-                      <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => { setMandando(it.id); void fazer('mudanca', { etapa: 'lista_construir', id: it.id }, 'Combinado: o Atlas constrói sem mostrar as telas antes.').then((ok) => { setMandando(null); if (ok) { setMandados((x) => [...x, it.id]); setItemAberto(null) } }) }}>{mandando === it.id ? 'Mandando para a obra…' : it.estado === 'pronto' ? 'Construir' : 'Construir sem esperar o desenho'}</button>
+                      <button type="button" className="cel-botao cel-botao--sec" disabled={indo} onClick={() => {
+                        setMandando(it.id); setMandados((x) => [...x, it.id]); setItemAberto(null); setAbaPedidos('obra')
+                        void fazer('mudanca', { etapa: 'lista_construir', id: it.id }, 'Combinado: o Atlas constrói sem mostrar as telas antes.').then((ok) => { setMandando(null); if (ok) limpar() /* o cartão em "Em obra" já diz que recebeu */; else { setMandados((x) => x.filter((y) => y !== it.id)); setAbaPedidos(null) } })
+                      }}>{it.estado === 'pronto' ? 'Construir' : 'Construir sem esperar o desenho'}</button>
                       <span className="cel-sub">{it.estado === 'pronto' ? '“Construir” começa já, sem mostrar as telas antes. O sistema no ar só muda quando você publicar.' : 'O Atlas pula o desenho e já constrói. O sistema no ar só muda quando você publicar. Quer ver antes? Espere: o pedido vai sozinho para Aprovar.'}</span>
                     </>}
                     <button type="button" className="cel-link" disabled={indo} onClick={() => setConfirmarTirar(it.id)}>Tirar da lista</button>
@@ -814,6 +820,13 @@ export function CartaoMudanca({ atualizando = false, noar = null, falhaPublicar 
       </>}
       {abaAtual === 'obra' && <>
         {numeros.obra > 0 && ligado && !paradaPorVoce && !fazendo.some((p) => p.andamento && p.andamento !== 'publicando') && <span className="cel-sub">O Atlas está cuidando destes. Você não precisa fazer nada.</span>}
+        {recebidos.map((it) => (
+          <div key={it.id} className="cel-mud__fazendo" role="group" aria-label={`Recebido: ${it.titulo}`}>
+            <span className="cel-mud__item-txt"><b>{it.titulo}</b></span>
+            <small role="status">{mandando === it.id ? 'Mandando para a obra…' : ligado ? 'Recebido. Começando a construir…' : 'Recebido. Começa quando o notebook ligar.'}</small>
+            {ligado && mandando !== it.id && <small>O Atlas está lendo o pedido. Leva até 1 minuto.</small>}
+          </div>
+        ))}
         {fazendo.length > 0 && (
           <div role="group" aria-label={`Fazendo agora · ${fazendo.length}`} className="cel-mud__grupo">
             {fazendo.map((p) => (

@@ -223,7 +223,7 @@ export interface MudancaCelular {
   /** Luiz (09/12/2026): pedido guardado que o Claude não terminou de ler (o Atlas fechou, deu erro): "Continuar de onde parou". */
   guardado?: { texto: string; criadoEm: string } | null
   /** Lista de pedidos (Luiz, 10/12/2026): cada pedido com o andamento; o desenho de um deles vai para o visor ("Ver"). */
-  lista?: { id: string; titulo: string; texto: string; arquivos?: string[]; estado: EstadoItemLista; desde: string; ajustes: number; semTela?: boolean; servicos?: ServicoFora[]; lembrete?: boolean; andamento?: { txt: string; pct: number }; versaoNovaDe?: { id: string; titulo: string } }[]
+  lista?: { id: string; titulo: string; texto: string; arquivos?: string[]; estado: EstadoItemLista; desde: string; ajustes: number; semTela?: boolean; servicos?: ServicoFora[]; lembrete?: boolean; andamento?: { txt: string; pct: number }; versaoNovaDe?: { id: string; titulo: string }; /** "Construir" já foi tocado: está indo para a obra. */ indo?: boolean }[]
   /** O pedido da lista cujo desenho está no visor agora. */
   listaNoVisor?: string
   /** Este computador sabe construir um pedido sem a aprovação das telas (o Atlas antigo ignoraria o toque, calado). */
@@ -1208,7 +1208,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       pedidos: [...h.filter((q) => q.status === 'em-andamento' || q.status === 'para-conferir').slice(0, 30), ...h.filter((q) => q.status === 'no-ar').slice(0, 8)].map(pedidoParaCelular),
       ...(printNoVisor.has(id) ? { comoFicou: printNoVisor.get(id)! } : {}),
       ...(guardado ? { guardado: { texto: guardado.pedido.texto.slice(0, 600), criadoEm: guardado.criadoEm } } : {}),
-      ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.semTela ? { semTela: true } : {}), ...(x.servicos?.length ? { servicos: x.servicos.slice(0, 6) } : {}), ...(x.lembrete ? { lembrete: true } : {}), ...(x.andamento ? { andamento: x.andamento } : {}), ...(x.versaoNovaDe ? { versaoNovaDe: { id: x.versaoNovaDe.id, titulo: x.versaoNovaDe.titulo.slice(0, 80) } } : {}) })) } : {}),
+      ...(p.posobra!.listaPedidos ? { lista: (itens ?? []).slice(0, 30).map((x) => ({ id: x.id, titulo: x.titulo.slice(0, 80), texto: x.texto.slice(0, 2000), ...(x.arquivos?.length ? { arquivos: x.arquivos.slice(0, 4).map((n) => n.slice(0, 120)) } : {}), estado: x.estado, desde: x.desde, ajustes: x.ajustes.length, ...(x.semTela ? { semTela: true } : {}), ...(x.servicos?.length ? { servicos: x.servicos.slice(0, 6) } : {}), ...(x.lembrete ? { lembrete: true } : {}), ...(x.semVer ? { indo: true } : {}), ...(x.andamento ? { andamento: x.andamento } : {}), ...(x.versaoNovaDe ? { versaoNovaDe: { id: x.versaoNovaDe.id, titulo: x.versaoNovaDe.titulo.slice(0, 80) } } : {}) })) } : {}),
       // Só os últimos 8 no ar vão para o celular; a conta é de todos (Luiz, 27/12/2026 18h52: o número diminuía a cada pedido novo).
       noAr: h.filter((q) => q.status === 'no-ar').length,
       ...(p.posobra!.construirSemVer ? { semVer: true } : {}),

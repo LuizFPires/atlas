@@ -1,6 +1,7 @@
 // @vitest-environment node
 // M33 — canal celular ↔ computador: o celular deixa pedidos, o notebook do cliente busca, executa e publica o resultado.
 import { describe, expect, it } from 'vitest'
+import { limparJson } from '../functions/_shared/celular.ts'
 import { tratar } from '../functions/_shared/http.ts'
 import { criarCanalCelularMemoria } from '../functions/_shared/memoria.ts'
 import type { ArmazemPrototipos } from '../functions/_shared/prototipo-link.ts'
@@ -645,5 +646,16 @@ describe('obras que saíram do computador somem do celular', () => {
     for (const vivas of [[], ['../x'], Array.from({ length: 301 }, (_, i) => `o${i}`), 'prateleira']) expect((await pc('/celular/obras-vivas', { vivas })).status).toBe(400)
     expect((await pc('/celular/obras-vivas', { vivas: ['x'] }, {})).status).toBeGreaterThanOrEqual(400)
     expect((await (await cel('/portal/celular')).json()).projetos).toHaveLength(1)
+  })
+})
+
+// Luiz (29/12/2026 21h04): o pedido de 800 letras aparecia cortado no meio da palavra no celular.
+describe('texto do pedido no celular', () => {
+  it('vai inteiro até 2.000 letras; maior que isso, termina com reticências', () => {
+    const inteiro = 'a'.repeat(2000)
+    expect((limparJson({ texto: inteiro }) as { texto: string }).texto).toBe(inteiro)
+    const cortado = (limparJson({ texto: 'b'.repeat(5000) }) as { texto: string }).texto
+    expect(cortado).toHaveLength(2000)
+    expect(cortado.endsWith('b…')).toBe(true)
   })
 })

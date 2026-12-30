@@ -152,17 +152,19 @@ export function ListaPedidos({ pasta, posobra, intervaloMs = 4000, versao = 0, o
           {itens.map((it, i) => {
             const pct = it.estado === 'desenhando' ? (it.andamento?.pct ?? pctDoDesenho(it.desde, agora)) : 0
             const aberta = aberto?.id === it.id
-            const construirJa = aberta && !!posobra.construirSemVer && !['bloqueado', 'aprovado', 'servico'].includes(it.estado) && !semTela(aberto)
+            // Já tocou em "Construir": a tela diz que recebeu até o pedido entrar na obra (Luiz, 29/12/2026).
+            const indo = mandando === it.id || (!!it.semVer && (it.estado === 'fila' || it.estado === 'desenhando'))
+            const construirJa = aberta && (!indo || mandando === it.id) && !!posobra.construirSemVer && !['bloqueado', 'aprovado', 'servico'].includes(it.estado) && !semTela(aberto)
             const telas = aberta && telasParaVer(aberto.previa).length > 0 && (it.estado === 'pronto' || it.estado === 'aprovado')
             return (
               <li key={it.id} className={`at-lp__item at-lp__item--${it.estado}${aberta ? ' at-lp__item--aberto' : ''}`}>
                 {!it.lembrete && <button type="button" className="at-lp__linha" aria-expanded={aberta} onClick={() => void abrir(it)}>
                   <span className="at-lp__n">{i + 1}</span>
                   <span className="at-lp__titulo">{so && it.estado === 'pronto' ? (it.semTela ? <>Aprovar: <b>{textoDaObra(it.titulo, 60)}</b></> : <>Aprovar o desenho: <b>{textoDaObra(it.titulo, 60)}</b></>) : textoDaObra(it.titulo, 60)}</span>
-                  <span className={`at-lp__chip at-lp__chip--${it.estado}`}>{so && it.estado === 'pronto' ? (it.semTela ? 'Ver e aprovar' : 'Ver o desenho') : ROTULO[it.estado]}{it.estado === 'desenhando' ? ` · ${pct}%` : ''}</span>
+                  <span className={`at-lp__chip at-lp__chip--${it.estado}`}>{so && it.estado === 'pronto' ? (it.semTela ? 'Ver e aprovar' : 'Ver o desenho') : indo ? 'Recebido, começando' : ROTULO[it.estado]}{it.estado === 'desenhando' && !indo ? ` · ${pct}%` : ''}</span>
                 </button>}
-                {it.estado === 'desenhando' && <span className="at-lp__barra" role="progressbar" aria-label={`Desenhando ${textoDaObra(it.titulo, 60)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
-                {it.estado === 'desenhando' && it.andamento && <span className="at-lp__andamento">{textoDaObra(it.andamento.txt, 120)}</span>}
+                {it.estado === 'desenhando' && !indo && <span className="at-lp__barra" role="progressbar" aria-label={`Desenhando ${textoDaObra(it.titulo, 60)}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
+                {indo ? <span className="at-lp__andamento" role="status">O Atlas está lendo o pedido e já começa a construir. Leva até 1 minuto.</span> : it.estado === 'desenhando' && it.andamento && <span className="at-lp__andamento">{textoDaObra(it.andamento.txt, 120)}</span>}
                 {it.estado === 'servico' && it.servicos && posobra.guardarChaveServico && <div className="at-lp__det"><CartaoServico servicos={it.servicos} acoes={acoesServico(it)} ocupado={fazendo} lembrete={it.lembrete} /></div>}
                 {it.versaoNovaDe && posobra.tirarPedido && it.estado !== 'aprovado' && (
                   <div className="at-lp__det at-lp__versao" role="group" aria-label="Versão nova do mesmo arquivo">

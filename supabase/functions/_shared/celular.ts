@@ -376,7 +376,8 @@ export function limparJson(x: unknown, fundo = 0): unknown {
   if (fundo > 7) throw invalido()
   if (x === null || typeof x === 'boolean') return x
   if (typeof x === 'number') { if (!Number.isFinite(x)) throw invalido(); return x }
-  if (typeof x === 'string') return limparTexto(x, 700)
+  // Luiz (29/12/2026 21h04): o pedido dele aparecia cortado no meio da palavra. Cabe o pedido inteiro (2.000 letras); maior que isso, diz que continua.
+  if (typeof x === 'string') { const t = limparTexto(x, 2001); return t.length > 2000 ? `${t.slice(0, 1999)}…` : t }
   if (Array.isArray(x)) { if (x.length > 160) throw invalido(); return x.map((v) => limparJson(v, fundo + 1)) }
   if (typeof x === 'object') {
     const e = Object.entries(x as Record<string, unknown>)

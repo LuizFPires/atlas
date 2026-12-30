@@ -906,6 +906,16 @@ describe('tudo pelo celular (contas, ocorrência, trava, no ar, mudança, teste,
     expect(t.momentos.at(-1)!.m.mudanca!.lista).toEqual([])
   })
 
+  // Luiz (29/12/2026 21h04): "Construir" tocado com o Atlas ainda lendo o pedido: o computador diz ao celular que recebeu.
+  test('pedido indo para a obra: o celular recebe a marca, para mostrar "Recebido"', async () => {
+    const t = await completo([[ped(1, 'mudanca', { etapa: 'entender', texto: 'Logo no Entrar' })]], { lista: true })
+    t.pontes.painel.simular.concluirObra()
+    const ler = t.posobra.listaPedidos!
+    t.posobra.listaPedidos = async (p) => (await ler(p)).map((x) => ({ ...x, estado: 'desenhando' as const, semVer: true }))
+    await t.ex.batida(); await t.ex.ocioso()
+    expect(t.momentos.at(-1)!.m.mudanca!.lista![0]).toMatchObject({ titulo: 'Logo no Entrar', indo: true })
+  })
+
   // Luiz (26/12/2026 09h00): aprovar tela por tela também pelo celular; as decisões chegam juntas.
   test('tela por tela pelo celular: as telas vão com o visor; as decisões aprovam ou mandam redesenhar', async () => {
     const fila = [[ped(1, 'mudanca', { etapa: 'entender', texto: 'Logo no Entrar' })]]

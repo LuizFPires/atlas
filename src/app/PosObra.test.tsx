@@ -891,3 +891,18 @@ test('publicando de verdade: o cartão mostra que está publicando, sem botão',
   expect(await screen.findByRole('status', { name: 'Publicando agora' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /^Publicar/ })).toBeNull()
 })
+
+// Luiz (29/12/2026 21h04): tocou em "Construir" e a tela seguiu dizendo "Desenhando".
+test('Construir já tocado: a tela diz que recebeu, sem o botão nem a porcentagem do desenho', async () => {
+  const p = criarPosObraFixture()
+  const it = await p.adicionarPedido!('obra', { tipo: 'mudar', texto: 'Trocar a cor do botão', prints: [] })
+  const lista = p.listaPedidos!; const ver = p.verPedido!
+  p.listaPedidos = async (x) => (await lista(x)).map((i) => ({ ...i, estado: 'desenhando' as const, semVer: true, andamento: { txt: 'Lendo o seu pedido', pct: 4 } }))
+  p.verPedido = async (x, id) => ({ ...(await ver(x, id)), estado: 'desenhando' as const, semVer: true, previa: null })
+  render(<TemaProvider><PosObra obra={obra} posobra={p} licenca={criarLicencaFixture()} arquivos={criarArquivosFixture()} /></TemaProvider>)
+  expect(await screen.findByText('Recebido, começando')).toBeInTheDocument()
+  expect(screen.queryByText(/4%/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: new RegExp(it.titulo) }))
+  expect(await screen.findByRole('region', { name: /O que você pediu/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Construir sem esperar o desenho' })).toBeNull()
+})
