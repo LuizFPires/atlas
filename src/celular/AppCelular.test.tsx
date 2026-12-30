@@ -982,7 +982,23 @@ describe('tudo pelo celular', () => {
     const { api } = await montar(true)
     await userEvent.click(screen.getByRole('button', { name: 'Construir' }))
     expect(api.pedidos.at(-1)).toEqual({ tipo: 'mudanca', obra_id: 'o2', dados: { etapa: 'lista_construir', id: 'l-000000000b' } })
-    expect(await screen.findByText('Indo para a obra')).toBeInTheDocument()
+    // Luiz (29/12/2026 21h04): o toque mostra na hora que valeu, na aba "Em obra", e o botão some.
+    const recebido = await screen.findByRole('group', { name: 'Recebido: Conversa do FIO' })
+    expect(await within(recebido).findByText('Recebido. Começando a construir…')).toBeInTheDocument()
+    expect(screen.queryByText(/faz em até 20 segundos/)).toBeNull() // um recado só, sem dois tempos diferentes
+    expect(screen.getByRole('button', { name: /1 Em obra/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Construir' })).toBeNull()
+  })
+
+  test('o computador diz que recebeu: reabrindo o app, o pedido continua em "Em obra", sem o botão de construir', async () => {
+    const item = { id: 'l-000000000b', titulo: 'Conversa do FIO', texto: 'x', estado: 'desenhando' as const, desde: '2026-12-26T00:40:00.000Z', ajustes: 0, indo: true, andamento: { txt: 'Lendo o seu pedido', pct: 4 } }
+    const api = criarApiCelularFixture({ notebook: await nb(), momentos: { o2: pronta({ noar: { ...noarParado, fase: 'noar' as const, nome: 'orcamentos', endereco: 'https://orcamentos.vercel.app', novidade: false }, mudanca: { plano: null, pedidos: [], lista: [item], semVer: true } }) } })
+    render(<AppCelular api={api} intervalo={20} />)
+    await userEvent.click(await screen.findByRole('tab', { name: /Concluídas/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /Orçamentos rápidos/ }))
+    await irAba('Pedidos')
+    expect(await screen.findByRole('group', { name: 'Recebido: Conversa do FIO' })).toHaveTextContent('Recebido. Começando a construir…')
+    expect(screen.queryByText(/Desenhando/)).toBeNull()
   })
 
   // Luiz (28/12/2026 15h46): tocou em "Construir" com o Atlas ainda desenhando, a internet do celular oscilou e só apareceu um erro.
@@ -998,7 +1014,7 @@ describe('tudo pelo celular', () => {
     await userEvent.click(within(await screen.findByRole('region', { name: 'Mudanças' })).getByRole('button', { name: /Conversa do FIO/ }))
     expect(screen.getByText(/O Atlas pula o desenho e já constrói/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Construir sem esperar o desenho' }))
-    expect(screen.getByRole('button', { name: 'Mandando para a obra…' })).toBeDisabled() // responde na hora
+    expect(screen.getByRole('group', { name: 'Recebido: Conversa do FIO' })).toHaveTextContent('Mandando para a obra…') // responde na hora
     expect(await screen.findByText(/Seu pedido está guardado aqui e vai sozinho/, {}, { timeout: 4_500 })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText(/Seu pedido está guardado aqui e vai sozinho/)).toBeNull(), { timeout: 3_000 })
     expect(api.pedidos.at(-1)).toMatchObject({ dados: { etapa: 'lista_construir' } })
