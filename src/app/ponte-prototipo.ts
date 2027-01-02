@@ -237,7 +237,7 @@ export function montarNavegavel(telas: TelaDesenhada[], inicial: string, o: { re
   if (total > MAX_NAVEGAVEL || telas.length === 0) return null
   const ids = telas.map((t) => t.id).filter((id) => /^[a-z0-9][a-z0-9-]*$/.test(id))
   const abre = ids.includes(inicial) ? inicial : ids[0]
-  const estilo = `<style>html,body{margin:0;padding:0${o.celular ? ';overflow-x:hidden;max-width:100%' : ''}}section{display:none;min-height:100vh}section:target{display:block}body:not(:has(section:target)) #tela-${abre}{display:block}</style>`
+  const estilo = `<style>html,body{margin:0;padding:0${o.celular ? ';overflow-x:hidden;max-width:100%;touch-action:pan-x pan-y' : ''}}section{display:none;min-height:100vh}section:target{display:block}body:not(:has(section:target)) #tela-${abre}{display:block}</style>`
   const secoes = telas
     .filter((t) => ids.includes(t.id))
     .map((t) => `<section id="tela-${t.id}"><template shadowrootmode="open"><style>:host{display:block${o.celular ? ';overflow-x:hidden;max-width:100vw' : ''}}.atlas-corpo{min-height:100vh}</style>${o.realce ? REALCE : ''}${soLinksInternos(paraSombra(t.html), new Set(ids))}</template></section>`)
