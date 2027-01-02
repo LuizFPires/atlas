@@ -1,4 +1,6 @@
 [
+  ";overflow-x:hidden;max-width:100%;touch-action:pan-x pan-y",
+  "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no",
   "opening Atlas for the first time",
   "signing in to Claude",
   "creating and connecting the accounts (GitHub, Supabase, Vercel)",

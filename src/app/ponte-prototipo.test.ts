@@ -23,7 +23,7 @@ test('celular: só as telas de celular vão para o telefone; sem nenhuma de celu
 })
 test('celular: o documento não deixa rolar para o lado', () => {
   const doc = montarNavegavel([{ id: 'agenda', nome: 'Agenda', aparelho: 'celular', html: '<div style="width:500px">x</div>' }], 'agenda', { celular: true })!
-  expect(doc).toContain('html,body{margin:0;padding:0;overflow-x:hidden;max-width:100%}')
+  expect(doc).toContain('html,body{margin:0;padding:0;overflow-x:hidden;max-width:100%;touch-action:pan-x pan-y}')
   expect(doc).toContain(':host{display:block;overflow-x:hidden;max-width:100vw}')
   expect(montarNavegavel([{ id: 'agenda', nome: 'Agenda', html: '<div>x</div>' }], 'agenda')!).not.toContain('overflow-x:hidden')
 })

@@ -41,6 +41,7 @@ import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
 import { localDaTela, fusoDaTela } from '../i18n/formato'
 import { Alca } from './Alca'
+import { useSemZoom } from './travar-zoom'
 import { ContextoForcaCelular, FolhaForca, LinkForca, RaioForca } from './ForcaCelular'
 import { telaComPalavras } from '../app/forca-contexto'
 // Os painéis do representante e do administrador só carregam para quem entra nesses perfis.
@@ -1111,6 +1112,7 @@ const RECARREGAR = () => window.location.reload()
 interface PropsApp { api: ApiCelular; intervalo?: number; faceId?: FaceId; recarregar?: () => void; perfis?: PontePerfis }
 /** O app do dono, com o agente de sucesso olhando por cima de qualquer tela (Luiz, 27/12/2026). */
 export function AppCelular(props: PropsApp) {
+  useSemZoom()
   const [t, setT] = useState<TelaDoCelular | null>(null)
   const [demora, setDemora] = useState(false)
   // Força total (Luiz, 02/01/2027): abre de qualquer tela do app. null = fechado; a obra é a da tela (ou a da conversa com o Claude).

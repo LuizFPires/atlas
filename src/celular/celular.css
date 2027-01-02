@@ -714,3 +714,7 @@ a.cel-link.cel-forca__abrir { display: inline-flex; align-items: center; justify
 .cel-topo__dir { display: flex; align-items: center; gap: 4px; }
 .cel-raio--nome { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--cardB); border-radius: 999px; font: 600 13.5px 'Geist', sans-serif; white-space: nowrap; }
 .cel-raio--nome span { color: var(--text); }
+
+/* 02/01/2027: o app não muda de tamanho com os dedos (travar-zoom.ts); rolar continua. Nada pode passar da largura da tela. */
+.cel-sem-zoom, .cel-sem-zoom body { touch-action: pan-x pan-y; overflow-x: clip; }
+@media (max-width: 385px) { .cel-topo__dir .cel-raio--nome:not(:last-child) { padding: 0 11px; } .cel-topo__dir .cel-raio--nome:not(:last-child) span { display: none; } }
