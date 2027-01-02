@@ -1,5 +1,5 @@
 import { publicarDeNovo } from './publicar-de-novo'
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { detalheExplicado } from './explicar-trava'
 import { StatusVoz } from '../ui'
 import { prepararVozAntes } from '../ui/voz-motor'
@@ -13,6 +13,9 @@ import type { PedidoAjudaPasso } from './ajuda-passo'
 import { voltarAObraDepoisDeResolver } from './ajuda-deu-certo'
 import { Ajuda } from './Ajuda'
 import { conversaDaAjuda, guardarConversaDaAjuda } from './conversas-ajuda'
+import { BotaoForca, JanelaForca } from './ForcaTotal'
+import { criarForcaFixture, pedidoDeConferencia, type PonteForca, type VoltaDaForca } from './ponte-forca'
+import { ContextoForca, telaComPalavras } from './forca-contexto'
 import { NovaVersao, useVersaoDoAtlas } from './NovaVersao'
 import { ajudaIndisponivel, contextoDoPasso, criarAjudaFixture, type ContextoAjuda, type PonteAjuda, type PrintAjuda } from './ponte-ajuda'
 import { casosIndisponivel, criarCasosFixture, type PonteCasosAdmin } from './ponte-ajuda-casos'
@@ -129,6 +132,9 @@ function resumoDeDemonstracao(): ResumoLicenca | null {
 /** Estamos dentro do app desktop (Electron) ou no modo fixture de desenvolvimento (?app=1)? */
 export const noAppDesktop = () => ponteDoAmbiente() !== null
 
+/** As telas com o menu lateral já têm o botão do Força total nele. */
+const ehComMenu = (n: ReactNode) => isValidElement(n) && n.type === Obras
+
 function Obras({ ativo, onNavegar, onFalar, children }: { ativo: IdTela; onNavegar: (t: IdTela) => void; onFalar?: () => void; children?: ReactNode }) {
   // Contador do teste grátis / cortesia e a compra de dentro do app (docs/prd-contador-degustacao.md).
   const licenca = useContext(ContextoLicenca)
@@ -136,8 +142,9 @@ function Obras({ ativo, onNavegar, onFalar, children }: { ativo: IdTela; onNaveg
   const conectarClaude = useContext(ContextoConectarClaude)
   const trocarClaude = useContext(ContextoTrocarClaude)
   const versao = useVersaoDoAtlas(ponteDoAmbiente()?.atualizacao)
+  const abrirForca = useContext(ContextoForca)
   return (
-    <Shell ativo={ativo} onNavegar={onNavegar} onFalar={onFalar ?? (() => {})} licenca={licenca?.cartao} plano={plano} onComprar={licenca?.comprar} onTrocarConta={licenca?.trocarConta} onConectarClaude={conectarClaude ?? undefined} onTrocarClaude={trocarClaude ?? undefined} topo={<NovaVersao ponte={ponteDoAmbiente()?.atualizacao} />} versao={versao}>
+    <Shell ativo={ativo} onNavegar={onNavegar} onForca={abrirForca ?? undefined} onFalar={onFalar ?? (() => {})} licenca={licenca?.cartao} plano={plano} onComprar={licenca?.comprar} onTrocarConta={licenca?.trocarConta} onConectarClaude={conectarClaude ?? undefined} onTrocarClaude={trocarClaude ?? undefined} topo={<NovaVersao ponte={ponteDoAmbiente()?.atualizacao} />} versao={versao}>
       {children ?? (
         <>
           <p className="rotulo">Minhas obras</p>
@@ -211,6 +218,9 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const abrirAjuda = (bruto: ContextoAjuda) => { const contexto: ContextoAjuda = bruto.erro ? { ...bruto, erro: { ...bruto.erro, detalhe: detalheExplicado(bruto.erro.detalhe) } } : bruto; setPainelAjuda((a) => (a && contexto.origem === 'menu' && contexto.ouvir
     ? { ...a, toque: (a.toque ?? 0) + 1 }
     : { contexto: { obra: obraAtual?.nome, pasta: obraAtual?.pasta, ...contexto }, n: (a?.n ?? 0) + 1 })) }
+  const ponteForca = useMemo<PonteForca | undefined>(() => (modoFixture() ? criarForcaFixture() : ponte.forca), [ponte])
+  const [janelaForca, setJanelaForca] = useState(false)
+  const [voltaDasTelas, setVoltaDasTelas] = useState(0) // as telas ajustadas no Claude entram no protótipo sem reabrir a obra
   const pedirAjudaPasso = (p: PedidoAjudaPasso) => abrirAjuda(contextoDoPasso(p))
 
   const pontePlanilha = useMemo<PontePlanilha | null>(() => (modoFixture() ? criarPlanilhaFixture() : (ponte.planilha ?? null)), [ponte])
@@ -583,9 +593,9 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
       setFotoCelular(foto)
       setPainelAjuda((a) => a ?? { contexto: { origem: 'menu', ...(pasta ? { pasta } : {}) }, n: Date.now() })
     }
-    const ex = criarExecutorRemoto({ ideia: ponteIdeia, melhoria: ponteMelhoria, obras: ponteObras, prototipo: pontePrototipo, estilo: ponteEstilo, batismo: ponteBatismo, construcao: pontesModo.construcao, modos: pontesModo.modos, painel: pontePainel, arquivos: ponteArquivos, aoFotoAjuda, testar: ponteTestar, ajuda: ponteAjuda, contas: ponteLigar ?? undefined, nuvem: ponteNuvem, ocorrencias: ponteOcorrencias, travas: ponteTravas, noAr: ponteNoAr, posobra: pontePosObra, licenca: ponteLicenca, cota: ponteCota, tampa: ponte.tampa, sucesso: ponte.sucesso, atualizacao: ponte.atualizacao, appsProntos: ponte.appsProntos, chave: () => chaveDoCofre(ponte.cofre) }, canal, criarMemoriaRemotoLocal())
+    const ex = criarExecutorRemoto({ ideia: ponteIdeia, melhoria: ponteMelhoria, obras: ponteObras, prototipo: pontePrototipo, estilo: ponteEstilo, batismo: ponteBatismo, construcao: pontesModo.construcao, modos: pontesModo.modos, painel: pontePainel, arquivos: ponteArquivos, aoFotoAjuda, testar: ponteTestar, ajuda: ponteAjuda, forca: ponteForca, contas: ponteLigar ?? undefined, nuvem: ponteNuvem, ocorrencias: ponteOcorrencias, travas: ponteTravas, noAr: ponteNoAr, posobra: pontePosObra, licenca: ponteLicenca, cota: ponteCota, tampa: ponte.tampa, sucesso: ponte.sucesso, atualizacao: ponte.atualizacao, appsProntos: ponte.appsProntos, chave: () => chaveDoCofre(ponte.cofre) }, canal, criarMemoriaRemotoLocal())
     return ligarCelularRemoto(ex, ponte.celular?.aoAcordar)
-  }, [remotoLigado, ponte, ponteIdeia, ponteObras, pontePrototipo, ponteEstilo, ponteBatismo, pontesModo, pontePainel, ponteArquivos, ponteAjuda, ponteTestar, ponteLigar, ponteOcorrencias, ponteTravas, ponteNoAr, pontePosObra, ponteLicenca, ponteCota, ponteMelhoria, ponteNuvem])
+  }, [remotoLigado, ponte, ponteIdeia, ponteObras, pontePrototipo, ponteEstilo, ponteBatismo, pontesModo, pontePainel, ponteArquivos, ponteAjuda, ponteForca, ponteTestar, ponteLigar, ponteOcorrencias, ponteTravas, ponteNoAr, pontePosObra, ponteLicenca, ponteCota, ponteMelhoria, ponteNuvem])
 
   useEffect(() => {
     let vivo = true
@@ -633,7 +643,13 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     if (o.etapa === 'telas' && pontePrototipo.adotarImportado) { setAbrindoObra(o.nome); void pontePrototipo.adotarImportado(o.pasta).catch(() => {}).finally(() => { setAbrindoObra(null); setFluxo('telas') }); return }
     setFluxo(o.etapa)
   }
-  const painelDeAjuda = painelAjuda ? <Ajuda sucesso={ponte.sucesso} onNivel={setNivelDoAgente} key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} propor={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (texto) => { setObraAtual({ nome: painelAjuda.contexto.obra ?? obraAtual?.nome ?? '', pasta: painelAjuda.contexto.pasta! }); setMelhoriaInicial(texto); setPropostaJa(true); setAtivo('posobra') } : undefined} escolher={painelAjuda.contexto.pasta && pontePainel.decidir ? (rotulo) => pontePainel.decidir!(painelAjuda.contexto.pasta!, rotulo) : undefined} onDeuCerto={painelAjuda.contexto.pasta ? () => voltarAObraDepoisDeResolver(pontePainel, painelAjuda.contexto.pasta!) : undefined} onLigarConta={ponteLigar && painelAjuda.contexto.pasta ? (conta) => {
+  // Força total: o Claude terminou. No protótipo, mostra a versão nova; na obra, a linha confere tudo antes de ir para o ar.
+  const aoVoltarDaForca = async (pasta: string, v: VoltaDaForca, historico: { de: 'cliente' | 'atlas'; texto: string }[]): Promise<string> => {
+    if (v.fase === 'prototipo') { setVoltaDasTelas((n) => n + 1); return `Pronto. As telas novas viraram a versão ${v.versao ?? 'mais nova'} do protótipo. Não gostou? Use Desfazer.` }
+    const r = await corrigirNaObra(pontePosObra, ponteLicenca, pasta, historico, pedidoDeConferencia(v))
+    return r.naFila ? 'Vi o que o Claude mudou. Assim que a obra terminar a parte de agora, o Atlas confere tudo. Depois disso você coloca no ar.' : 'Vi o que o Claude mudou. O Atlas já está conferindo: lê as mudanças, testa e repete o seu passo. Quando ficar pronto, você coloca no ar.'
+  }
+  const painelDeAjuda = painelAjuda ? <Ajuda forca={ponteForca} telaAtual={nomeDestaTela()} onVoltouForca={(v, h) => aoVoltarDaForca(painelAjuda.contexto.pasta!, v, h)} sucesso={ponte.sucesso} onNivel={setNivelDoAgente} key={painelAjuda.n} toqueVoz={painelAjuda.toque ?? 0} ajuda={ponteAjuda} casos={ponteCasos} contexto={painelAjuda.contexto} nome={dono.split(' ')[0] || undefined} fotoCelular={fotoCelular} corrigir={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (h, oQue) => corrigirNaObra(pontePosObra, ponteLicenca, painelAjuda.contexto.pasta!, h, oQue) : undefined} propor={painelAjuda.contexto.pasta && obraComPlano === painelAjuda.contexto.pasta ? (texto) => { setObraAtual({ nome: painelAjuda.contexto.obra ?? obraAtual?.nome ?? '', pasta: painelAjuda.contexto.pasta! }); setMelhoriaInicial(texto); setPropostaJa(true); setAtivo('posobra') } : undefined} escolher={painelAjuda.contexto.pasta && pontePainel.decidir ? (rotulo) => pontePainel.decidir!(painelAjuda.contexto.pasta!, rotulo) : undefined} onDeuCerto={painelAjuda.contexto.pasta ? () => voltarAObraDepoisDeResolver(pontePainel, painelAjuda.contexto.pasta!) : undefined} onLigarConta={ponteLigar && painelAjuda.contexto.pasta ? (conta) => {
     const { obra, pasta } = painelAjuda.contexto
     setPainelAjuda(null); setFotoCelular(null); setGuiaAjuda(null)
     if (!(tela === TELA_RETOMAR && paradaF12)) { setObraAtual({ nome: obra ?? obraAtual?.nome ?? '', pasta: pasta! }); setFluxo('lista'); setAtivo('obra') }
@@ -643,6 +659,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   const compra = emailCompra && !licencaNoApp.pagou ? <ComprarAtlas aberto email={emailCompra} onFechar={() => setEmailCompra(null)} iniciar={iniciarCompraPeloApp} abrirPagamento={abrirPagamento} onPagamentoAberto={licencaNoApp.esperarPagamento} /> : null
   // Agente de sucesso: que tela é esta, se ela espera a pessoa ou o Atlas, e o que dá para fazer daqui.
   const telaDoAgente = guiaAjuda ? 'guia' : religandoConta ? (religandoConta === 'github' ? 'ligar-github' : 'ligar-contas') : tela !== 'F05' ? (NOME_DA_TELA[tela] ?? tela) : (ativo === 'obras' || ativo === 'obra') && fluxo !== 'lista' ? fluxo : ativo
+  function nomeDestaTela() { return telaComPalavras(guiaAjuda ? 'guia' : religandoConta ? 'contas' : tela !== 'F05' ? (NOME_DA_TELA[tela ?? ''] ?? '') : (ativo === 'obras' || ativo === 'obra') && fluxo !== 'lista' ? fluxo : ativo) }
   const papelDaTela = ['guia', 'ligar-github', 'ligar-contas', ...Object.values(NOME_DA_TELA)].includes(telaDoAgente) ? 'passo' as const : ['publicar', 'publicando'].includes(telaDoAgente) ? 'espera' as const : 'livre' as const
   const pastaDoAgente = tela === TELA_RETOMAR && paradaF12 ? { nome: paradaF12.nome, pasta: paradaF12.pasta } : obraAtual
   const irParaObra = (f: 'lista' | 'publicar') => { setReligandoConta(false); setFluxo(f); setTela('F05'); setAtivo('obra') }
@@ -657,7 +674,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
     nivel={nivelDoAgente === 'sempre' || (nivelDoAgente === 'auto' && planoNoMenu?.valor.toLocaleLowerCase('pt-BR').startsWith('max')) ? 'sempre' : 'sinais'}
     onLonge={(a) => { guardarLonge({ em: new Date().toISOString(), aviso: a, ...(pastaDoAgente ? { obra: pastaDoAgente.pasta } : {}) }); void ponte.sucesso?.avisarCelular?.(a.titulo, a.texto).catch(() => {}) }}
     onConversar={(a) => abrirAjuda({ origem: 'menu', ...(pastaDoAgente ? { obra: pastaDoAgente.nome, pasta: pastaDoAgente.pasta } : {}), pedido: `O Atlas percebeu: ${a.titulo}. ${a.texto} Me ajude a resolver.` })} /> : null
-  const com = (n0: ReactNode) => { const n = guiaAjuda ? <GuiaSite guia={guiaAjuda} navegador={modoFixture() ? undefined : ponte.navegador} onFim={() => setGuiaAjuda(null)} onVoltar={() => setGuiaAjuda(null)} /> : n0; return <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoTrocarClaude.Provider value={trocarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{n}{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{agente}{compra}{painelDeAjuda ? null : <StatusVoz />}{perguntaCidade}</ContextoLicenca.Provider></ContextoPlano.Provider></ContextoTrocarClaude.Provider></ContextoConectarClaude.Provider></ProvedorIdioma> }
+  const com = (n0: ReactNode) => { const n = guiaAjuda ? <GuiaSite guia={guiaAjuda} navegador={modoFixture() ? undefined : ponte.navegador} onFim={() => setGuiaAjuda(null)} onVoltar={() => setGuiaAjuda(null)} /> : n0; return <ProvedorIdioma value={idioma}><ContextoConectarClaude.Provider value={conectarClaude}><ContextoTrocarClaude.Provider value={trocarClaude}><ContextoPlano.Provider value={planoNoMenu}><ContextoLicenca.Provider value={contextoLicenca}><ContextoPlanoAtlas.Provider value={licencaNoApp.plano}><ContextoAssinante.Provider value={licencaNoApp.assinante}>{/* Luiz, 02/01/2027 12h16: o Força total fica em QUALQUER tela; onde não há menu lateral, um botão fixo. */}<ContextoForca.Provider value={ponteForca ? () => setJanelaForca(true) : null}>{n}{ponteForca && !painelDeAjuda && !ehComMenu(n) && <BotaoForca onClick={() => setJanelaForca(true)} />}{ponteForca && janelaForca && <JanelaForca onFechar={() => setJanelaForca(false)} uso={{ forca: ponteForca, pasta: pastaDoAgente?.pasta ?? null, tela: nomeDestaTela(), historico: () => (conversaDaAjuda(pastaDoAgente?.pasta) ?? []).map((m) => ({ de: m.de, texto: m.texto })), onVoltou: (v) => aoVoltarDaForca(pastaDoAgente!.pasta, v, (conversaDaAjuda(pastaDoAgente?.pasta) ?? []).map((m) => ({ de: m.de, texto: m.texto }))), onBaixar: () => void ponteAjuda.abrirPagina('claude-app').catch(() => {}) }} />}</ContextoForca.Provider>{avisoPlano && <AvisoPlano recurso={avisoPlano} plano={licencaNoApp.plano} onFechar={() => setAvisoPlano(null)} />}</ContextoAssinante.Provider></ContextoPlanoAtlas.Provider>{painelDeAjuda}{agente}{compra}{painelDeAjuda ? null : <StatusVoz />}{perguntaCidade}</ContextoLicenca.Provider></ContextoPlano.Provider></ContextoTrocarClaude.Provider></ContextoConectarClaude.Provider></ProvedorIdioma> }
   // Cortesia/teste vencido: nada funciona, nenhum menu, nenhuma Ajuda. Só o aviso e a compra (que fecha sozinha ao pagar).
   if (licencaNoApp.encerrado && tela !== TELA_ATIVACAO) {
     return <>{<AcessoEncerrado encerrado={licencaNoApp.encerrado} onComprar={abrirCompra} onTrocarConta={trocarConta} onConferir={licencaNoApp.conferir} />}{compra}</>
@@ -736,7 +753,7 @@ export function AppDesktop({ ponte = ponteInicial(), api, claude, contas, celula
   else if (ativo === 'obras' && fluxo === 'estilo' && obraAtual) conteudo = <Estilo obra={obraAtual} arquivos={ponteArquivos} estilo={ponteEstilo} onAvancar={ORDEM_ETAPAS.indexOf(alcancada) > 1 ? () => setFluxo('batismo') : undefined} onVoltar={() => setFluxo(relatoDaObra !== null ? 'ideia' : 'lista')} onConcluir={(r) => { setEstiloEscolhido(r.estilo); void pontePrototipo.pintar?.(obraAtual.pasta, obraAtual.nome, r.estilo).catch(() => {}); setFluxo('batismo') }} />
   else if (ativo === 'obras' && abrindoObra) conteudo = <SemObra rotulo="ABRINDO A OBRA" titulo={`Abrindo ${abrindoObra}...`} texto="O Atlas está conferindo as telas desta obra. Leva um instante." />
   else if (ativo === 'obras' && fluxo === 'telas' && obraAtual && contasNoDesenho === obraAtual.pasta) conteudo = <div className="at-cnd-trilha"><FaixaDesenho pasta={obraAtual.pasta} progresso={pontePrototipo.progresso ? (p) => pontePrototipo.progresso!(p) : undefined} onVoltar={voltarAsTelas} />{situacaoContas === undefined && ponteLigar ? <ConferindoContas /> : <Contas porQue={motivoDasContas(situacaoContas)} contas={ponteContas} ligar={ponteLigar ?? undefined} resend={ponteResend} navegador={modoFixture() ? undefined : ponte.navegador} rotuloFim="Tudo ligado · Voltar às telas →" onVoltar={voltarAsTelas} onContinuar={voltarAsTelas} onPedirAjuda={pedirAjudaPasso} />}</div>
-  else if (ativo === 'obras' && fluxo === 'telas' && obraAtual) conteudo = <Prototipo key={pedidoDoPlano} obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setFluxo('batismo')} onConcluir={() => { setPedidoDoPlano(''); setFluxo('contas') }} pedidoInicial={pedidoDoPlano} teste={naTelaDoTeste} contasNoDesenho={ponteLigar && !naTelaDoTeste ? { situacao: () => ponteLigar.situacao(), onLigar: () => setContasNoDesenho(obraAtual.pasta) } : undefined} />
+  else if (ativo === 'obras' && fluxo === 'telas' && obraAtual) conteudo = <Prototipo key={`${pedidoDoPlano}${voltaDasTelas || ''}`} obra={obraAtual} estilo={estiloEscolhido} prototipo={pontePrototipo} arquivos={ponteArquivos} onVoltar={() => setFluxo('batismo')} onConcluir={() => { setPedidoDoPlano(''); setFluxo('contas') }} pedidoInicial={pedidoDoPlano} teste={naTelaDoTeste} contasNoDesenho={ponteLigar && !naTelaDoTeste ? { situacao: () => ponteLigar.situacao(), onLigar: () => setContasNoDesenho(obraAtual.pasta) } : undefined} />
   else if (ativo === 'obras' && fluxo === 'batismo' && obraAtual) conteudo = <Batismo obra={obraAtual} batismo={ponteBatismo} nomes={ponteNomes} arquivos={ponteArquivos} onVoltar={() => setFluxo('estilo')} onConcluir={() => setFluxo('telas')} />
   else if (ativo === 'cronograma') conteudo = obraAtual ? <CronogramaDaObra obra={obraAtual} painel={pontePainel} /> : <p>Escolha uma obra para ver o cronograma dela.</p>
   else if (ativo === 'desempenho') conteudo = obraAtual ? <DesempenhoDaObra obra={obraAtual} painel={pontePainel} posobra={pontePosObra} /> : <p>Escolha uma obra para ver o desempenho dela.</p>

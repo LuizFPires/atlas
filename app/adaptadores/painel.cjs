@@ -511,6 +511,12 @@ function criarPainel({ raiz, modos, construcao, shell, kitDir = process.env.ATLA
       linha.parar(pasta)
     },
 
+    /** Tira a pausa sem religar a linha (Força total: quem religa é a conferência do conserto). */
+    async soltar(pasta) {
+      pastaDaObra(raiz, pasta)
+      gravarEstadoLocal(pasta, { ...lerEstadoLocal(pasta), pausada: false })
+    },
+
     async continuar(pasta) {
       pastaDaObra(raiz, pasta)
       gravarEstadoLocal(pasta, { ...lerEstadoLocal(pasta), pausada: false })

@@ -6,6 +6,7 @@
 //  - Colocar no ar / publicar a versão nova / corrigir a vistoria;
 //  - Pedir mudança depois de pronta (o Atlas explica antes, você dá o OK) e publicar ou descartar o que ficou pronto.
 // Nada aqui faz o trabalho: o celular deixa o pedido e o notebook faz, com o Claude do cliente.
+import { LinkForca } from './ForcaCelular'
 import { semOsQueJaEntraram } from './pedidos-esperando'
 import { fraseDoResultado, resumoRevisao, type EstadoRevisao, type ResultadoRevisao } from '../app/ponte-revisao'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -276,6 +277,7 @@ export function FolhaContas({ notebook, ligado, pedir, onFechar }: { notebook: N
           )}
           {notebook?.loginErro && <p role="alert" className="cel-sub cel-erro">{notebook.loginErro}</p>}
           {avisos}
+          <LinkForca />
         </div>
       </div>
     </div>

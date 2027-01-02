@@ -199,7 +199,7 @@ const { criarDiagnostico } = require('./adaptadores/diagnostico.cjs')
 // M41 (O4): as 10 conferências quando o vigia desiste (internet, Claude, cota, contas, pasta, instruções, disco, trabalho da etapa).
 const diagnostico = criarDiagnostico({ raiz: obras.raiz(), internet: async () => net.isOnline(), claudeEstado: estadoClaude, contas: contasCli, kitDiretorio: (pasta) => kit.diretorio(pasta),
   espacoLivre: (dir) => { const s = require('node:fs').statfsSync(dir); return s.bavail * s.bsize } })
-const vigia = criarVigia({ diario, devolver: (p) => posobra.recuperar(String(p), { sozinho: true }), conferencia: { pendente: (p) => posobra.conferenciaPendente(String(p)), fazer: async (p) => { await garantirObra(String(p)); return posobra.conferir(String(p)) } }, correcoes: { pendente: (p) => posobra.temFila(String(p)), aplicar: async (p) => { await garantirObra(String(p)); return posobra.aplicarFila(String(p)) } }, diagnosticar: (pasta) => diagnostico.diagnosticar(pasta), preCondicoes: (pasta) => diagnostico.podeTrabalhar(pasta), raiz: obras.raiz(), construcao, garantirKit: (pasta) => garantirObra(String(pasta)), listar: () => obras.listar(),
+const vigia = criarVigia({ diario, devolver: (p) => posobra.recuperar(String(p), { sozinho: true }), conferencia: { pendente: (p) => posobra.conferenciaPendente(String(p)), fazer: async (p) => { await garantirObra(String(p)); return posobra.conferir(String(p)) } }, correcoes: { pendente: (p) => !forcaTotal.aberta(String(p)) && posobra.temFila(String(p)), aplicar: async (p) => { await garantirObra(String(p)); return posobra.aplicarFila(String(p)) } }, diagnosticar: (pasta) => diagnostico.diagnosticar(pasta), preCondicoes: (pasta) => diagnostico.podeTrabalhar(pasta), raiz: obras.raiz(), construcao, garantirKit: (pasta) => garantirObra(String(pasta)), listar: () => obras.listar(),
   fila: filaObras, comecarDaFila: async (pasta) => { await garantirObra(String(pasta)); await painel.continuar(String(pasta)) },
   // Desistiu de religar sozinho: avisa NA HORA, mesmo com o Atlas minimizado (o painel também mostra o alerta com o motivo).
   aoPrecisar: (pasta, motivo, fala) => { avisarNoCelular('parou', pasta, motivo); void avisarNoComputador({ pasta, nome: nomeDaObra(pasta) }, motivo, fala) } })
@@ -402,11 +402,14 @@ const noAr = criarNoAr({
   vizinho: { entrar: (ref, chave, email, senha) => entrarSupabase(ref, chave, email, senha), rest: (ref, chave, portador, metodo, tabela, filtro, corpo) => restDaObra(ref, chave, portador, metodo, tabela, filtro, corpo) },
   perguntar: (pasta, pedido) => disparoLeve.perguntar(pasta, pedido, { permitirGit: true, tipo: 'vistoria' }),
   linhaRodando: (pasta) => construcao.linha.rodando(pasta),
+  puxarMain: (dir) => estadoDaObra.puxar(dir),
+  ocupada: (pasta) => forcaTotal.aberta(String(pasta)),
   // Conserto sozinho (Luiz, 04/12/2026): defeito da obra na publicação não espera o cliente tocar em "Corrigir e continuar".
   corrigirSozinho: true,
   // A parada "a Vercel não publica a main sozinha" se resolve quando o Atlas publica: fecha aqui (04/12/2026).
-  aoFicarNoAr: async (pasta) => {
-    anotarEntrega(pasta, 'entrega', 'Colocar no ar terminou: o sistema está no ar com a versão nova.')
+  // O Atlas só diz "versão nova" quando conferiu que publicou a mais nova do GitHub (FIO, 02/01/2027).
+  aoFicarNoAr: async (pasta, como) => {
+    anotarEntrega(pasta, 'entrega', como && como.versaoCerta === false ? 'Colocar no ar terminou, com a versão que estava neste computador. Não consegui conferir no GitHub se há uma mais nova.' : 'Colocar no ar terminou: o sistema está no ar com a versão nova.')
     // A tela promete avisar no celular quando terminar (auditoria de 04/12/2026: prometia e não avisava).
     void avisoCelular.avisar('O sistema está no ar', `${nomeDaObra(String(pasta))} já abre no endereço de verdade. Abra o Atlas para ver.`)
     return ocorrencias.fecharDaPublicacao(String(pasta))
@@ -666,8 +669,8 @@ handle('atlas:objetivo:provar', (pasta, funcionou) => objetivos.provar(String(pa
 handle('atlas:painel:ler', (pasta) => painel.ler(String(pasta)))
 handle('atlas:painel:atividade', (pasta) => painel.atividade(String(pasta)))
 handle('atlas:painel:pausar', (pasta) => painel.pausar(String(pasta)))
-handle('atlas:painel:continuar', async (pasta) => { if (!perguntaAberta(dirDaObraVez(pasta))) vigia.zerar(String(pasta)); await garantirObra(String(pasta)); return painel.continuar(String(pasta)) })
-handle('atlas:painel:aprovar', async (pasta) => { await garantirObra(String(pasta)); return painel.aprovarEtapa(String(pasta)) })
+handle('atlas:painel:continuar', async (pasta) => { semClaudeDireto(pasta); if (!perguntaAberta(dirDaObraVez(pasta))) vigia.zerar(String(pasta)); await garantirObra(String(pasta)); return painel.continuar(String(pasta)) })
+handle('atlas:painel:aprovar', async (pasta) => { semClaudeDireto(pasta); await garantirObra(String(pasta)); return painel.aprovarEtapa(String(pasta)) })
 handle('atlas:painel:modo', (pasta, modo) => painel.aplicarModo(String(pasta), String(modo)))
 ipcMain.on('atlas:painel:endereco', (e, pasta) => { e.returnValue = confiavel(e) ? painel.enderecoCanteiro(String(pasta)) : null })
 handle('atlas:painel:teste', (pasta) => painel.abrirTeste(String(pasta)))
@@ -677,12 +680,12 @@ handle('atlas:painel:projeto', (pasta) => painel.projeto(String(pasta)))
 handle('atlas:painel:consumo', (pasta) => painel.consumo(String(pasta)))
 handle('atlas:painel:cronograma', (pasta) => painel.cronograma(String(pasta)))
 handle('atlas:painel:desempenho', (pasta) => painel.desempenho(String(pasta)))
-handle('atlas:painel:decidir', async (pasta, rotulo) => { await garantirObra(String(pasta)); return painel.decidir(String(pasta), String(rotulo ?? '').slice(0, 80)) })
+handle('atlas:painel:decidir', async (pasta, rotulo) => { semClaudeDireto(pasta); await garantirObra(String(pasta)); return painel.decidir(String(pasta), String(rotulo ?? '').slice(0, 80)) })
 
 // Retomar (F12): obra em andamento ao abrir o app e "Continuar obra".
 handle('atlas:retomar:andamento', () => retomar.obraEmAndamento())
 handle('atlas:retomar:paradas', () => retomar.paradas())
-handle('atlas:retomar:continuar', async (pasta) => { await garantirObra(String(pasta)); return retomar.continuar({ pasta: String(pasta) }) })
+handle('atlas:retomar:continuar', async (pasta) => { semClaudeDireto(pasta); await garantirObra(String(pasta)); return retomar.continuar({ pasta: String(pasta) }) })
 
 // Cota do plano (F10): ler o estado, retomar quando o Claude voltou a responder. A vigia retoma sozinha (sem clique) as obras paradas por cota.
 handle('atlas:cota:ler', (pasta) => cota.ler(String(pasta)))
@@ -841,7 +844,7 @@ handle('atlas:revisao:dispensar', (pasta) => revisaoGeral.dispensar(String(pasta
 
 // Pós-obra (F14): entender (só explica) e executar (exige licença em dia; mesmo pipeline da obra).
 handle('atlas:posobra:entender', (pasta, pedido) => posobra.entender(String(pasta), pedido))
-handle('atlas:posobra:executar', async (pasta, pedido, plano) => { await garantirObra(String(pasta)); return posobra.executar(String(pasta), pedido, plano) })
+handle('atlas:posobra:executar', async (pasta, pedido, plano) => { semClaudeDireto(pasta); await garantirObra(String(pasta)); return posobra.executar(String(pasta), pedido, plano) })
 handle('atlas:posobra:historico', (pasta) => posobra.historico(String(pasta)))
 // Luiz (09/12/2026): o pedido guardado do "Enviar" até o "Pode fazer".
 handle('atlas:posobra:guardado', (pasta) => posobra.guardado(String(pasta)))
@@ -849,7 +852,7 @@ handle('atlas:posobra:descartarGuardado', (pasta) => posobra.descartarGuardado(S
 handle('atlas:posobra:previa', async (pasta, pedido, plano, ajuste) => { await garantirObra(String(pasta)); return posobra.previa(String(pasta), pedido, plano, ajuste == null ? undefined : String(ajuste).slice(0, 2000)) })
 handle('atlas:posobra:previaPendente', (pasta) => posobra.previaPendente(String(pasta)))
 handle('atlas:posobra:descartarPrevia', (pasta) => posobra.descartarPrevia(String(pasta)))
-handle('atlas:posobra:naoFicou', async (pasta, id, texto, prints) => { await garantirObra(String(pasta)); return posobra.naoFicou(String(pasta), String(id), String(texto ?? '').slice(0, 4000), Array.isArray(prints) ? prints.map(String).slice(0, 10) : []) })
+handle('atlas:posobra:naoFicou', async (pasta, id, texto, prints) => { semClaudeDireto(pasta); await garantirObra(String(pasta)); return posobra.naoFicou(String(pasta), String(id), String(texto ?? '').slice(0, 4000), Array.isArray(prints) ? prints.map(String).slice(0, 10) : []) })
 handle('atlas:posobra:revisoes', (pasta) => posobra.revisoes(String(pasta)))
 handle('atlas:posobra:cancelar', (pasta, id) => posobra.cancelar(String(pasta), String(id)))
 handle('atlas:posobra:comoFicou', (pasta, id) => posobra.comoFicou(String(pasta), String(id)))
@@ -864,12 +867,12 @@ handle('atlas:posobra:testarProntas', async (pasta) => { await garantirObra(Stri
 handle('atlas:posobra:decidirTela', (pasta, id, tela, decisao, quer) => posobra.decidirTela(String(pasta), String(id), String(tela), decisao === 'aprovada' || decisao === 'ajustar' ? decisao : null, String(quer ?? '').slice(0, 2000)))
 handle('atlas:posobra:ajustarPedido', async (pasta, id, texto) => { await garantirObra(String(pasta)); return posobra.ajustarPedido(String(pasta), String(id), String(texto ?? '').slice(0, 2000)) })
 handle('atlas:posobra:tirarPedido', (pasta, id) => posobra.tirarPedido(String(pasta), String(id)))
-handle('atlas:posobra:construirSemVer', async (pasta, id) => { await garantirObra(String(pasta)); return posobra.construirSemVer(String(pasta), String(id)) })
+handle('atlas:posobra:construirSemVer', async (pasta, id) => { semClaudeDireto(pasta); await garantirObra(String(pasta)); return posobra.construirSemVer(String(pasta), String(id)) })
 handle('atlas:posobra:servicoDepois', async (pasta, id) => { await garantirObra(String(pasta)); return posobra.servicoDepois(String(pasta), String(id)) })
 handle('atlas:servicos:guardar', (pasta, id, chave) => servicosFora.guardar(String(pasta), String(id), String(chave ?? '').slice(0, 1000)))
 handle('atlas:servicos:retestar', (pasta, id) => servicosFora.retestar(String(pasta), String(id)))
 handle('atlas:servicos:abrir', async (id, destino) => { const s = require('./adaptadores/servicos.cjs').CATALOGO.servicos.find((x) => x.id === String(id)); const u = s && (destino === 'saldo' ? s.chave && s.chave.saldo : destino === 'chaves' ? s.chave && s.chave.criar : s.site); if (!u || !/^https:\/\//.test(u)) throw new Error('site-desconhecido'); await shell.openExternal(u) })
-handle('atlas:posobra:implementarAprovados', async (pasta) => { await garantirObra(String(pasta)); return posobra.implementarAprovados(String(pasta)) })
+handle('atlas:posobra:implementarAprovados', async (pasta) => { semClaudeDireto(pasta); await garantirObra(String(pasta)); return posobra.implementarAprovados(String(pasta)) })
 // Pedido que ficou na fila (Atlas reaberto, Claude sem cota): o Atlas volta a desenhar ao abrir e a cada 5 minutos.
 const desenharListas = async () => { try { for (const o of await obras.listar()) { const pasta = String(o.pasta || o); if ((await posobra.listaPedidos(pasta).catch(() => [])).some((x) => x.estado === 'fila')) { await garantirObra(pasta).catch(() => {}); posobra.desenharLista(pasta).catch(() => {}) } } } catch { /* sem obras */ } }
 app.whenReady().then(() => { setTimeout(desenharListas, 20_000); setInterval(desenharListas, 5 * 60_000).unref?.() })
@@ -900,6 +903,24 @@ handle('atlas:sucesso:investigar', (pedido) => agenteSucesso.investigar(pedido))
 handle('atlas:sucesso:resumo', () => agenteSucesso.resumo())
 handle('atlas:sucesso:nivel', (n) => agenteSucesso.mudarNivel(String(n)))
 handle('atlas:sucesso:longe', async (titulo, texto) => { await avisoCelular.avisar(String(titulo || '').slice(0, 60), String(texto || '').slice(0, 180)) })
+// Força total (Luiz, 02/01/2027): o recurso máximo abre o Claude de verdade, na conta do dono, com a obra em pausa.
+const forcaTotal = require('./adaptadores/forca-total.cjs').criarForcaTotal({
+  raiz: obras.raiz(), painel, prototipo, repoDaPasta, nomeDaObra, idioma: () => idiomaDoDono,
+  git: (args, { cwd, timeoutMs = 60_000 } = {}) => rodarProcesso('git', args, { env: envMinimo({ GIT_CONFIG_NOSYSTEM: '1', ...contasCli.envDaLinha(process.env.PATH || process.env.Path || '') }), cwd, timeoutMs }),
+  autor: (dir) => require('./adaptadores/autor-git.cjs').garantirAutor(dir, require('./adaptadores/construcao.cjs').caminhoGh()),
+  linhaRodando: (pasta) => construcao.linha.rodando(pasta),
+  publicando: (pasta) => ['rodando', 'corrigindo'].includes(noAr.estado(pasta).fase),
+  naNuvem: (pasta) => { const v = vezDaObra.situacao(pasta); return !!(v && v.pega === false && v.com === 'nuvem') },
+  // O link é montado no processo principal: nada da tela vira endereço.
+  abrirLink: (url) => shell.openExternal(url), temApp: () => !!app.getApplicationNameForProtocol('claude://'),
+  diario: (pasta, texto) => anotarEntrega(pasta, 'info', texto),
+})
+const semClaudeDireto = (pasta) => { if (forcaTotal.aberta(String(pasta))) throw new Error('claude-com-a-obra') }
+handle('atlas:forca:estado', (pasta) => forcaTotal.estado(pasta ? String(pasta) : null))
+handle('atlas:forca:naoDeu', (pasta) => forcaTotal.naoDeu(String(pasta)))
+handle('atlas:forca:resolvido', (pasta) => forcaTotal.resolvido(String(pasta)))
+handle('atlas:forca:abrir', (pasta, o) => forcaTotal.abrir(pasta ? String(pasta) : null, { tela: o && typeof o.tela === 'string' ? o.tela.slice(0, 300) : '', historico: o && Array.isArray(o.historico) ? o.historico.slice(-20) : [], onde: o && o.onde === 'celular' ? 'celular' : 'computador' }))
+handle('atlas:forca:voltou', (pasta, resolveu) => forcaTotal.voltou(String(pasta), resolveu !== false))
 handle('atlas:ajuda:pagina', (id) => ajuda.abrirPagina(String(id)))
 handle('atlas:ajuda:print', (pasta) => ajuda.tirarPrint(pasta ? String(pasta) : undefined))
 handle('atlas:ajuda:anexar', (pasta) => ajuda.anexarImagem(pasta ? String(pasta) : undefined))

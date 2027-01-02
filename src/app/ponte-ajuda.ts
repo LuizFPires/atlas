@@ -59,6 +59,7 @@ export const PAGINAS_OFICIAIS = {
   'supabase-painel': { nome: 'Painel do Supabase', url: 'https://supabase.com/dashboard' },
   'claude-login': { nome: 'Entrar no Claude', url: 'https://claude.ai/login' },
   'claude-planos': { nome: 'Planos do Claude', url: 'https://claude.ai/upgrade' },
+  'claude-app': { nome: 'Baixar o aplicativo do Claude', url: 'https://claude.ai/download' },
   'registro-br': { nome: 'Registro.br', url: 'https://registro.br' },
 } as const
 export type PaginaId = keyof typeof PAGINAS_OFICIAIS

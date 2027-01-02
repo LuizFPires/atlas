@@ -358,6 +358,14 @@ contextBridge.exposeInMainWorld('atlasDesktop', {
     printCopiado: () => chamar('atlas:ajuda:printCopiado'),
     fotoDoCelular: (pasta, dataUrl) => chamar('atlas:ajuda:fotoCelular', pasta ? String(pasta) : undefined, String(dataUrl ?? '')),
   },
+  /** Força total: abrir o Claude de verdade com o problema escrito. O link é montado no processo principal. */
+  forca: {
+    estado: (pasta) => chamar('atlas:forca:estado', pasta ? String(pasta) : null),
+    naoDeu: (pasta) => chamar('atlas:forca:naoDeu', String(pasta)),
+    resolvido: (pasta) => chamar('atlas:forca:resolvido', String(pasta)),
+    abrir: (pasta, o) => chamar('atlas:forca:abrir', pasta ? String(pasta) : null, JSON.parse(JSON.stringify(o ?? {}))),
+    voltou: (pasta, resolveu) => chamar('atlas:forca:voltou', String(pasta), resolveu !== false),
+  },
   casos: {
     enviar: (caso) => chamar('atlas:casos:enviar', JSON.parse(JSON.stringify(caso ?? {}))),
   },

@@ -2,6 +2,7 @@
 // voltar para o app). Subir vale na hora e cobra só a diferença no cartão de sempre; descer vale no fim do período pago, mostra
 // o que deixa de ter e quais computadores param; os últimos pagamentos têm etiqueta colorida. No teste grátis: "Assine o
 // Atlas", com o pagamento na página segura da Stripe (Apple Pay, cartão ou Pix). Protótipo: docs/prototipos/plano-no-celular.
+import { RaioForca } from './ForcaCelular'
 import { useCallback, useEffect, useState } from 'react'
 import { Icone } from '../ui'
 import { documentoBR, mascaraDocumento } from '../web/documento'
@@ -38,7 +39,8 @@ function Topo({ titulo, onVoltar }: { titulo: string; onVoltar: () => void }) {
   return (
     <header className="cel-topo" style={{ justifyContent: 'flex-start' }}>
       <button type="button" className="cel-voltar" aria-label="Voltar" onClick={onVoltar}><Icone nome="chevron" /></button>
-      <span className="cel-rotulo">{titulo}</span>
+      <span className="cel-rotulo" style={{ flex: 1 }}>{titulo}</span>
+      <RaioForca />
     </header>
   )
 }

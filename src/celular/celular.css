@@ -702,3 +702,15 @@ button.cel-cartao { color: var(--text); }
 
 /* A internet do celular oscilou: o pedido está sendo mandado de novo sozinho (fora do .cel: cores próprias). */
 .cel-rede { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; right: 12px; max-width: 456px; margin: 0 auto; padding: 12px 16px; border-radius: 14px; background: #2A3A12; border: 1px solid #C6F135; color: #EDEFEA; font: 500 15px/1.4 'Geist', system-ui, sans-serif; }
+
+/* Força total (02/01/2027): o raio no alto de toda tela e o link na conversa com o Claude. */
+.cel-raio { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--lime); cursor: pointer; }
+.cel-raio svg { width: 20px; height: 20px; }
+.cel-forca__tit { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; }
+.cel-forca__tit svg { width: 20px; height: 20px; color: var(--lime); }
+.cel-forca__discreto { min-height: 36px; font-size: 13.5px; font-weight: 500; color: var(--mute); text-decoration: underline; }
+a.cel-botao.cel-forca__abrir { color: var(--onLime); text-decoration: none; }
+a.cel-link.cel-forca__abrir { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.cel-topo__dir { display: flex; align-items: center; gap: 4px; }
+.cel-raio--nome { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--cardB); border-radius: 999px; font: 600 13.5px 'Geist', sans-serif; white-space: nowrap; }
+.cel-raio--nome span { color: var(--text); }

@@ -41,6 +41,8 @@ import type { ResumoTesteCelular } from '../app/teste-celular'
 import './celular.css'
 import { localDaTela, fusoDaTela } from '../i18n/formato'
 import { Alca } from './Alca'
+import { ContextoForcaCelular, FolhaForca, LinkForca, RaioForca } from './ForcaCelular'
+import { telaComPalavras } from '../app/forca-contexto'
 // Os painéis do representante e do administrador só carregam para quem entra nesses perfis.
 const PerfilRepresentante = lazy(() => import('../web/PaineisNoApp').then((m) => ({ default: m.PerfilRepresentante })))
 const JeitosCelular = lazy(() => import('./JeitosCelular').then((m) => ({ default: m.JeitosCelular })))
@@ -59,7 +61,7 @@ function Voltar({ onClick, rotulo }: { onClick: () => void; rotulo: string }) {
 function Cabecalho({ rotulo, onVoltar, voltarRotulo, etapa }: { rotulo: string; onVoltar: () => void; voltarRotulo: string; etapa?: number }) {
   return (
     <>
-      <header className="cel-topo"><Voltar onClick={onVoltar} rotulo={voltarRotulo} /><span className="cel-rotulo">{rotulo}</span><span style={{ width: 44 }} /></header>
+      <header className="cel-topo"><Voltar onClick={onVoltar} rotulo={voltarRotulo} /><span className="cel-rotulo">{rotulo}</span><RaioForca /></header>
       {etapa && <div className="cel-etapas" aria-hidden="true">{[1, 2, 3].map((n) => <span key={n} className={n <= etapa ? 'on' : ''} />)}</div>}
     </>
   )
@@ -96,7 +98,7 @@ function Entrar({ api, onEntrou }: { api: ApiCelular; onEntrou: (email: string) 
   const agir = async (f: () => Promise<void>) => { setErro(''); setIndo(true); try { await f() } catch (e) { setErro((e as Error).message || 'Não deu certo: o servidor do Atlas não respondeu (pode ser a internet do celular). Confira a conexão e tente de novo.') } finally { setIndo(false) } }
   return (
     <main className="cel">
-      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span></header>
+      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span><RaioForca comNome /></header>
       <div className="cel-corpo">
         <img src={canteiro} alt="O canteiro do Atlas: um prédio subindo" style={{ width: '100%', height: 220, objectFit: 'cover', borderRadius: 20 }} />
         <h1 className="cel-titulo">A sua obra, no bolso.</h1>
@@ -240,7 +242,7 @@ function Obras({ perfilTopo, estado, obras, nome, onNova, onProntos, onAbrirObra
   const c = estado?.computador
   return (
     <main className="cel">
-      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span>{perfilTopo}</header>
+      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span><span className="cel-topo__dir"><RaioForca comNome />{perfilTopo}</span></header>
       <div className="cel-corpo">
         <div><span className="cel-rotulo">{nome && nome !== 'Convidado' ? `Olá, ${nome}` : 'Olá'}</span><h1 className="cel-titulo">Minhas obras</h1></div>
         <button type="button" className="cel-cartao cel-linha" style={{ flexDirection: 'row', textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit' }} onClick={onNotebook}>
@@ -889,6 +891,7 @@ function ObraTela({ atualizando = false, abasLembradas, atividade = null, vistoE
         <Voltar onClick={onVoltar} rotulo="Voltar para Minhas obras" />
         <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}><span className="cel-forte" style={{ fontSize: 17 }}>{nome}</span>
           <span className="cel-sub"><span className={`cel-ponto ${pausada ? 'cel-ponto--off' : 'cel-ponto--vivo'}`} />{!obra ? 'Começando a obra no notebook' : pausada ? 'Parada' : obra.estado === 'pronta' ? 'Pronta' : rotuloDoLugar(nuvem, !ligado ? notebookDesligado(vistoEm) : obra.ativa_agora ? 'Construindo agora no notebook' : 'Em andamento no notebook')}</span></span>
+        <RaioForca />
       </header>
       {painel('obra', <>
         {/* Luiz, 11/12/2026 09h26 (protótipo "B com C"): anel de avanço, equipe trabalhando agora e a linha do tempo dos andares. */}
@@ -1064,7 +1067,7 @@ function LigarFaceId({ onLigar, onAgoraNao }: { onLigar: () => Promise<void>; on
   const [indo, setIndo] = useState(false)
   return (
     <main className="cel">
-      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span></header>
+      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span><RaioForca comNome /></header>
       <div className="cel-corpo cel-face">
         <span className="cel-face-ico" aria-hidden="true"><Icone nome="rosto" tamanho={44} /></span>
         <span className="cel-rotulo cel-face-rot">Você entrou</span>
@@ -1085,7 +1088,7 @@ function AbrirComFaceId({ nome, onConferir, onCodigo }: { nome: string; onConfer
   const [indo, setIndo] = useState(false)
   return (
     <main className="cel">
-      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span></header>
+      <header className="cel-topo"><span className="cel-marca"><Monograma largura={34} altura={19} />ATLAS</span><RaioForca comNome /></header>
       <div className="cel-corpo cel-face">
         <img src={canteiro} alt="" style={{ width: '100%', height: 200, objectFit: 'cover', borderRadius: 20, opacity: 0.9 }} />
         <span className={`cel-face-ico${falhou ? ' cel-face-ico--falhou' : ' cel-face-pulso'}`} aria-hidden="true"><Icone nome="rosto" tamanho={44} /></span>
@@ -1110,7 +1113,11 @@ interface PropsApp { api: ApiCelular; intervalo?: number; faceId?: FaceId; recar
 export function AppCelular(props: PropsApp) {
   const [t, setT] = useState<TelaDoCelular | null>(null)
   const [demora, setDemora] = useState(false)
-  return <>{demora && <p className="cel-rede" role="status">A internet do celular oscilou. Seu pedido está guardado aqui e vai sozinho assim que ela voltar.</p>}<TelasDoApp {...props} aoMudar={setT} aoDemorar={setDemora} />{t && <AgenteCelular t={t} api={props.api} />}</>
+  // Força total (Luiz, 02/01/2027): abre de qualquer tela do app. null = fechado; a obra é a da tela (ou a da conversa com o Claude).
+  const [forca, setForca] = useState<{ obra: string | null } | null>(null)
+  const abrirForca = useCallback((obra?: string | null) => setForca({ obra: obra ?? null }), [])
+  const obraDaForca = forca?.obra ?? t?.obraId ?? null
+  return <ContextoForcaCelular.Provider value={abrirForca}>{demora && <p className="cel-rede" role="status">A internet do celular oscilou. Seu pedido está guardado aqui e vai sozinho assim que ela voltar.</p>}<TelasDoApp {...props} aoMudar={setT} aoDemorar={setDemora} />{t && <AgenteCelular t={t} api={props.api} />}{forca && <FolhaForca nome={(obraDaForca && (t?.estado?.projetos.find((p) => p.obra_id === obraDaForca)?.nome || t?.estado?.momentos[obraDaForca]?.forca?.nome)) || ''} tela={telaComPalavras(t?.tela === 'projeto' ? 'telas' : t?.tela ?? '')} momento={obraDaForca ? t?.estado?.momentos[obraDaForca] : null} idioma={(() => { try { return localStorage.getItem(CHAVE_IDIOMA) === 'en' ? 'en' as const : 'pt' as const } catch { return 'pt' as const } })()} pedir={obraDaForca ? (dados) => props.api.pedir('ajuda', obraDaForca, dados) : null} onFechar={() => setForca(null)} />}</ContextoForcaCelular.Provider>
 }
 function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RECARREGAR, perfis, aoMudar, aoDemorar }: PropsApp & { aoMudar: (t: TelaDoCelular | null) => void; /** Um pedido está demorando a sair (internet do celular). */ aoDemorar?: (d: boolean) => void }) {
   // Luiz (09/12/2026, 22h27): o iPhone volta o app de onde parou, sem recarregar, e ele ficava na versão velha.
@@ -1269,12 +1276,13 @@ function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RE
   )
   const folhaMenu = folha === 'ajuda' ? (obraClaude ? (
     <FolhaAjuda
-      m={{ nivel: 'esperando', selo: '', rotulo: '', titulo: nomeClaude ?? '', texto: '', acoes: [], ajuda: estado?.momentos[obraClaude]?.ajuda ?? [] }}
+      m={{ nivel: 'esperando', selo: '', rotulo: '', titulo: nomeClaude ?? '', texto: '', acoes: [], ajuda: estado?.momentos[obraClaude]?.ajuda ?? [], forca: estado?.momentos[obraClaude]?.forca }}
       ligado={ligado}
       pedir={async (tipo, dados) => { await pedir(tipo, obraClaude, dados) }}
       onFechar={() => setFolha(null)}
       cabecalho={topoClaude}
       onFoto={(f) => void fotoAjuda(f)}
+      obraId={obraClaude}
       extra={avisoFoto ? <p className="cel-sub" role="status">{avisoFoto}</p> : undefined}
     />
   ) : (
@@ -1285,6 +1293,7 @@ function TelasDoApp({ api, intervalo = 4000, faceId = semFaceId, recarregar = RE
         <div className="cel-folha__topo">{topoClaude}<button type="button" className="cel-voltar" aria-label="Fechar o Claude" onClick={() => setFolha(null)}>✕</button></div>
         <p className="cel-sub">Comece uma obra em Nova obra: o Claude acompanha e resolve daqui.</p>
         {fotoClaude}
+        <LinkForca />
         {avisoFoto && <p className="cel-sub" role="status">{avisoFoto}</p>}
       </div>
     </div>

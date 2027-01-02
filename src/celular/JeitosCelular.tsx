@@ -1,6 +1,7 @@
 // M154 (Luiz, 19/12/2026, opção B): escolher o jeito do sistema pelo celular. Os 10 jeitos, um por vez, com as 5 telas do celular
 // passando de lado e as cores 60 · 30 · 10 (a do jeito e mais 5 combinações). "Quero este" e "Quero este, com um ajuste" viram um
 // pedido 'jeito' para o computador (ou para a nuvem): ele guarda o visual na obra e desenha o protótipo, como no computador.
+import { RaioForca } from './ForcaCelular'
 import { useState } from 'react'
 import { Icone } from '../ui/Icone'
 import { useVoz } from '../ui/voz'
@@ -60,7 +61,7 @@ export function JeitosCelular({ nome, jeitos, ligado, onVoltar, pedir }: Props) 
     <main className="cel">
       <header className="cel-topo">
         <button type="button" className="cel-voltar" aria-label="Voltar para Minhas obras" onClick={onVoltar}><Icone nome="chevron" /></button>
-        <span className="cel-rotulo">{nome}</span><span style={{ width: 44 }} />
+        <span className="cel-rotulo">{nome}</span><RaioForca />
       </header>
       <div className="cel-corpo">
         <h1 className="cel-titulo">Como o seu sistema vai parecer?</h1>

@@ -112,6 +112,8 @@ export interface PonteDesktop {
   /** Agente de sucesso, parte 2 (27/12/2026): percebe quem travou e investiga com o Claude. */
   sucesso?: import('./sucesso/ponte-sucesso').PonteSucesso
   ajuda?: PonteAjuda
+  /** Força total: abre o Claude de verdade, em qualquer momento. */
+  forca?: import('./ponte-forca').PonteForca
   casos?: PonteCasosAdmin
   publicar?: PontePublicar
   /** Colocar no ar com um clique (M56, no-ar.cjs). */
