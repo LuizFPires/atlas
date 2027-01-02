@@ -1170,6 +1170,57 @@ test('sem internet ou main daqui diferente da do GitHub: publica mesmo assim o q
   assert.ok(n.estado('ponto').avisos.some((a) => /não consegui buscar a versão mais nova no GitHub/i.test(a)), n.estado('ponto').avisos.join(' | '))
 })
 
+// FIO (02/01/2027, 11h49): a busca falhou por um instante, a versão nova já estava neste computador e a de dois dias antes foi para o
+// ar, com o diário dizendo "versão nova".
+const gitVelho = (o) => {
+  const ordem = []
+  let junto = !o.velha
+  const git = async (args) => {
+    ordem.push(args.join(' '))
+    if (args[0] === 'fetch') return { codigo: o.buscas && o.buscas.length ? o.buscas.shift() : 0, saida: '' }
+    if (args[0] === 'merge') { if (o.juntaNa && ordem.filter((x) => x.startsWith('merge --ff')).length >= o.juntaNa) junto = true; return { codigo: junto ? 0 : 128, saida: '' } }
+    if (args[0] === 'merge-base') return { codigo: junto ? 0 : 1, saida: '' }
+    if (args.includes('--abbrev-ref')) return { codigo: 0, saida: 'main\n' }
+    if (args[0] === 'rev-parse') return { codigo: 0, saida: `${'a'.repeat(40)}\n` }
+    return { codigo: 0, saida: 'https://github.com/ana/ponto.git\n' }
+  }
+  return { git, ordem, puxar: async () => { ordem.push('puxar'); if (o.puxarResolve) junto = true } }
+}
+const publicarCom = async (o) => {
+  const { raiz } = obra({ supabase: false })
+  const g = gitVelho(o)
+  const fim = []
+  const { d, chamadas } = deps({ git: g.git })
+  const n = criarNoAr({ raiz, ...d, esperar: async () => {}, puxarMain: g.puxar, ocupada: () => !!o.ocupada, aoFicarNoAr: async (_p, como) => { fim.push(como) } })
+  return { n, g, fim, chamadas, rodar: async () => { await n.iniciar('ponto', 'ponto'); await n._esperar('ponto'); return n.estado('ponto') } }
+}
+test('busca que falhou uma vez: tenta de novo, junta e publica a versão mais nova', async () => {
+  const x = await publicarCom({ velha: true, buscas: [128, 0], juntaNa: 1 })
+  const e = await x.rodar()
+  assert.ok(x.chamadas.vercel.some((v) => v.args[0] === 'deploy'))
+  assert.deepEqual(x.fim, [{ versaoCerta: true }])
+  assert.ok(!e.avisos.some((a) => /GitHub/.test(a)), e.avisos.join(' | '))
+})
+test('o git daqui não avança: usa o caminho cuidadoso e publica a mais nova', async () => {
+  const x = await publicarCom({ velha: true, puxarResolve: true })
+  await x.rodar()
+  assert.ok(x.g.ordem.includes('puxar')); assert.ok(x.chamadas.vercel.some((v) => v.args[0] === 'deploy')); assert.deepEqual(x.fim, [{ versaoCerta: true }])
+})
+test('sabe que a do GitHub é mais nova e não consegue trazer: não publica a velha e diz por quê', async () => {
+  const x = await publicarCom({ velha: true })
+  const e = await x.rodar()
+  assert.ok(!x.chamadas.vercel.some((v) => v.args[0] === 'deploy')); assert.equal(e.fase, 'erro'); assert.equal(e.erro.motivo, 'versao-velha'); assert.deepEqual(x.fim, [])
+})
+test('sem internet: publica o que tem aqui, mas não diz que é a versão nova', async () => {
+  const x = await publicarCom({ buscas: Array(20).fill(128) })
+  await x.rodar()
+  assert.deepEqual(x.fim, [{ versaoCerta: false }])
+})
+test('o Claude direto está com a obra: não publica por cima', async () => {
+  const x = await publicarCom({ ocupada: true })
+  await assert.rejects(x.rodar(), /claude-com-a-obra/)
+})
+
 test('versão nova: conta a main do GitHub (a linha faz o merge lá), não só a daqui', async () => {
   const { raiz } = obra({ supabase: false })
   const aqui = 'a'.repeat(40), la = 'b'.repeat(40)

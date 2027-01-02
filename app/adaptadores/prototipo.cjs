@@ -24,7 +24,7 @@ const fs = require('node:fs')
 const crypto = require('node:crypto')
 const path = require('node:path')
 const { caminhoSeguro, criarArquivoExclusivo } = require('../seguro.cjs')
-const { pastaDaObra, gravarAtomico, lerTexto, lerJson } = require('./obra-fs.cjs')
+const { pastaDaObra, pastaAtlas, gravarAtomico, lerTexto, lerJson } = require('./obra-fs.cjs')
 const { REGRA_CONTEUDO_CLIENTE, blocoDoCliente, umaLinha, comoDado, extrairJson, garantirSubpasta } = require('./projeto-comum.cjs')
 const { estiloValido } = require('./estilo.cjs')
 const { DIRECAO_DE_ARTE } = require('./prototipo-direcao.cjs')
@@ -1446,6 +1446,56 @@ function criarPrototipo({ raiz, disparo, plano = () => null, testeGratis = () =>
       garantirSubpasta(raiz, pasta, 'prototipo')
       gravarAtomico(caminhoSeguro(raiz, pasta, 'prototipo', 'atual.json'), JSON.stringify({ versao: 1, atual: numero }) + '\n')
       return ler(pasta)
+    },
+
+    // ---- Força total (02/01/2027): o Claude direto ajusta uma CÓPIA das telas; as versões guardadas não são tocadas ----
+    temTelas(pasta) { try { return ler(String(pasta)).versoes.length > 0 } catch { return false } },
+
+    /** Copia as telas da versão atual para prototipo/forca-total. Guarda de qual versão saíram. */
+    async emprestar(pasta) {
+      pasta = String(pasta)
+      const e = ler(pasta)
+      const atual = e.versoes.find((v) => v.numero === e.atual)
+      if (!atual) throw new Error('sem-prototipo')
+      const dir = caminhoSeguro(raiz, pasta, 'prototipo', 'forca-total')
+      fs.rmSync(dir, { recursive: true, force: true })
+      garantirSubpasta(raiz, pasta, 'prototipo', 'forca-total')
+      for (const t of atual.telas) fs.writeFileSync(caminhoSeguro(raiz, pasta, 'prototipo', 'forca-total', `${t.id}.html`), t.html)
+      pastaAtlas(raiz, pasta)
+      gravarAtomico(caminhoSeguro(raiz, pasta, '.atlas', 'forca-telas.json'), JSON.stringify({ versao: 1, de: e.atual }) + '\n')
+      return { telas: atual.telas.length }
+    },
+
+    /** O que mudou na cópia vira uma versão nova por cima da atual. Arquivo apagado não some com a tela. Tela que não passa na conferência: recusa tudo ('tela-recusada'). */
+    async receber(pasta) {
+      pasta = String(pasta)
+      return exclusivo(pasta, async () => {
+        const e = ler(pasta)
+        const atual = e.versoes.find((v) => v.numero === e.atual)
+        const de = (lerJson(caminhoSeguro(raiz, pasta, '.atlas', 'forca-telas.json')) || {}).de
+        const base = e.versoes.find((v) => v.numero === de) || atual
+        let nomes = []
+        try { nomes = fs.readdirSync(caminhoSeguro(raiz, pasta, 'prototipo', 'forca-total')).filter((n) => /\.html$/i.test(n)).sort() } catch { /* a pasta sumiu: nada mudou */ }
+        if (!atual || !nomes.length) return { mudou: false, versao: e.atual }
+        const mudadas = new Map()
+        const novas = []
+        for (const n of nomes) {
+          const id = n.slice(0, -5)
+          const html = lerTexto(caminhoSeguro(raiz, pasta, 'prototipo', 'forca-total', n), MAX_HTML)
+          const antes = base.telas.find((t) => t.id === id)
+          if (antes && html === antes.html) continue
+          if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id) || !html || !html.trim() || PERIGOSO.test(html) || html.includes('\0')) throw new Error('tela-recusada')
+          if (atual.telas.some((t) => t.id === id)) { mudadas.set(id, html); continue }
+          const titulo = umaLinha((/<title[^>]*>([^<]{1,80})<\/title>/i.exec(html) || [])[1], 60, '') || id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())
+          novas.push({ id, nome: titulo, aparelho: aparelhoDe(atual.telas[0] && atual.telas[0].aparelho), html })
+        }
+        if (!mudadas.size && !novas.length) return { mudou: false, versao: e.atual }
+        const telas = [...atual.telas.map((t) => (mudadas.has(t.id) ? { ...t, html: mudadas.get(t.id) } : t)), ...novas]
+        if (telas.length > MAX_TELAS_TOTAL) throw new Error('tela-recusada')
+        const versao = gravarVersao(pasta, 'Ajustado com o Claude (Força total)', telas, 'Ajustes feitos direto com o Claude')
+        fs.rmSync(caminhoSeguro(raiz, pasta, 'prototipo', 'forca-total'), { recursive: true, force: true })
+        return { mudou: true, versao, telas: mudadas.size + novas.length }
+      })
     },
   }
 }

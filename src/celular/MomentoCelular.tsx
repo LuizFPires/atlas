@@ -6,6 +6,7 @@ import { Icone } from '../ui/Icone'
 import { Microfone, useVoz } from '../ui'
 import type { MomentoCelular } from '../app/celular-remoto'
 import type { TipoPedido } from './api'
+import { LinkForca } from './ForcaCelular'
 import { Alca } from './Alca'
 
 type Pedir = (tipo: TipoPedido, dados?: Record<string, unknown>) => Promise<void>
@@ -88,7 +89,7 @@ export function CartaoMomento({ m, ligado, pedir, onContas, soBotoes = false, se
 }
 
 /** A conversa com a Ajuda do Atlas pelo celular. A resposta vem do notebook (ele conversa com o Claude do cliente). */
-export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFoto, falar = false }: { m: MomentoCelular; ligado: boolean; pedir: Pedir; onFechar: () => void
+export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFoto, obraId, falar = false }: { /** A obra desta conversa (Força total). */ obraId?: string | null; m: MomentoCelular; ligado: boolean; pedir: Pedir; onFechar: () => void
   /** Luiz (25/12/2026 16h39): "Falar com o Atlas", o botão do meio da obra. A mesma conversa, com o nome e a pergunta da porta. */
   falar?: boolean
   /** Aba Claude (09/12/2026): o topo com a obra que ele olha e o que ele vê; sem isso, o topo da parada. */
@@ -138,6 +139,7 @@ export function FolhaAjuda({ m, ligado, pedir, onFechar, cabecalho, extra, onFot
           <div ref={fim} />
         </div>
         {extra}
+        <LinkForca forca={m.forca} obraId={obraId} />
         {erro && <p role="alert" className="cel-sub cel-erro">{erro}</p>}
         {/* Luiz (09/12/2026, 19h00): sem menus rápidos; campo como no WhatsApp (câmera dentro, microfone que vira enviar). */}
         <form className="cel-folha__in-campo cel-zap" onSubmit={(e) => { e.preventDefault(); void enviar(campo) }}>

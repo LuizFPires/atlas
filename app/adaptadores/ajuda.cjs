@@ -40,6 +40,7 @@ const PAGINAS_OFICIAIS = Object.freeze({
   'supabase-painel': 'https://supabase.com/dashboard',
   'claude-login': 'https://claude.ai/login',
   'claude-planos': 'https://claude.ai/upgrade',
+  'claude-app': 'https://claude.ai/download',
   'registro-br': 'https://registro.br',
 })
 const HOSTS_PAGINAS = Object.freeze([...new Set(Object.values(PAGINAS_OFICIAIS).map((u) => new URL(u).hostname))])

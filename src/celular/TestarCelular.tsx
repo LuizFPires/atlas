@@ -1,5 +1,6 @@
 // Testar a ideia no celular (protótipo aprovado pelo Luiz em 28/11/2026): o cartão na obra e logo depois de aprovar as telas, e a
 // tela do teste, que usa as MESMAS telas do computador (Praça, relatório, entrevistas, ideias) ligadas ao notebook.
+import { RaioForca } from './ForcaCelular'
 import { useMemo } from 'react'
 import { Icone } from '../ui/Icone'
 import { TestarIdeia } from '../app/TestarIdeia'
@@ -53,7 +54,7 @@ export function TelaTestar({ api, obraId, nome, ler, ligado, onVoltar }: { api: 
     <main className="cel cel-testar-tela">
       <header className="cel-topo">
         <button type="button" className="cel-voltar" aria-label="Voltar para a obra" onClick={onVoltar}><Icone nome="chevron" /></button>
-        <span className="cel-rotulo">{nome} · Testar a ideia</span><span style={{ width: 44 }} />
+        <span className="cel-rotulo">{nome} · Testar a ideia</span><RaioForca />
       </header>
       {!ligado && <div className="cel-cartao cel-cartao--aviso" style={{ margin: '0 20px' }}><span style={{ fontSize: 14, lineHeight: 1.45 }}>O notebook está desligado ou com o Atlas fechado. Dá para ver os testes já feitos; um teste novo ou uma entrevista começam quando ele ligar.</span></div>}
       <div className="cel-corpo">

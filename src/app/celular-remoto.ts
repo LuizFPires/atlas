@@ -22,7 +22,8 @@ import { momentoDaObra, type MomentoObra } from './momento-obra'
 import type { VivaObra } from '../celular/ObraViva'
 import { acaoNoCelular, lerLonge, type AcaoSucesso, type PercebeuCelular, type PonteSucesso } from './sucesso/ponte-sucesso'
 import type { TipoSinal } from './sucesso/sinais'
-import { semBotaoQueNaoExiste, urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
+import { mesmoProblema, pedidoDeConferencia, type FaseForca, type PonteForca } from './ponte-forca'
+import { NAO_DEU, semBotaoQueNaoExiste, urlDaPagina, type PonteAjuda, type Turno } from './ponte-ajuda'
 import { textoDaTrava } from './explicar-trava'
 import { textoDaEscolha } from './mudancas-prontas'
 import { FRASES } from './jeitos/moldes'
@@ -253,6 +254,8 @@ export interface MomentoCelular extends Omit<MomentoObra, 'sinal'> {
   melhoriaLogin?: { texto: string } | null
   /** O próximo passo até o objetivo (agente de sucesso, 27/12/2026). */
   sucesso?: SucessoCelular | null
+  /** Força total (02/01/2027): o que o celular precisa para abrir o Claude direto na obra e saber que ele está com ela. */
+  forca?: { nome: string; repo: string | null; fase: FaseForca; tentativas: number; aberta: boolean } | null
   /** Luiz, 11/12/2026: a obra andando no celular (equipe agora, último sinal, andares com as tarefas, quanto falta). */
   viva?: VivaObra | null
   /** A pasta da obra neste computador: o motor usa para mandar o andamento se a janela ficar muda (29/12/2026). */
@@ -288,6 +291,7 @@ export interface PontesRemoto {
   testar?: PonteTestar
   /** A Ajuda do Atlas (a mesma conversa do computador). */
   ajuda?: PonteAjuda
+  forca?: PonteForca
   // Tudo pelo celular (Luiz, 28/11/2026): as mesmas pontes das telas do computador.
   contas?: PonteLigarContas
   /** Colocar no ar pela nuvem (11/12/2026): o "Liberar" / "Agora não" também pelo celular. */
@@ -664,6 +668,24 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
       case 'ajuda': {
         if (!p.ajuda) throw new ErroLeigo('Este notebook ainda não tem a Ajuda pelo celular. Atualize o Atlas no computador.')
         const o = await ligadaOuPasta(ped.obra_id)
+        // Força total pelo celular (Luiz, 02/01/2027): o Claude abre no aplicativo do telefone; aqui a obra para e, na volta, é conferida.
+        if (ped.dados.acao === 'forca_abriu' || ped.dados.acao === 'forca_voltou' || ped.dados.acao === 'forca_nao') {
+          if (!p.forca) throw new ErroLeigo(ATUALIZE)
+          if (ped.dados.acao === 'forca_abriu') { await p.forca.abrir(o.pasta, { onde: 'celular' }); return publicarStatus(true) }
+          const v = await p.forca.voltou(o.pasta, ped.dados.acao === 'forca_voltou')
+          const conv = conversasAjuda.get(ped.obra_id) ?? []
+          let dito = 'A obra voltou para o Atlas. Me conte o que ainda está errado, que eu continuo daqui.'
+          if (ped.dados.acao === 'forca_voltou') {
+            dito = 'Não vi nenhuma mudança feita pelo Claude no código da obra. Se ele ainda não juntou o conserto, abra de novo e peça para ele terminar. A obra voltou ao normal.'
+            if (v.mudou) {
+              if (!p.posobra || !p.licenca) throw new ErroLeigo(ATUALIZE)
+              try { await corrigirNaObra(p.posobra, p.licenca, o.pasta, conv.map((x) => ({ de: x.de, texto: x.texto })), pedidoDeConferencia(v)) } catch (e) { if (e instanceof SemLicencaError) throw new ErroLeigo(recadoLicenca(e.motivo)); throw e }
+              dito = 'Vi o que o Claude mudou. O Atlas está conferindo tudo: lê as mudanças, testa e repete o seu passo. Quando ficar pronto, você coloca no ar.'
+            }
+          }
+          conversasAjuda.set(ped.obra_id, [...conv, { de: 'atlas' as const, texto: dito }].slice(-12))
+          return publicarStatus(true)
+        }
         // "Pode corrigir" pelo celular (Luiz, 01/12/2026): o notebook guardou o que corrigir; começa a correção na obra.
         // Luiz (09/12/2026, 19h10): pedido NOVO (design, função) é proposta: monta "Como vai ficar" como em Pedir mudança, sem mexer.
         if (ped.dados.acao === 'propor') {
@@ -690,6 +712,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
             if (e instanceof Error && e.message === 'politica-bloqueado') throw new ErroLeigo('Esse pedido o Atlas não faz (é um sistema que constrói sistemas).')
             throw e
           }
+          if (p.forca && !mesmoProblema(of.turnos)) await p.forca.resolvido(o.pasta).catch(() => null)
           ofertasAjuda.delete(ped.obra_id)
           const conv = (conversasAjuda.get(ped.obra_id) ?? []).map((t) => { const x = { ...t }; delete x.corrigir; return x })
           conv.push({ de: 'atlas', texto: r.naFila
@@ -699,6 +722,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
           return publicarStatus(true)
         }
         const msg = String(ped.dados.mensagem ?? '').slice(0, 1000)
+        if (p.forca && NAO_DEU.test(msg)) await p.forca.naoDeu(o.pasta).catch(() => null)
         const conversa = conversasAjuda.get(ped.obra_id) ?? []
         conversa.push({ de: 'cliente', texto: msg })
         conversasAjuda.set(ped.obra_id, conversa)
@@ -1097,6 +1121,7 @@ export function criarExecutorRemoto(p: PontesRemoto, canal: CanalRemoto, memoria
   async function extrasDaObra(id: string, pasta: string, nome: string, e: EstadoObra, m: MomentoObra): Promise<Partial<MomentoCelular>> {
     const x: Partial<MomentoCelular> = {}
     if (e.trava) x.trava = e.trava
+    if (p.forca) { const f = await p.forca.estado(pasta).catch(() => null); if (f) x.forca = { nome: nome.slice(0, 80), repo: f.repo, fase: f.fase, tentativas: f.tentativas, aberta: !!f.aberta } }
     if (p.ocorrencias && (e.parada === 'voce' || m.nivel === 'precisa')) {
       const o = await p.ocorrencias.ler(pasta).catch(() => null)
       if (o) x.ocorrencia = { id: o.id, titulo: o.titulo, motivo: o.motivo, minutos: o.minutos, passos: o.passos.map((q) => ({ titulo: q.titulo, desc: q.desc })), campo: o.campo ?? null }

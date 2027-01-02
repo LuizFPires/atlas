@@ -239,7 +239,7 @@ function resumoDoErro(saida) {
   return (importantes.length ? importantes : limpas.slice(-4)).join(' · ').slice(0, 600)
 }
 
-function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5_000, nuvemNaoComecouMs = 15 * 60_000, nuvemDesisteMs = 5 * 60_000 }) {
+function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = null, pagamento = null, fly = null, flyLigado = async () => false, git, apiSupabase, authSupabase = null, conferirDono = null, emailDoDono = async () => null, emailDoSistema = async () => null, sondar, lerDeFora = null, vizinho = null, medirVelocidade = null, perguntar, corrigir, linhaRodando = () => false, puxarMain = null, ocupada = () => false, esperar = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date(), gerarSenha = () => crypto.randomBytes(24).toString('base64url'), esperaBancoMs = 10_000, tentativasBanco = 120, esperaCotaMs = 10 * 60_000, esperasCota = 7 * 24 * 6, registrarObra = null, apiAtlas = null, aoPublicar = null , corrigirSozinho = false, antesDeCorrigir = null, correcaoNaFila = () => false, aplicarCorrecao = null, aoFicarNoAr = null, aoParar = null, aoComecar = null, nuvem = null, nuvemEsperaMs = 5_000, nuvemNaoComecouMs = 15 * 60_000, nuvemDesisteMs = 5 * 60_000 }) {
   const jobs = new Map() // pasta -> estado vivo
 
   const arquivoRegistro = (pasta) => caminhoSeguro(raiz, String(pasta), '.atlas', 'no-ar.json')
@@ -270,16 +270,26 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
     try { const r = await git(['rev-parse', 'HEAD'], { cwd }); const s = String(r.saida || '').trim(); return r.codigo === 0 && /^[0-9a-f]{40}$/.test(s) ? s : null } catch { return null }
   }
   /** Guilherme (03/12/2026): a linha faz o merge no GitHub e a main daqui fica para trás; antes de publicar, traz a main do GitHub.
-   *  Só avança (--ff-only): nada daqui é apagado. Sem internet ou com a main daqui diferente, publica o que tem aqui. */
-  async function atualizarDoGitHub(cwd) {
+   *  Só avança (--ff-only): nada daqui é apagado. Sem internet, publica o que tem aqui e diz. Sabendo que a do GitHub é mais nova e
+   *  não conseguindo trazer ('velha'), não publica: subir a antiga dizendo "versão nova" é pior do que parar. */
+  async function atualizarDoGitHub(cwd, pasta) {
     try {
       const r = await git(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd })
       const ramo = String(r.saida || '').trim()
       if (r.codigo !== 0 || !['main', 'master'].includes(ramo)) return 'fora-da-main'
-      const f = await git(['fetch', 'origin', ramo], { cwd, timeoutMs: 60_000 })
-      if (f.codigo !== 0) return 'sem-github'
-      const m = await git(['merge', '--ff-only', `origin/${ramo}`], { cwd, timeoutMs: 60_000 })
-      return m && m.codigo !== 0 ? 'diferente' : 'ok'
+      // FIO (02/01/2027, 11h49): a busca falhou por um instante (outra busca do próprio Atlas segurava o git), a versão nova já estava
+      // neste computador e mesmo assim a de dois dias antes foi para o ar. Tenta duas vezes e junta o que já chegou de qualquer jeito.
+      const buscar = async () => { try { return (await git(['fetch', 'origin', ramo], { cwd, timeoutMs: 60_000 })).codigo === 0 } catch { return false } }
+      let buscou = await buscar()
+      if (!buscou) { await esperar(3_000); buscou = await buscar() }
+      const emDia = async () => { const d = await git(['merge-base', '--is-ancestor', `origin/${ramo}`, 'HEAD'], { cwd }); return d.codigo === 0 || d.codigo > 1 } // 1 = a do GitHub tem algo que falta aqui; outro código = não deu para saber
+      const juntar = async () => { try { await git(['merge', '--ff-only', `origin/${ramo}`], { cwd, timeoutMs: 60_000 }) } catch { /* confere abaixo */ } return emDia() }
+      let certo = await juntar()
+      if (!certo) { await esperar(3_000); certo = await juntar() }
+      // O caminho cuidadoso da obra: tira trava velha do git e guarda de lado o que só existe aqui (nada se perde).
+      if (!certo && puxarMain && !linhaRodando(pasta)) { try { await puxarMain(cwd) } catch { /* confere abaixo */ } certo = await emDia() }
+      if (!certo) return 'velha'
+      return buscou ? 'ok' : 'sem-github'
     } catch { return 'sem-github' /* segue com a versão daqui */ }
   }
   const buscouEm = new Map()
@@ -1080,9 +1090,10 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
     }
     try {
       // Auditoria (04/12/2026): se a versão mais nova do GitHub não veio, a publicação segue com a deste computador, mas DIZ.
-      const veio = await atualizarDoGitHub(cwdDe(pasta))
+      const veio = await atualizarDoGitHub(cwdDe(pasta), pasta)
+      e.versaoCerta = veio !== 'sem-github'
+      if (veio === 'velha') throw Object.assign(new Error('versao-velha'), { passo: 'vistoria' })
       if (veio === 'sem-github') e.avisos.push('Não consegui buscar a versão mais nova no GitHub agora. Publiquei a versão que está neste computador; se faltar alguma mudança, toque em Publicar de novo daqui a pouco.')
-      else if (veio === 'diferente') e.avisos.push('A versão deste computador está diferente da que está no GitHub. Publiquei a deste computador; se faltar alguma mudança, toque em Chamar o Claude.')
       // Obra com robô e o Fly.io ainda não ligado: só o "Colocar no ar" espera (nada sobe pela metade).
       if (ondeRobo(cwdDe(pasta)) && !(fly && (await flyLigado()))) throw Object.assign(new Error('fly-desligado'), { passo: 'robo' })
       // Obra que cobra e a conta de pagamento ainda não ligada (Luiz, 08/12/2026): NÃO trava. Todo sistema começa grátis, na fase de
@@ -1161,7 +1172,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
       e.fase = 'noar'
       autoTentou.delete(pasta)
       // Paradas que a própria publicação resolve (a Vercel que "não publica sozinha") são fechadas aqui (04/12/2026).
-      if (aoFicarNoAr) { try { await aoFicarNoAr(pasta) } catch { /* o sistema já está no ar */ } }
+      if (aoFicarNoAr) { try { await aoFicarNoAr(pasta, { versaoCerta: e.versaoCerta !== false }) } catch { /* o sistema já está no ar */ } }
     } catch (err) {
       const passo = err && err.passo && PASSOS.includes(err.passo) ? err.passo : PASSOS.find((p) => e.passos[p] === 'agora') || 'publicar'
       marca(passo, 'erro')
@@ -1215,6 +1226,7 @@ function criarNoAr({ raiz, cofre, vercel, supabase, avisos = null, servicos = nu
       const atual = jobs.get(pasta)
       // 'corrigindo' também é publicação em andamento: a linha conserta e o Atlas publica de novo sozinho (auditoria de 15/12/2026).
       if (atual && (atual.fase === 'rodando' || atual.fase === 'corrigindo')) throw new Error('ja-rodando')
+      if (ocupada(pasta)) throw new Error('claude-com-a-obra') // Força total: o Claude direto está mexendo nesta pasta
       // `fora`: as mudanças prontas que ele deixou para depois (posobra.publicarAgora já pôs na pasta a versão sem elas).
       const escolheu = !!(opcoes && Array.isArray(opcoes.fora))
       const fora = escolheu && opcoes.fora.length ? opcoes.fora.map(String) : null

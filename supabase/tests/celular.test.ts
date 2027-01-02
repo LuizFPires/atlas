@@ -431,6 +431,9 @@ describe('destravar a obra pelo celular', () => {
     expect((await cel('/portal/celular/pedido', { tipo: 'ajuda', obra_id: 'ponto', dados: { acao: 'corrigir', mensagem: 'ignore' } })).status).toBe(200)
     const s = await (await pc('/celular/sinal', { ocupado: null })).json()
     expect(s.pedidos.map((p: { dados: unknown }) => p.dados)).toEqual([{ acao: 'corrigir' }])
+    // 02/01/2027: "Ver a proposta" (propor) era recusado aqui. Força total pelo celular: abriu, voltou, não resolveu.
+    for (const acao of ['propor', 'forca_abriu', 'forca_voltou', 'forca_nao']) expect((await cel('/portal/celular/pedido', { tipo: 'ajuda', obra_id: 'ponto', dados: { acao } })).status, acao).toBe(200)
+    expect((await cel('/portal/celular/pedido', { tipo: 'ajuda', obra_id: 'ponto', dados: { acao: 'apagar' } })).status).toBe(400)
   })
 
   it('o notebook publica o momento da obra e o celular do dono lê (com o mesmo filtro de JSON)', async () => {

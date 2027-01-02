@@ -10,6 +10,8 @@ import { guiaDaAjuda } from './guia-da-ajuda'
 import { OQueConferiu } from './sucesso/OQueConferiu'
 import type { NivelEscolhido, PonteSucesso } from './sucesso/ponte-sucesso'
 import type { Guia } from './guias-site'
+import { CartaoForca, useForca } from './ForcaTotal'
+import { mesmoProblema, type PonteForca, type VoltaDaForca } from './ponte-forca'
 
 const RECADO_IMAGEM = 'Não consegui usar essa imagem. Mande um print em PNG, JPG ou WebP de até 20 MB, ou conte com palavras.'
 
@@ -45,6 +47,11 @@ interface Props {
   /** Agente de sucesso: o que ele conferiu e quanto olha. */
   sucesso?: PonteSucesso
   onNivel?: (n: NivelEscolhido) => void
+  /** Força total (Luiz, 02/01/2027): o link que abre o Claude de verdade, sempre aqui. Com 3 consertos sem resolver, vira cartão. */
+  forca?: PonteForca
+  onVoltouForca?: (v: VoltaDaForca, historico: Turno[]) => Promise<string>
+  /** O nome da tela em que a pessoa está. */
+  telaAtual?: string
 }
 
 /** Pedidos prontos (Luiz, 09/12/2026, opção A): mostram o que o Claude sabe fazer, e um toque já manda. */
@@ -73,7 +80,10 @@ function QuadroPrint({ print }: { print: PrintAjuda }) {
  * F17: a Ajuda do Atlas (prototipo/F17Ajuda), painel lateral de 520 px. Todo o suporte é o próprio Atlas.
  * A conversa vai pela porta `PonteAjuda` (o Claude por baixo); o que o cliente falou, escreveu ou mostrou é DADO.
  */
-export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, escolher, propor, onDeuCerto, onLigarConta, abrirGuia, escondida = false, historico: conversaAnterior, onConversa, sucesso, onNivel }: Props) {
+export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fotoCelular = null, corrigir, escolher, propor, onDeuCerto, onLigarConta, abrirGuia, escondida = false, historico: conversaAnterior, onConversa, sucesso, onNivel, forca, onVoltouForca, telaAtual }: Props) {
+  const [estadoForca, setEstadoForca] = useForca(forca, contexto.pasta ?? null)
+  const [forcaAberta, setForcaAberta] = useState(false)
+  const forcaFalha = () => {}
   const [prints, setPrints] = useState<PrintAjuda[]>(contexto.print ? [contexto.print] : [])
   const [ultimaFoto, setUltimaFoto] = useState<PrintAjuda | null>(null)
   if (fotoCelular && fotoCelular !== ultimaFoto) { setUltimaFoto(fotoCelular); setPrints((l) => [...l, fotoCelular]) }
@@ -194,6 +204,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     setFalado(false)
     setAviso('')
     setOcupado(true)
+    // O dono disse que continua: o conserto que já terminou conta como tentativa (a regra mora no processo principal).
+    if (forca && contexto.pasta && NAO_DEU.test(t)) void forca.naoDeu(contexto.pasta).then(setEstadoForca, forcaFalha)
     try {
       // A resposta do Claude é DADO: passa pelo normalizador (texto simples, sem promessa de gente, página só da lista fechada).
       const bruta = await ajuda.conversar({ ...contexto, print: prints[prints.length - 1] ?? null, ...(diagnostico ? { diagnostico: true } : {}) }, antes, t)
@@ -232,6 +244,8 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
     if (!oferta || !corrigir || corrigindo === 'indo') return
     setCorrigindo('indo')
     setAviso('')
+    // Problema novo: a contagem do Força total recomeça do zero.
+    if (forca && contexto.pasta && !mesmoProblema(oferta.turnos)) void forca.resolvido(contexto.pasta).then(setEstadoForca, forcaFalha)
     try {
       const r = await corrigir(oferta.turnos, oferta.oQue)
       setCorrigindo('feito')
@@ -254,6 +268,7 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
   }
   const deuCerto = async () => {
     setFechado(true)
+    if (forca && contexto.pasta) void forca.resolvido(contexto.pasta).then(setEstadoForca, forcaFalha)
     let recado: string | null = null
     if (onDeuCerto) { try { recado = await onDeuCerto() } catch { recado = null } }
     setMsgs((m) => [...m, { id: proximo.current++, de: 'atlas', texto: recado ?? 'Que bom que deu certo! Se aparecer outra coisa, é só me chamar por aqui.' }])
@@ -437,6 +452,10 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
         {/* Luiz (09/12/2026, 22h57): espera sempre com barra que anda; tela parada parece que deu problema. */}
         {ocupado && <div className="at-ajuda-p__balao at-ajuda-p__balao--atlas at-ajuda-p__trab"><Trabalhando titulo="Estou olhando…" segundos={35} etapas={['Ler a sua mensagem', 'Olhar a obra: código, diário e erros', 'Escrever a resposta']} /></div>}
         {aviso && <p className="at-ajuda-p__aviso" role="alert">{aviso}</p>}
+        {forca && (forcaAberta || estadoForca.destaque || estadoForca.aberta) && (
+          <CartaoForca estado={estadoForca} onEstado={setEstadoForca} principal={!oferta && !proposta} onAgoraNao={forcaAberta && !estadoForca.destaque ? () => setForcaAberta(false) : undefined}
+            uso={{ forca, pasta: contexto.pasta ?? null, tela: contexto.onde ?? telaAtual ?? '', historico, onVoltou: (v) => onVoltouForca?.(v, historico()) ?? Promise.resolve(''), onBaixar: () => void abrirPagina('claude-app') }} />
+        )}
         <div ref={fim} />
       </div>
       <footer className="at-ajuda-p__rodape">
@@ -454,6 +473,9 @@ export function Ajuda({ toqueVoz = 0, ajuda, casos, contexto, nome, onFechar, fo
           <input id="msgAjuda" value={texto} disabled={ocupado} placeholder="Fale ou escreva para o Claude…" onChange={(e) => { setTexto(e.target.value); if (!e.target.value) setFalado(false) }} />
           <button type="submit" className="at-ajuda-p__enviar" aria-label="Enviar" disabled={!texto.trim() || ocupado}><Icone nome="seta" tamanho={18} /></button>
         </form>
+        {forca && !forcaAberta && !estadoForca.destaque && !estadoForca.aberta && (
+          <button type="button" className="at-forca__discreto" onClick={() => { setForcaAberta(true); requestAnimationFrame(() => fim.current?.scrollIntoView?.({ block: 'end' })) }}><Icone nome="raio" tamanho={14} /> Não resolveu por aqui? <u>Força total: abrir o Claude</u></button>
+        )}
         {!suportado && <span className="at-ajuda-p__dica">Este navegador não escuta a sua voz. Pode digitar normalmente.</span>}
       </footer>
     </aside>

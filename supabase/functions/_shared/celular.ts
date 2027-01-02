@@ -222,7 +222,8 @@ async function validarDados(canal: CanalCelular, licencaId: string, tipo: TipoPe
     case 'aprovar_etapa': return {}
     case 'decidir': return { opcao: textoLivre(dados.opcao, 1, 80) }
     // "Pode corrigir" (01/12/2026): só a ação; o que corrigir o notebook já sabe.
-    case 'ajuda': return dados.acao === 'corrigir' ? { acao: 'corrigir' } : { mensagem: textoLivre(dados.mensagem, 1, 1000) }
+    // 02/01/2027: "Ver a proposta" (propor) era recusado aqui, e o toque no celular não fazia nada. Força total: abriu, voltou, não resolveu.
+    case 'ajuda': return typeof dados.acao === 'string' && ['corrigir', 'propor', 'forca_abriu', 'forca_voltou', 'forca_nao'].includes(dados.acao) ? { acao: dados.acao } : { mensagem: textoLivre(dados.mensagem, 1, 1000) }
     // Tudo pelo celular (Luiz, 28/11/2026: "o telefone precisa ser uma forma do usuário fazer a obra andar").
     // Ligar GitHub/Vercel: o notebook começa o login e publica o código; a pessoa confirma no site, pelo celular.
     case 'ligar_conta':

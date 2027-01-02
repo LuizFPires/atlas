@@ -1,4 +1,5 @@
 // M33 — o notebook executando os pedidos que vêm do celular (o Claude é sempre o do cliente, aqui no computador).
+import { criarForcaFixture } from './ponte-forca'
 import { FRASES } from './jeitos/moldes'
 import { type MomentoCelular, type NotebookCelular, criarExecutorRemoto, momentoQueCabe, MAX_MOMENTO_BYTES, criarMemoriaRemotoFixture, type CanalRemoto, type PedidoRemoto, type ProjetoRemoto } from './celular-remoto'
 import { criarObrasFixture } from './ponte-obras'
@@ -500,6 +501,30 @@ test('Ajuda pelo celular: resposta com correção marca "pode corrigir"; o OK do
   expect(ultima.texto).toMatch(/já está corrigindo/)
   expect(ultima.corrigir).toBeUndefined()
   expect(m.respostas.map((r) => r.estado)).toEqual(['feito', 'feito'])
+})
+
+// Força total pelo celular (Luiz, 02/01/2027): o Claude abre no telefone; o computador pausa a obra e, na volta, confere o que mudou.
+test('Força total pelo celular: abriu pausa a obra, voltou com mudança manda conferir, voltou sem mudança só devolve', async () => {
+  const id = (n: number) => String(n).repeat(32)
+  const ped = (n: number, acao: string) => [pedido({ id: id(n), tipo: 'ajuda', obra_id: 'barbearia', dados: { acao } })]
+  for (const mudou of [true, false]) {
+    const m = montar([ped(1, 'forca_abriu'), ped(2, 'forca_voltou')])
+    const momentos: MomentoCelular[] = []
+    m.canal.momento = async (_o, x) => { momentos.push(structuredClone(x)) }
+    const forca = criarForcaFixture({ fase: 'construcao', repo: 'ana/ponto' })
+    const abrir = vi.spyOn(forca, 'abrir'); vi.spyOn(forca, 'voltou').mockResolvedValue({ mudou, commit: null, ramos: [] })
+    const posobra = criarPosObraFixture(); const executar = vi.spyOn(posobra, 'executar')
+    const ex = criarExecutorRemoto({ ...m.pontes, ajuda: criarAjudaFixture(), forca, posobra, licenca: criarLicencaFixture() }, m.canal, m.memoria)
+    await m.pontes.obras.criarSubpasta('barbearia')
+    await ex.batida(); await ex.ocioso()
+    expect(abrir).toHaveBeenCalledWith('barbearia', { onde: 'celular' })
+    expect(momentos.at(-1)!.forca).toMatchObject({ repo: 'ana/ponto', fase: 'construcao' })
+    await ex.batida(); await ex.ocioso()
+    expect(m.respostas.map((r) => r.estado)).toEqual(['feito', 'feito'])
+    expect(executar).toHaveBeenCalledTimes(mudou ? 1 : 0)
+    if (mudou) expect(executar.mock.calls[0][1].texto).toContain('NÃO refaça do zero')
+    expect(momentos.at(-1)!.ajuda.at(-1)!.texto).toMatch(mudou ? /está conferindo tudo/ : /Não vi nenhuma mudança/)
+  }
 })
 
 test('Ajuda pelo celular: obra ainda no protótipo (sem plano), não oferece "Pode corrigir"', async () => {

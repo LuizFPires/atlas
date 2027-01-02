@@ -38,6 +38,8 @@ type Props = {
   ativo: IdTela
   onNavegar: (id: IdTela) => void
   onFalar: () => void
+  /** Força total: abrir o Claude de verdade (o recurso máximo). */
+  onForca?: () => void
   /** Sem este dado (ou com licença paga) a lateral mostra "Licença ativa". Nunca inventar prazo aqui. */
   licenca?: LicencaNoMenu
   /** O que o app leu do Claude do cliente (assinatura). Sem leitura, o cartão não aparece. */
@@ -58,7 +60,7 @@ type Props = {
 }
 
 /** Menu lateral sempre escuro, com um botão fixo só: "Chamar o Claude" (abre a Ajuda já ouvindo; decisão no PLAN, M13). */
-export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, onTrocarConta, onConectarClaude, onTrocarClaude, topo, versao, children }: Props) {
+export function Shell({ ativo, onNavegar, onFalar, onForca, licenca, plano, onComprar, onTrocarConta, onConectarClaude, onTrocarClaude, topo, versao, children }: Props) {
   const [trocando, setTrocando] = useState(false)
   const [trocandoClaude, setTrocandoClaude] = useState(false)
   // "Usar outro e-mail" vale para licença ativa, teste e cortesia (Luiz, 28/11/2026). A confirmação abre no meio da tela:
@@ -127,6 +129,13 @@ export function Shell({ ativo, onNavegar, onFalar, licenca, plano, onComprar, on
             <Icone nome="brilho" />
             <span className="at-lateral__texto at-falar__txt">Chamar o Claude<small>vê a obra inteira e resolve</small></span>
           </button>
+          {/* Luiz, 02/01/2027: o recurso máximo, sempre à vista, em qualquer momento. Discreto: o caminho normal é o botão de cima. */}
+          {onForca && (
+            <button type="button" className="at-forcamenu" onClick={onForca} title="Força total: abrir o Claude direto">
+              <Icone nome="raio" tamanho={18} />
+              <span className="at-lateral__texto at-falar__txt">Força total<small>não resolveu? abra o Claude direto</small></span>
+            </button>
+          )}
           {plano && (
             <div className="at-plano">
               <span className="rotulo at-plano__rotulo">Plano Claude</span>

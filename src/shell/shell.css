@@ -126,3 +126,10 @@
 
 /* Luiz, 18/12/2026 19h40: a barra de rolagem não empurra o conteúdo (as abas da obra ficam no mesmo lugar em toda tela). */
 html { scrollbar-gutter: stable; }
+
+/* Força total (02/01/2027): o segundo botão do menu, sem competir com o "Chamar o Claude". */
+.at-forcamenu { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 7px 14px; border-radius: 12px; border: 1px solid var(--side-border2); background: transparent; color: #edefea; font: 600 14px var(--font-text); text-align: left; cursor: pointer; }
+.at-forcamenu svg { flex: none; color: var(--side-lime); }
+.at-forcamenu .at-falar__txt small { color: var(--side-mute); opacity: 1; }
+.at-forcamenu:focus-visible { outline: 2px solid var(--side-lime); outline-offset: 2px; }
+.at-lateral--recolhida .at-forcamenu { width: 48px; padding: 0; justify-content: center; }

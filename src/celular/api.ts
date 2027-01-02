@@ -472,6 +472,8 @@ export function lerMomento(x: unknown): [string, MomentoCelular] | null {
       passos: lista(cam.passos).slice(0, 8).map((q) => ({ nome: txt(q.nome, 100), feito: q.feito === true, agora: q.agora === true })).filter((q) => q.nome) },
       objetivo: { texto: txt(ob.texto, 300), provadoEm: txt(ob.provadoEm, 30) || null, mudouDepois: ob.mudouDepois === true, falhouEm: txt(ob.falhouEm, 30) || null, publicadoEm: txt(ob.publicadoEm, 30) || null } }
   }
+  const fo = o.forca && typeof o.forca === 'object' ? o.forca as Record<string, unknown> : null
+  if (fo) m.forca = { nome: txt(fo.nome, 80), repo: typeof fo.repo === 'string' && /^[A-Za-z0-9-]{1,39}\/[\w.-]{1,100}$/.test(fo.repo) ? fo.repo : null, fase: fo.fase === 'construcao' || fo.fase === 'prototipo' ? fo.fase : 'conversa', tentativas: Number.isInteger(fo.tentativas) ? Math.max(0, Math.min(99, fo.tentativas as number)) : 0, aberta: fo.aberta === true }
   const rv = lerRevisao(o.revisao)
   if (rv) m.revisao = rv
   return [o.obra_id, m]
